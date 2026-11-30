@@ -1892,12 +1892,9 @@ app.get(['/api/export/excel', '/api/export/inventory-excel'], async (req, res) =
               : (d.monitorModel || d.monitorBrand || 'MONITOR PLUG AND PLAY')
           ),
           serie: toUpperStr(d.monitorSerial || 'SN-NO-REPORTADO'),
-          resolucion: toUpperStr(d.monitorSpecs || '23.8 PULGADAS / 1920 X 1080 FHD'),
+          resolucion: toUpperStr(d.monitorSpecs || '23.8 PULGADAS / 1920 X 1920 X 1080 FHD'.replace('1920 X 1920 X ', '1920 X ')),
           conectores: 'HDMI / DISPLAYPORT / VGA',
           estado: toUpperStr(d.status, 'INSTALADO')
-        });
-      });
-    }
         });
       });
     }
