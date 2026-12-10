@@ -299,7 +299,7 @@ namespace StivieDesktop {
             WpfEllipse bulb = new WpfEllipse {
                 Width = 4.5,
                 Height = 4.5,
-                Fill = new SolidColorBrush(Color.FromRgb(255, 184, 0)) // Oro UPN #FFB800
+                Fill = new SolidColorBrush(Color.FromRgb(56, 189, 248)) // Cyan #38BDF8
             };
             Canvas.SetLeft(bulb, 13.75);
             Canvas.SetTop(bulb, 0.5);
@@ -334,7 +334,7 @@ namespace StivieDesktop {
                 Height = 19,
                 RadiusX = 5.5,
                 RadiusY = 5.5,
-                Fill = new SolidColorBrush(Color.FromRgb(14, 14, 16)), // #0E0E10 Negro Grafito
+                Fill = new SolidColorBrush(Color.FromRgb(11, 19, 43)), // #0B132B
                 Stroke = new SolidColorBrush(Color.FromRgb(255, 184, 0)), // #FFB800
                 StrokeThickness = 2
             };
@@ -348,8 +348,8 @@ namespace StivieDesktop {
                 Height = 11,
                 RadiusX = 3.5,
                 RadiusY = 3.5,
-                Fill = new SolidColorBrush(Color.FromRgb(6, 6, 8)), // #060608
-                Stroke = new SolidColorBrush(Color.FromArgb(120, 255, 184, 0)),
+                Fill = new SolidColorBrush(Color.FromRgb(7, 12, 30)), // #070C1E
+                Stroke = new SolidColorBrush(Color.FromArgb(120, 56, 189, 248)),
                 StrokeThickness = 0.8
             };
             Canvas.SetLeft(visor, 7.5);
@@ -362,7 +362,7 @@ namespace StivieDesktop {
                 Height = 4.8,
                 RadiusX = 1.8,
                 RadiusY = 1.8,
-                Fill = new SolidColorBrush(Color.FromRgb(255, 184, 0)) // Oro UPN #FFB800
+                Fill = new SolidColorBrush(Color.FromRgb(56, 189, 248)) // Cyan #38BDF8
             };
             Canvas.SetLeft(eyeLeft, 10.5);
             Canvas.SetTop(eyeLeft, 12.2);
@@ -373,7 +373,7 @@ namespace StivieDesktop {
                 Height = 4.8,
                 RadiusX = 1.8,
                 RadiusY = 1.8,
-                Fill = new SolidColorBrush(Color.FromRgb(255, 184, 0)) // Oro UPN #FFB800
+                Fill = new SolidColorBrush(Color.FromRgb(56, 189, 248)) // Cyan #38BDF8
             };
             Canvas.SetLeft(eyeRight, 17.9);
             Canvas.SetTop(eyeRight, 12.2);
