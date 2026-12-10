@@ -225,8 +225,8 @@ app.post('/api/devices', (req, res) => {
         id, hostname, deviceType, status, os, ram, cpu, storage,
         ipAddress, macAddress, serialNumber, motherboard, compatibility, brand, model,
         assignedUser, department, location, lastAuditDate, notes, supplies, specs, qrCodeData,
-        createdAt, updatedAt, monitorBrand, monitorModel, monitorSerial, monitorSpecs
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        registeredBy, createdAt, updatedAt, monitorBrand, monitorModel, monitorSerial, monitorSpecs
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const isComp = deviceType === 'pc' || deviceType === 'laptop' || deviceType === 'server';
@@ -263,6 +263,7 @@ app.post('/api/devices', (req, res) => {
       req.body.supplies || null,
       req.body.specs || null,
       qrCodeData,
+      req.body.registeredBy ? String(req.body.registeredBy).trim() : null,
       now,
       now,
       req.body.monitorBrand || null,
@@ -281,7 +282,7 @@ app.post('/api/devices', (req, res) => {
       hostname,
       'AUDITORIA_MANUAL',
       `Auditoría y registro manual completado para ${hostname}`,
-      'Auditor Técnico',
+      req.body.registeredBy ? String(req.body.registeredBy).trim() : 'Auditor Técnico',
       now
     );
 

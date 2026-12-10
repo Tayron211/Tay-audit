@@ -20,6 +20,7 @@ export interface Device {
   brand: string;
   model: string;
   assignedUser: string;
+  registeredBy?: string;
   department: string;
   location: string;
   lastAuditDate: string;

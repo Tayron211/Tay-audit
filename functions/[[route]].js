@@ -82,7 +82,7 @@ async function ensureSchema(db) {
       os TEXT, ram TEXT, cpu TEXT, storage TEXT, ipAddress TEXT, macAddress TEXT, serialNumber TEXT,
       motherboard TEXT, compatibility TEXT, brand TEXT, model TEXT, assignedUser TEXT, department TEXT,
       location TEXT, lastAuditDate TEXT, notes TEXT, supplies TEXT, specs TEXT, qrCodeData TEXT,
-      stivieInstalled INTEGER DEFAULT 0, lastAgentPing TEXT, createdAt TEXT, updatedAt TEXT,
+      stivieInstalled INTEGER DEFAULT 0, lastAgentPing TEXT, registeredBy TEXT, createdAt TEXT, updatedAt TEXT,
       monitorBrand TEXT, monitorModel TEXT, monitorSerial TEXT, monitorSpecs TEXT
     )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS audit_logs (
@@ -114,7 +114,7 @@ async function ensureSchema(db) {
   for (const c of monitorCols) {
     try {
       await db.prepare(`ALTER TABLE devices ADD COLUMN ${c} TEXT`).run();
-    } catch {}
+    } catch { }
   }
   schemaVerified = true;
 }
@@ -216,7 +216,7 @@ async function dispatchPushToAllSubscribers(db, ticket) {
       for (const ep of deadEndpoints) {
         try {
           await db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(ep).run();
-        } catch {}
+        } catch { }
       }
     }
     return dispatchedCount;
@@ -668,7 +668,7 @@ async function getAndClearAgentCommands(db, hostname) {
     await db.prepare(`DELETE FROM agent_commands WHERE hostname = ?`).bind(key).run();
     return results.map(r => {
       let parsed = {};
-      try { parsed = r.details ? JSON.parse(r.details) : {}; } catch {}
+      try { parsed = r.details ? JSON.parse(r.details) : {}; } catch { }
       return { id: r.id, action: r.action, details: parsed, timestamp: r.createdAt };
     });
   }
@@ -1107,7 +1107,7 @@ Instrucciones estrictas de respuesta:
         candidateResponse = { text: rawText, model: 'llama-3.2-fast' };
       }
     }
-  } catch {}
+  } catch { }
 
   try {
     const ctrl = new AbortController();
@@ -1122,7 +1122,7 @@ Instrucciones estrictas de respuesta:
         candidateResponse = candidateResponse || { text: cleanText, model: 'pollinations-free' };
       }
     }
-  } catch {}
+  } catch { }
 
   if (candidateResponse && candidateResponse.text) {
     return { text: ensureCompleteAiResponse(candidateResponse.text), model: `${candidateResponse.model}-repaired` };
@@ -1458,6 +1458,7 @@ exit /b 0
         assignedUser: body.assignedUser || 'Sin Asignar', department: body.department || 'General',
         location: body.location || 'Oficina Principal', lastAuditDate: now,
         notes: body.notes || 'Auditoría manual registrada.',
+        registeredBy: body.registeredBy ? String(body.registeredBy).trim() : null,
         qrCodeData, createdAt: now, updatedAt: now,
         monitorBrand: body.monitorBrand || null, monitorModel: body.monitorModel || null,
         monitorSerial: body.monitorSerial || null, monitorSpecs: body.monitorSpecs || null
@@ -1472,8 +1473,8 @@ exit /b 0
               id, hostname, deviceType, status, os, ram, cpu, storage,
               ipAddress, macAddress, serialNumber, motherboard, compatibility, brand, model,
               assignedUser, department, location, lastAuditDate, notes, supplies, specs, qrCodeData,
-              createdAt, updatedAt, monitorBrand, monitorModel, monitorSerial, monitorSpecs
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              registeredBy, createdAt, updatedAt, monitorBrand, monitorModel, monitorSerial, monitorSpecs
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             id, hostname, deviceType, status,
             newDevice.os, newDevice.ram, newDevice.cpu, newDevice.storage,
@@ -1481,13 +1482,13 @@ exit /b 0
             newDevice.motherboard, newDevice.compatibility, newDevice.brand, newDevice.model,
             newDevice.assignedUser, newDevice.department, newDevice.location,
             now, newDevice.notes, body.supplies || null, body.specs || null,
-            qrCodeData, now, now,
+            qrCodeData, newDevice.registeredBy, now, now,
             newDevice.monitorBrand, newDevice.monitorModel, newDevice.monitorSerial, newDevice.monitorSpecs
           ),
           db.prepare(`
             INSERT INTO audit_logs (id, deviceId, hostname, action, details, performedBy, timestamp)
-            VALUES (?, ?, ?, 'AUDITORIA_MANUAL', ?, 'Auditor Técnico', ?)
-          `).bind(`log-${shortUuid()}`, id, hostname, `Auditoría y registro manual completado para ${hostname}`, now)
+            VALUES (?, ?, ?, 'AUDITORIA_MANUAL', ?, ?, ?)
+          `).bind(`log-${shortUuid()}`, id, hostname, `Auditoría y registro manual completado para ${hostname}`, newDevice.registeredBy || 'Auditor Técnico', now)
         ]);
       } catch (err) {
         console.warn('[D1 Insert Fallback - Quota]:', err?.message);
@@ -1565,6 +1566,7 @@ exit /b 0
           ipAddress: cleanIp,
           macAddress: cleanMac,
           motherboard: cleanMb,
+          registeredBy: existing.registeredBy || null,
           updatedAt: now
         };
 
@@ -2443,7 +2445,7 @@ exit /b 0
             INSERT INTO stivie_knowledge (id, triggerKeywords, category, questionPattern, solutionText, actionType, helpfulCount, learnedFrom, createdAt, updatedAt)
             VALUES (?, ?, 'IA Razonamiento Libre', ?, ?, ?, 1, ?, ?, ?)
           `).bind(`k-ai-${shortUuid()}`, queryWords.slice(0, 8).join(','), query, aiResult.text, actionType, `ia_${aiResult.model}`, now, now).run();
-        } catch {}
+        } catch { }
 
         return jsonResponse({
           answer: aiResult.text, reply: aiResult.text, actionType, actionLabel,

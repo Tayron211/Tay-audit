@@ -1,19 +1,20 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  Search, 
-  Barcode, 
-  ChevronDown, 
-  Cpu, 
+import {
+  Search,
+  Barcode,
+  ChevronDown,
+  Cpu,
   HardDrive,
-  Wifi, 
-  User, 
-  Check, 
-  FileSpreadsheet, 
+  Wifi,
+  User,
+  Check,
+  FileSpreadsheet,
   Monitor,
   MapPin,
   Network,
   LayoutGrid,
-  List
+  List,
+  Lock
 } from 'lucide-react';
 import type { Device } from '../types';
 import { getCategoryIcon } from './DeviceCard';
@@ -64,7 +65,7 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
       setCategoryFilter(initialCategoryFilter);
     }
   }, [initialCategoryFilter]);
-  
+
   // Interactive accordion state: IDs of expanded cards
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -77,8 +78,8 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
         next.add(id);
         // Scroll automático suave para asegurar que lo desplegado sea 100% visible
         setTimeout(() => {
-          const el = document.getElementById(`inventory-card-${id}`) || 
-                     document.getElementById(`inventory-card-mob-${id}`);
+          const el = document.getElementById(`inventory-card-${id}`) ||
+            document.getElementById(`inventory-card-mob-${id}`);
           if (el) {
             scrollElementIntoView(el, { delay: 60 });
           }
@@ -333,12 +334,12 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
               {isNet && <Network size={12} />}
               <span>
                 {isSpk ? 'Especificaciones de Audio' :
-                 isMon ? 'Especificaciones de Pantalla' :
-                 isEcr ? 'Dimensiones y Formato' :
-                 isPrn ? 'Suministros & Impresión' :
-                 isCmp ? 'Detalles de Componente' :
-                 isNet ? 'Puertos & Enlace de Red' :
-                 'Hardware & Rendimiento'}
+                  isMon ? 'Especificaciones de Pantalla' :
+                    isEcr ? 'Dimensiones y Formato' :
+                      isPrn ? 'Suministros & Impresión' :
+                        isCmp ? 'Detalles de Componente' :
+                          isNet ? 'Puertos & Enlace de Red' :
+                            'Hardware & Rendimiento'}
               </span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '0.72rem' }}>
@@ -485,6 +486,14 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.62rem', fontWeight: 600, display: 'block' }}>Departamento:</span>
                     <span style={{ color: 'var(--text-secondary)' }}>{device.department || 'Tecnologías de la Información'}</span>
                   </div>
+                  {device.registeredBy && (
+                    <div>
+                      <span style={{ color: 'var(--accent-primary)', fontSize: '0.62rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Lock size={10} /> Registrado por:
+                      </span>
+                      <span style={{ fontWeight: 800, color: 'var(--text-primary)', display: 'block' }}>{device.registeredBy}</span>
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -496,7 +505,7 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
 
   return (
     <div id="inventory-list-top" style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
-      
+
       {/* 1. FILTER & SEARCH TOOLBAR (ORDENADO, BALANCEADO & AMIGABLE EN MÓVILES Y ESCRITORIO) */}
       <div className="acrylic-panel inventory-toolbar-panel">
         {/* FILA SUPERIOR: Buscador (+ Excel en móvil) + Filtros de Estado + Selector Vista */}
@@ -619,7 +628,7 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
 
             {/* Right View Switcher */}
             <div className="inventory-toolbar-actions">
-              <div 
+              <div
                 className="inventory-view-switcher"
                 title="Cambiar entre Fichas Táctiles (ideal tablets y móviles) o Tabla Columnar"
               >
@@ -746,12 +755,12 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
       </div>
 
       {/* 2. ENCABEZADO Y CONTENEDOR EN PATRÓN DE COLUMNAS (DESKTOP ULTRA-COMPACTO) */}
-      <div 
-        className={`desktop-inventory-table ${viewMode === 'cards' ? 'force-hidden' : ''} ${viewMode === 'table' ? 'force-visible' : ''}`} 
-        style={{ 
-          overflowX: 'auto', 
+      <div
+        className={`desktop-inventory-table ${viewMode === 'cards' ? 'force-hidden' : ''} ${viewMode === 'table' ? 'force-visible' : ''}`}
+        style={{
+          overflowX: 'auto',
           WebkitOverflowScrolling: 'touch',
-          width: '100%', 
+          width: '100%',
           maxWidth: '100%',
           minWidth: 0,
           borderRadius: '8px',
@@ -759,7 +768,7 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
         }}
       >
         <div style={{ minWidth: '880px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-          
+
           {/* BARRA DE ENCABEZADOS DE COLUMNA (COMPACTA, 1 SOLA LÍNEA SIN CORTE) */}
           <div style={{
             display: 'grid',
@@ -816,8 +825,8 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
                     border: isExpanded ? '1px solid var(--accent-primary)' : '1px solid var(--border-acrylic)',
                     borderLeft: `2px solid ${catColor || '#FDBA30'}`,
                     background: isExpanded ? 'var(--bg-canvas-subtle)' : 'var(--bg-acrylic-card)',
-                    boxShadow: isExpanded 
-                      ? '0 3px 10px -2px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--accent-primary)' 
+                    boxShadow: isExpanded
+                      ? '0 3px 10px -2px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--accent-primary)'
                       : '0 1px 3px rgba(15, 23, 42, 0.04)',
                     transition: 'all 0.15s ease',
                     marginBottom: 0
@@ -890,11 +899,11 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
                         </div>
 
                         {/* 3. Número de Serie / Código Patrimonial */}
-                        <div style={{ 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          gap: '3px', 
-                          fontSize: '0.60rem', 
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                          fontSize: '0.60rem',
                           color: 'var(--text-secondary)',
                           fontFamily: 'JetBrains Mono, monospace',
                           textOverflow: 'ellipsis',
@@ -1131,15 +1140,15 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
 
                     {/* COLUMNA 6: UBICACIÓN & USUARIO */}
                     <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                      <div 
-                        style={{ fontSize: '0.69rem', fontWeight: 700, color: 'var(--text-primary)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', lineHeight: 1.2 }} 
+                      <div
+                        style={{ fontSize: '0.69rem', fontWeight: 700, color: 'var(--text-primary)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', lineHeight: 1.2 }}
                         title={device.assignedUser || 'Sin Asignar'}
                       >
                         <User size={10} color="var(--accent-primary)" style={{ display: 'inline', marginRight: '3px' }} />
                         {device.assignedUser || 'Estación Común'}
                       </div>
-                      <div 
-                        style={{ fontSize: '0.63rem', color: '#10b981', fontWeight: 600, marginTop: '1px', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', lineHeight: 1.2 }} 
+                      <div
+                        style={{ fontSize: '0.63rem', color: '#10b981', fontWeight: 600, marginTop: '1px', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', lineHeight: 1.2 }}
                         title={`${device.location || 'Sede Central'} • ${device.department || 'General'}`}
                       >
                         <MapPin size={9} style={{ display: 'inline', marginRight: '2px' }} />
@@ -1219,7 +1228,7 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
       </div>
 
       {/* 3. VISTA MÓVIL Y TABLET RESPONSIVA (100% FLUIDA, SIN CORTES LATERALES) */}
-      <div 
+      <div
         className={`mobile-inventory-cards ${viewMode === 'table' ? 'force-hidden' : ''} ${viewMode === 'cards' ? 'force-visible' : ''}`}
         style={{ width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}
       >

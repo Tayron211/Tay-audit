@@ -903,6 +903,24 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                     className="device-modal-input"
                   />
                 </div>
+
+                {device.registeredBy && (
+                  <div>
+                    <label className="device-modal-label" style={{ color: 'var(--accent-primary)' }}>
+                      <Lock size={12} color="var(--accent-primary)" />
+                      Registrado por (Inmutable)
+                    </label>
+                    <input
+                      type="text"
+                      value={device.registeredBy}
+                      disabled
+                      readOnly
+                      className="device-modal-input"
+                      style={{ opacity: 0.78, cursor: 'not-allowed', fontWeight: 700 }}
+                      title="El autor del registro manual no se puede modificar"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1658,6 +1676,14 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                       <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Usuario Asignado</span>
                       <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{device.assignedUser || 'Sin Asignar'}</span>
                     </div>
+                    {device.registeredBy && (
+                      <div>
+                        <span className="form-label" style={{ margin: 0, fontSize: '0.68rem', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--accent-primary)' }}>
+                          <Lock size={11} /> Registrado por
+                        </span>
+                        <span style={{ color: 'var(--text-primary)', fontWeight: 800, display: 'block' }}>{device.registeredBy}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 

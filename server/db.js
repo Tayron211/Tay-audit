@@ -47,6 +47,7 @@ export function initDB() {
       monitorSerial TEXT,
       monitorSpecs TEXT,
       qrCodeData TEXT,
+      registeredBy TEXT,
       createdAt TEXT,
       updatedAt TEXT
     );
@@ -133,6 +134,9 @@ export function initDB() {
   } catch (err) {}
   try {
     db.exec("ALTER TABLE devices ADD COLUMN lastAgentPing TEXT;");
+  } catch (err) {}
+  try {
+    db.exec("ALTER TABLE devices ADD COLUMN registeredBy TEXT;");
   } catch (err) {}
   try {
     db.exec("ALTER TABLE devices ADD COLUMN monitorBrand TEXT;");

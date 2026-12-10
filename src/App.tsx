@@ -1851,6 +1851,24 @@ exit
           prefillCode={scannedCodePrefill}
           fieldPrefill={scannerFieldPrefill}
           onOpenFieldScanner={handleOpenFieldScanner}
+          registeredByName={(() => {
+            const raw = (
+              currentUser.displayName && !currentUser.displayName.toLowerCase().includes('administrador del sistema')
+                ? currentUser.displayName.replace(/\s*\((Admin|Operador TI)\)/i, '').trim()
+                : (currentUser.username || '').trim()
+            );
+            const map: Record<string, string> = {
+              tsalinas: 'Tayron Salinas',
+              admin: 'Tayron Salinas',
+              apascual: 'Alessandro Pascual',
+              apalomino: 'Anthony Palomino',
+              fvillafan: 'Francisco Villafan',
+              jmiranda: 'Jose Miranda',
+              jgallardo: 'Jael Gallardo',
+              jvivar: 'Janeth Vivar'
+            };
+            return map[raw.toLowerCase()] || raw || currentUser.username;
+          })()}
         />
 
         {/* Escáner de Códigos/QR (Antepuesto sobre formularios y modales con z-index superior) */}
