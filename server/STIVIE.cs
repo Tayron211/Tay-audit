@@ -570,7 +570,7 @@ namespace StivieDesktop {
                 Text = "",
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(255, 184, 0)), // Oro UPN #FFB800
+                Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248)), // #38BDF8 Cyan original
                 Margin = new Thickness(0, 0, 0, 4),
                 TextAlignment = TextAlignment.Center,
             };
