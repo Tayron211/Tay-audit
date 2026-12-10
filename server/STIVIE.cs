@@ -1691,8 +1691,15 @@ namespace StivieDesktop {
         private void ShowRemoteAssistPrompt(string sessionId, string requestedBy) {
             remotePromptPending = true;
             try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
-            if (!isExpanded) Expand();
-            try { this.Activate(); this.Topmost = true; } catch { }
+            if (!isExpanded) {
+                isAnimating = false;
+                Expand();
+            }
+            try {
+                this.Topmost = false;
+                this.Topmost = true;
+                this.Activate();
+            } catch { }
 
             txtFeedback.Text = "SOLICITUD DE ASISTENCIA REMOTA";
             txtSpeech.Text = string.Format(

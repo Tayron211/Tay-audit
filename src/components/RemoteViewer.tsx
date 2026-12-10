@@ -9,7 +9,8 @@ import {
   ShieldAlert,
   ShieldCheck,
   Loader2,
-  XCircle
+  XCircle,
+  RefreshCw
 } from 'lucide-react';
 import { api } from '../services/api';
 import { UpnBrandLogo } from './Navbar';
@@ -19,6 +20,7 @@ interface RemoteViewerProps {
 }
 
 export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
+  const [activeSessionId, setActiveSessionId] = useState<string>(sessionId);
   const [status, setStatus] = useState<'pending' | 'authorized' | 'rejected' | 'ended' | 'error'>('pending');
   const [hostname, setHostname] = useState<string>('Equipo Remoto');
   const [requestedBy, setRequestedBy] = useState<string>('Soporte TI');
@@ -28,6 +30,9 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [fps, setFps] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [waitSeconds, setWaitSeconds] = useState<number>(0);
+  const [actionInfo, setActionInfo] = useState<string | null>(null);
+  const [updatingRemoteAgent, setUpdatingRemoteAgent] = useState<boolean>(false);
 
   const lastSeqRef = useRef<number>(-1);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -36,11 +41,12 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const lastMoveSentRef = useRef<number>(0);
   const frameCounterRef = useRef<number>(0);
 
-  // Medidor de FPS cada segundo
+  // Medidor de FPS cada segundo + contador de espera
   useEffect(() => {
     const t = setInterval(() => {
       setFps(frameCounterRef.current);
       frameCounterRef.current = 0;
+      setWaitSeconds(prev => prev + 1);
     }, 1000);
     return () => clearInterval(t);
   }, []);
@@ -54,7 +60,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       if (!active) return;
       let nextDelay = 1000;
       try {
-        const res = await api.getRemoteSessionFrame(sessionId, lastSeqRef.current);
+        const res = await api.getRemoteSessionFrame(activeSessionId, lastSeqRef.current);
         if (!active) return;
         setHostname(res.hostname || 'Equipo Remoto');
         setRequestedBy(res.requestedBy || 'Soporte TI');
@@ -72,7 +78,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         } else if (res.status === 'rejected' || res.status === 'ended') {
           return;
         } else {
-          nextDelay = 1100;
+          nextDelay = 1000;
         }
       } catch (err: any) {
         if (!active) return;
@@ -90,7 +96,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       active = false;
       if (timer) clearTimeout(timer);
     };
-  }, [sessionId]);
+  }, [activeSessionId]);
 
   // Envío en lotes de eventos de mouse y teclado cada 90ms
   useEffect(() => {
@@ -98,10 +104,10 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     const t = setInterval(() => {
       if (inputQueueRef.current.length === 0) return;
       const batch = inputQueueRef.current.splice(0, 30);
-      api.sendRemoteSessionInput(sessionId, batch).catch(() => {});
+      api.sendRemoteSessionInput(activeSessionId, batch).catch(() => {});
     }, 90);
     return () => clearInterval(t);
-  }, [sessionId, status]);
+  }, [activeSessionId, status]);
 
   const getNormalizedCoords = useCallback((e: React.MouseEvent<HTMLImageElement>) => {
     const img = imgRef.current;
@@ -171,9 +177,37 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
 
   const handleEndSession = async () => {
     try {
-      await api.endRemoteSession(sessionId);
+      await api.endRemoteSession(activeSessionId);
     } catch {}
     setStatus('ended');
+  };
+
+  const handleUpdateAndRetry = async () => {
+    if (!hostname || updatingRemoteAgent) return;
+    setUpdatingRemoteAgent(true);
+    setActionInfo('Enviando actualización automática de STIVIE y reintentando solicitud...');
+    try {
+      await api.triggerRemoteAction(hostname, 'update_stivie', true);
+      setTimeout(async () => {
+        try {
+          const next = await api.createRemoteSession(hostname, requestedBy);
+          lastSeqRef.current = -1;
+          setWaitSeconds(0);
+          setActiveSessionId(next.sessionId);
+          setActionInfo('¡Actualización enviada! Reintentando aviso en STIVIE...');
+          const url = new URL(window.location.href);
+          url.searchParams.set('session', next.sessionId);
+          window.history.replaceState({}, '', url.toString());
+        } catch (err: any) {
+          setActionInfo(err?.message || 'Error al reintentar conexión');
+        } finally {
+          setUpdatingRemoteAgent(false);
+        }
+      }, 4500);
+    } catch (err: any) {
+      setActionInfo(err?.message || 'No se pudo enviar la actualización remota');
+      setUpdatingRemoteAgent(false);
+    }
   };
 
   const toggleFullscreen = () => {
@@ -192,20 +226,22 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       style={{
         minHeight: '100dvh',
         width: '100vw',
-        backgroundColor: '#09090b',
-        color: '#f4f4f5',
+        backgroundColor: 'var(--bg-canvas)',
+        color: 'var(--text-primary)',
         display: 'flex',
         flexDirection: 'column',
         fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
         userSelect: 'none'
       }}
     >
-      {/* Barra Superior de Sesión Remota */}
+      {/* Barra Superior de Sesión Remota (Respeta Modo Claro / Oscuro) */}
       <header style={{
-        height: '56px',
+        height: '58px',
         padding: '0 18px',
-        backgroundColor: '#0e0e11',
-        borderBottom: '1px solid #27272a',
+        backgroundColor: 'var(--bg-acrylic)',
+        backdropFilter: 'blur(18px)',
+        WebkitBackdropFilter: 'blur(18px)',
+        borderBottom: '1px solid var(--border-acrylic)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -214,20 +250,20 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
           <div style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '8px',
-            backgroundColor: '#ffb800',
+            width: '34px',
+            height: '34px',
+            borderRadius: '9px',
+            backgroundColor: 'var(--accent-primary, #ffb800)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0
           }}>
-            <UpnBrandLogo size={18} color="#09090b" />
+            <UpnBrandLogo size={18} color="var(--accent-contrast, #09090b)" />
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontWeight: 800, fontSize: '0.94rem', fontFamily: "'Space Grotesk', sans-serif" }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
                 Asistencia Remota • {hostname}
               </span>
               {status === 'authorized' && (
@@ -237,7 +273,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                   padding: '2px 8px',
                   borderRadius: '999px',
                   backgroundColor: 'rgba(16, 185, 129, 0.16)',
-                  color: '#34d399',
+                  color: '#10b981',
                   border: '1px solid rgba(16, 185, 129, 0.4)'
                 }}>
                   EN VIVO • {screenSize.w}×{screenSize.h} • {fps} FPS
@@ -249,16 +285,16 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                   fontWeight: 800,
                   padding: '2px 8px',
                   borderRadius: '999px',
-                  backgroundColor: 'rgba(255, 184, 0, 0.16)',
-                  color: '#ffb800',
-                  border: '1px solid rgba(255, 184, 0, 0.4)'
+                  backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                  color: 'var(--accent-primary, #ffb800)',
+                  border: '1px solid var(--accent-primary, #ffb800)'
                 }}>
                   ESPERANDO AUTORIZACIÓN
                 </span>
               )}
             </div>
-            <div style={{ fontSize: '0.7rem', color: '#a1a1aa' }}>
-              Técnico: {requestedBy} • Sesión {sessionId}
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+              Técnico: <strong style={{ color: 'var(--text-primary)' }}>{requestedBy}</strong> • Sesión {activeSessionId}
             </div>
           </div>
         </div>
@@ -275,9 +311,9 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                   fontSize: '0.76rem',
                   fontWeight: 700,
                   borderRadius: '8px',
-                  backgroundColor: controlEnabled ? 'rgba(255, 184, 0, 0.16)' : '#18181b',
-                  borderColor: controlEnabled ? '#ffb800' : '#3f3f46',
-                  color: controlEnabled ? '#ffb800' : '#a1a1aa'
+                  backgroundColor: controlEnabled ? 'rgba(245, 158, 11, 0.16)' : 'var(--bg-canvas-subtle)',
+                  borderColor: controlEnabled ? 'var(--accent-primary)' : 'var(--border-acrylic)',
+                  color: controlEnabled ? 'var(--accent-primary)' : 'var(--text-secondary)'
                 }}
               >
                 {controlEnabled ? <MousePointer2 size={14} /> : <Eye size={14} />}
@@ -321,47 +357,82 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         position: 'relative'
       }}>
         {status === 'pending' && (
-          <div style={{
-            maxWidth: '460px',
+          <div className="acrylic-card" style={{
+            maxWidth: '490px',
             width: '100%',
             padding: '28px',
             borderRadius: '18px',
-            backgroundColor: '#121216',
-            border: '1.5px solid #ffb800',
+            backgroundColor: 'var(--bg-acrylic-card)',
+            border: '1.5px solid var(--accent-primary, #ffb800)',
             textAlign: 'center',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: '14px'
+            gap: '14px',
+            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.25)'
           }}>
             <div style={{
               width: '54px',
               height: '54px',
               borderRadius: '14px',
-              backgroundColor: 'rgba(255, 184, 0, 0.14)',
-              color: '#ffb800',
+              backgroundColor: 'rgba(245, 158, 11, 0.14)',
+              color: 'var(--accent-primary, #ffb800)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
             }}>
               <Loader2 size={28} className="animate-spin" />
             </div>
-            <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
+            <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
               Esperando autorización en {hostname}
             </h2>
-            <p style={{ margin: 0, fontSize: '0.84rem', color: '#a1a1aa', lineHeight: 1.5 }}>
-              <strong>STIVIE</strong> se acaba de desplegar en la pantalla del usuario informando que <strong>{requestedBy}</strong> solicita conectarse remotamente.
-              <br />Apenas el usuario pulse <strong>Autorizar Conexión</strong>, verás su pantalla en vivo aquí.
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+              <strong style={{ color: 'var(--text-primary)' }}>STIVIE</strong> se desplegará en la pantalla del usuario informando que{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>{requestedBy}</strong> solicita conectarse remotamente.
+              <br />
+              Apenas el usuario pulse <strong style={{ color: 'var(--accent-primary)' }}>Autorizar Conexión</strong>, verás su pantalla en vivo aquí.
             </p>
+
+            {waitSeconds >= 6 && (
+              <div style={{
+                marginTop: '6px',
+                paddingTop: '12px',
+                borderTop: '1px solid var(--border-acrylic)',
+                width: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                alignItems: 'center'
+              }}>
+                <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                  ¿No aparece la ventana en {hostname}? Puede tener una versión anterior de STIVIE.
+                </span>
+                <button
+                  type="button"
+                  disabled={updatingRemoteAgent}
+                  onClick={handleUpdateAndRetry}
+                  className="btn-flat btn-primary"
+                  style={{ padding: '8px 14px', fontSize: '0.78rem', fontWeight: 800 }}
+                >
+                  <RefreshCw size={14} className={updatingRemoteAgent ? 'animate-spin' : ''} />
+                  <span>{updatingRemoteAgent ? 'Actualizando STIVIE...' : `Actualizar STIVIE en ${hostname} y Reintentar`}</span>
+                </button>
+                {actionInfo && (
+                  <span style={{ fontSize: '0.74rem', color: 'var(--accent-primary)', fontWeight: 700 }}>
+                    {actionInfo}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
         {status === 'rejected' && (
-          <div style={{
+          <div className="acrylic-card" style={{
             maxWidth: '420px',
             padding: '26px',
             borderRadius: '16px',
-            backgroundColor: '#121216',
+            backgroundColor: 'var(--bg-acrylic-card)',
             border: '1.5px solid #ef4444',
             textAlign: 'center',
             display: 'flex',
@@ -370,9 +441,11 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
             gap: '12px'
           }}>
             <ShieldAlert size={36} color="#ef4444" />
-            <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>Conexión rechazada por el usuario</h2>
-            <p style={{ margin: 0, fontSize: '0.82rem', color: '#a1a1aa' }}>
-              El usuario en <strong>{hostname}</strong> rechazó la solicitud de asistencia remota en STIVIE.
+            <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              Conexión rechazada por el usuario
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+              El usuario en <strong style={{ color: 'var(--text-primary)' }}>{hostname}</strong> rechazó la solicitud de asistencia remota en STIVIE.
             </p>
             <button type="button" onClick={() => window.close()} className="btn-flat btn-primary">
               Cerrar Pestaña
@@ -381,12 +454,12 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         )}
 
         {(status === 'ended' || status === 'error') && (
-          <div style={{
+          <div className="acrylic-card" style={{
             maxWidth: '420px',
             padding: '26px',
             borderRadius: '16px',
-            backgroundColor: '#121216',
-            border: '1.5px solid #3f3f46',
+            backgroundColor: 'var(--bg-acrylic-card)',
+            border: '1.5px solid var(--border-acrylic)',
             textAlign: 'center',
             display: 'flex',
             flexDirection: 'column',
@@ -394,10 +467,10 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
             gap: '12px'
           }}>
             {status === 'error' ? <XCircle size={36} color="#ef4444" /> : <ShieldCheck size={36} color="#10b981" />}
-            <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>
+            <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
               {status === 'error' ? 'Error de conexión' : 'Sesión Remota Finalizada'}
             </h2>
-            <p style={{ margin: 0, fontSize: '0.82rem', color: '#a1a1aa' }}>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
               {errorMsg || `La conexión remota con ${hostname} ha terminado de forma segura.`}
             </p>
             <button type="button" onClick={() => window.close()} className="btn-flat btn-primary">
@@ -423,16 +496,16 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                 maxHeight: 'calc(100dvh - 76px)',
                 objectFit: 'contain',
                 borderRadius: '8px',
-                border: '1px solid #27272a',
-                boxShadow: '0 20px 60px rgba(0, 0, 0, 0.7)',
+                border: '1px solid var(--border-acrylic)',
+                boxShadow: '0 20px 60px rgba(0, 0, 0, 0.45)',
                 cursor: controlEnabled ? 'crosshair' : 'default'
               }}
             />
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', color: '#a1a1aa' }}>
-              <Monitor size={36} color="#ffb800" />
-              <span style={{ fontSize: '0.86rem', fontWeight: 700 }}>
-                Autorizado! Recibiendo primer cuadro de pantalla de {hostname}...
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', color: 'var(--text-secondary)' }}>
+              <Monitor size={36} color="var(--accent-primary)" />
+              <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                ¡Autorizado! Recibiendo primer cuadro de pantalla de {hostname}...
               </span>
             </div>
           )

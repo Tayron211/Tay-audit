@@ -1902,6 +1902,17 @@ exit
 };
 
 export const App: React.FC = () => {
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const savedTheme = localStorage.getItem('tay_audit_theme') || 'upn';
+    const theme = savedTheme === 'violet' ? 'upn' : savedTheme;
+    const mode = (localStorage.getItem('tay_audit_colormode') as 'dark' | 'light') || 'dark';
+    const customCol = localStorage.getItem('tay_audit_custom_color') || '#ffb800';
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-mode', mode);
+    document.documentElement.style.setProperty('--accent-contrast', computeIntelligentContrast(theme, customCol));
+  }, []);
+
   const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   const remoteSessionId = params?.get('view') === 'remote' ? params.get('session') : null;
   if (remoteSessionId) {
