@@ -16,7 +16,8 @@ import {
   BarChart3,
   ShieldCheck,
   Layers,
-  Sparkles
+  Sparkles,
+  HardDrive
 } from 'lucide-react';
 import type { Device, SystemStats, AuditLog, SupportTicket } from '../types';
 
@@ -157,12 +158,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const resolvedTickets = tickets.filter(t => t.status === 'resuelto').length;
   const resolutionRate = totalTickets > 0 ? Math.round((resolvedTickets / totalTickets) * 100) : 100;
 
+  const componentCount = useMemo(() => {
+    return devices.filter(d => {
+      const t = (d.deviceType || '').toLowerCase();
+      return t === 'component' || t === 'hardware' || t === 'componente';
+    }).length;
+  }, [devices]);
+
   const categories = [
     { id: 'pc', label: 'Computadoras PC', count: stats.pcCount, icon: Monitor, color: 'var(--accent-primary)' },
     { id: 'laptop', label: 'Laptops Móviles', count: stats.laptopCount, icon: Laptop, color: 'var(--accent-cyan)' },
     { id: 'server', label: 'Servidores & Datos', count: stats.serverCount, icon: Server, color: 'var(--accent-amber)' },
     { id: 'printer', label: 'Impresoras Red', count: stats.printerCount, icon: Printer, color: 'var(--accent-secondary)' },
     { id: 'network', label: 'Switches & Routers', count: stats.networkCount, icon: Network, color: 'var(--accent-rose)' },
+    { id: 'component', label: 'Componentes PC', count: componentCount, icon: HardDrive, color: '#eab308' },
   ];
 
   return (

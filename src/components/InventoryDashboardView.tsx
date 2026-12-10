@@ -389,6 +389,7 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
     typeMetrics.printer,
     typeMetrics.network,
     typeMetrics.monitor,
+    typeMetrics.component,
     typeMetrics.other
   ];
 
