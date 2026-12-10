@@ -587,7 +587,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                 alignItems: 'center'
               }}>
                 <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                  ¿No aparece la ventana en {hostname}? Puede tener una versión anterior de STIVIE.
+                  ¿No aparece la ventana en <strong style={{ color: 'var(--text-primary)', fontWeight: 800 }}>{hostname}</strong>? Puede tener una versión anterior de STIVIE.
                 </span>
                 <button
                   type="button"
@@ -653,7 +653,11 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               {status === 'error' ? 'Error de conexión' : 'Sesión Remota Finalizada'}
             </h2>
             <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-              {errorMsg || `La conexión remota con ${hostname} ha terminado de forma segura.`}
+              {errorMsg || (
+                <>
+                  La conexión remota con <strong style={{ color: 'var(--text-primary)', fontWeight: 800 }}>{hostname}</strong> ha terminado de forma segura.
+                </>
+              )}
             </p>
             <button type="button" onClick={() => window.close()} className="btn-flat btn-primary">
               Cerrar Pestaña
@@ -687,7 +691,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', color: 'var(--text-secondary)' }}>
                 <Monitor size={36} color="var(--accent-primary)" />
                 <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                  ¡Autorizado! Recibiendo primer cuadro de pantalla de {hostname}...
+                  ¡Autorizado! Recibiendo primer cuadro de pantalla de <strong style={{ fontWeight: 800 }}>{hostname}</strong>...
                 </span>
               </div>
             )}
