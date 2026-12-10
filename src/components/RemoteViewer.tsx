@@ -74,7 +74,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           frameCounterRef.current += 1;
         }
         if (res.status === 'authorized') {
-          nextDelay = 200;
+          nextDelay = 30;
         } else if (res.status === 'rejected' || res.status === 'ended') {
           return;
         } else {
@@ -105,7 +105,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       if (inputQueueRef.current.length === 0) return;
       const batch = inputQueueRef.current.splice(0, 30);
       api.sendRemoteSessionInput(activeSessionId, batch).catch(() => {});
-    }, 90);
+    }, 45);
     return () => clearInterval(t);
   }, [activeSessionId, status]);
 
@@ -122,7 +122,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const handleMouseMove = (e: React.MouseEvent<HTMLImageElement>) => {
     if (!controlEnabled || status !== 'authorized') return;
     const now = Date.now();
-    if (now - lastMoveSentRef.current < 85) return;
+    if (now - lastMoveSentRef.current < 45) return;
     lastMoveSentRef.current = now;
     const coords = getNormalizedCoords(e);
     if (coords) {

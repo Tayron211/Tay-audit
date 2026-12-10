@@ -846,32 +846,44 @@ namespace StivieDesktop {
             Content = root;
         }
 
-        private Button CreateActionButton(string title, Action onClick) {
+        private Button CreateStyledActionButton(string title, Color bg, Color hoverBg, Color fg, Color border, Color hoverBorder, Action onClick) {
             Button btn = new Button {
                 Content = title,
                 Height = 32,
                 Margin = new Thickness(0, 0, 0, 5),
-                Background = new SolidColorBrush(Color.FromRgb(28, 28, 31)),
-                Foreground = new SolidColorBrush(Color.FromRgb(255, 184, 0)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(140, 255, 184, 0)),
+                Background = new SolidColorBrush(bg),
+                Foreground = new SolidColorBrush(fg),
+                BorderBrush = new SolidColorBrush(border),
                 BorderThickness = new Thickness(1),
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Padding = new Thickness(12, 0, 12, 0),
                 Cursor = Cursors.Hand,
-                Template = CreateRoundedButtonTemplate(8) // Botón de acción con esquinas redondeadas
+                Template = CreateRoundedButtonTemplate(8)
             };
             btn.MouseEnter += (s, e) => {
-                btn.Background = new SolidColorBrush(Color.FromRgb(39, 39, 42));
-                btn.BorderBrush = new SolidColorBrush(Color.FromRgb(255, 215, 0));
+                btn.Background = new SolidColorBrush(hoverBg);
+                btn.BorderBrush = new SolidColorBrush(hoverBorder);
             };
             btn.MouseLeave += (s, e) => {
-                btn.Background = new SolidColorBrush(Color.FromRgb(28, 28, 31));
-                btn.BorderBrush = new SolidColorBrush(Color.FromArgb(140, 255, 184, 0));
+                btn.Background = new SolidColorBrush(bg);
+                btn.BorderBrush = new SolidColorBrush(border);
             };
             btn.Click += (s, e) => onClick();
             return btn;
+        }
+
+        private Button CreateActionButton(string title, Action onClick) {
+            return CreateStyledActionButton(
+                title,
+                Color.FromRgb(28, 28, 31),
+                Color.FromRgb(39, 39, 42),
+                Color.FromRgb(255, 184, 0),
+                Color.FromArgb(140, 255, 184, 0),
+                Color.FromRgb(255, 215, 0),
+                onClick
+            );
         }
 
         // ====================================================================
@@ -1711,16 +1723,28 @@ namespace StivieDesktop {
             actionsPanel.Children.Clear();
             actionsPanel.Children.Add(CreateSectionHeader("AUTORIZAR ASISTENCIA REMOTA:"));
 
-            Button btnAllow = CreateActionButton("✔ Autorizar Conexión", () => AuthorizeRemoteSession(sessionId, requestedBy, true));
-            btnAllow.Background = new SolidColorBrush(Color.FromRgb(16, 185, 129));
-            btnAllow.Foreground = new SolidColorBrush(Color.FromRgb(9, 9, 11));
-            btnAllow.BorderBrush = new SolidColorBrush(Color.FromRgb(52, 211, 153));
+            Button btnAllow = CreateStyledActionButton(
+                "✔ Autorizar Conexión",
+                Color.FromRgb(16, 185, 129),
+                Color.FromRgb(52, 211, 153),
+                Color.FromRgb(9, 9, 11),
+                Color.FromRgb(52, 211, 153),
+                Color.FromRgb(110, 231, 183),
+                () => AuthorizeRemoteSession(sessionId, requestedBy, true)
+            );
+            btnAllow.FontWeight = FontWeights.Bold;
             actionsPanel.Children.Add(btnAllow);
 
-            Button btnDeny = CreateActionButton("✖ Rechazar", () => AuthorizeRemoteSession(sessionId, requestedBy, false));
-            btnDeny.Background = new SolidColorBrush(Color.FromRgb(63, 24, 28));
-            btnDeny.Foreground = new SolidColorBrush(Color.FromRgb(252, 165, 165));
-            btnDeny.BorderBrush = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+            Button btnDeny = CreateStyledActionButton(
+                "✖ Rechazar",
+                Color.FromRgb(127, 29, 29),
+                Color.FromRgb(185, 28, 28),
+                Colors.White,
+                Color.FromRgb(239, 68, 68),
+                Color.FromRgb(252, 165, 165),
+                () => AuthorizeRemoteSession(sessionId, requestedBy, false)
+            );
+            btnDeny.FontWeight = FontWeights.Bold;
             actionsPanel.Children.Add(btnDeny);
         }
 
@@ -1758,10 +1782,16 @@ namespace StivieDesktop {
             txtSpeech.Text = string.Format("{0} está conectado a tu pantalla. Puedes finalizar la sesión en cualquier momento.", requestedBy);
             actionsPanel.Children.Clear();
             actionsPanel.Children.Add(CreateSectionHeader("SESIÓN REMOTA EN CURSO:"));
-            Button btnStop = CreateActionButton("✖ Finalizar Sesión Remota", () => EndRemoteSessionFromClient());
-            btnStop.Background = new SolidColorBrush(Color.FromRgb(220, 38, 38));
-            btnStop.Foreground = Brushes.White;
-            btnStop.BorderBrush = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+            Button btnStop = CreateStyledActionButton(
+                "✖ Finalizar Sesión Remota",
+                Color.FromRgb(220, 38, 38),
+                Color.FromRgb(239, 68, 68),
+                Colors.White,
+                Color.FromRgb(248, 113, 113),
+                Color.FromRgb(254, 202, 202),
+                () => EndRemoteSessionFromClient()
+            );
+            btnStop.FontWeight = FontWeights.Bold;
             actionsPanel.Children.Add(btnStop);
 
             // Replegar suavemente al borde para no tapar la pantalla durante la asistencia
@@ -1798,12 +1828,12 @@ namespace StivieDesktop {
             Thread t = new Thread(() => {
                 GdiImageCodecInfo jpgCodec = GetJpegEncoder();
                 GdiEncoderParameters encParams = new GdiEncoderParameters(1);
-                encParams.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 55L);
+                encParams.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 42L);
 
                 while (remoteStreamActive && activeRemoteSessionId == sessionId) {
                     try {
                         GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
-                        int targetW = bounds.Width > 1280 ? 1280 : bounds.Width;
+                        int targetW = bounds.Width > 960 ? 960 : bounds.Width;
                         int targetH = (int)Math.Round(bounds.Height * (targetW / (double)bounds.Width));
 
                         string b64Frame = null;
@@ -1860,7 +1890,7 @@ namespace StivieDesktop {
                             }
                         }
                     } catch { }
-                    Thread.Sleep(210);
+                    Thread.Sleep(35);
                 }
             });
             t.IsBackground = true;
@@ -2216,7 +2246,8 @@ namespace StivieDesktop {
             string errLog = Path.Combine(Path.GetTempPath(), "stivie_error.log");
             try {
                 try {
-                    ServicePointManager.Expect100Continue = true;
+                    ServicePointManager.DefaultConnectionLimit = 12;
+                    ServicePointManager.Expect100Continue = false;
                     ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | SecurityProtocolType.Tls;
                     try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)12288; } catch { }
                 } catch { }
