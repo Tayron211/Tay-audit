@@ -75,6 +75,56 @@ namespace StivieDesktop {
         private const uint SDC_APPLY = 0x00000080;
         private const uint QDC_DATABASE_CURRENT = 0x00000004;
         private const uint TOPOLOGY_CLONE = 0x00000002;
+        private const uint MONITOR_DEFAULTTOPRIMARY = 0x00000001;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WIN32_POINT {
+            public int X;
+            public int Y;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WIN32_RECT {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        private struct MONITORINFO {
+            public int cbSize;
+            public WIN32_RECT rcMonitor;
+            public WIN32_RECT rcWork;
+            public uint dwFlags;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromPoint(WIN32_POINT pt, uint dwFlags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+        // Siempre devuelve el área útil del monitor PRINCIPAL en DIPs de WPF (soporta 1 o múltiples monitores)
+        private Rect GetPrimaryWorkArea() {
+            try {
+                IntPtr hMon = MonitorFromPoint(new WIN32_POINT { X = 0, Y = 0 }, MONITOR_DEFAULTTOPRIMARY);
+                MONITORINFO mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+                if (hMon != IntPtr.Zero && GetMonitorInfo(hMon, ref mi)) {
+                    PresentationSource src = PresentationSource.FromVisual(this);
+                    if (src != null && src.CompositionTarget != null) {
+                        Matrix m = src.CompositionTarget.TransformFromDevice;
+                        Point topLeft = m.Transform(new Point(mi.rcWork.Left, mi.rcWork.Top));
+                        Point bottomRight = m.Transform(new Point(mi.rcWork.Right, mi.rcWork.Bottom));
+                        double w = Math.Max(100, bottomRight.X - topLeft.X);
+                        double h = Math.Max(100, bottomRight.Y - topLeft.Y);
+                        return new Rect(topLeft.X, topLeft.Y, w, h);
+                    }
+                }
+            } catch { }
+            return SystemParameters.WorkArea;
+        }
 
         public StivieWindow(string serverUrl) {
             apiBase = string.IsNullOrEmpty(serverUrl) ? "https://tay-audit.pages.dev" : serverUrl.TrimEnd('/');
@@ -197,7 +247,7 @@ namespace StivieDesktop {
         private DateTime startupHiddenUntil = DateTime.Now.AddSeconds(2.5);
 
         private void ForceHiddenDockState() {
-            Rect wa = SystemParameters.WorkArea;
+            Rect wa = GetPrimaryWorkArea();
             this.BeginAnimation(Window.LeftProperty, null);
             if (panelExpanded != null) {
                 panelExpanded.BeginAnimation(UIElement.OpacityProperty, null);
@@ -210,8 +260,9 @@ namespace StivieDesktop {
                 panelDocked.BorderBrush = new SolidColorBrush(Color.FromRgb(255, 184, 0));
             }
             if (currentDockY < 0) {
-                currentDockY = Math.Max(wa.Top + 40, (wa.Height / 2.0) - (DockHeight / 2.0));
+                currentDockY = wa.Top + (wa.Height / 2.0) - (DockHeight / 2.0);
             }
+            currentDockY = Math.Max(wa.Top + 10, Math.Min(wa.Bottom - DockHeight - 10, currentDockY));
             this.Width = DockWidth;
             this.Height = DockHeight;
             this.Left = wa.Right - TuckedWidth;
@@ -219,6 +270,20 @@ namespace StivieDesktop {
             isExpanded = false;
             isAnimating = false;
             isDragging = false;
+        }
+
+        private void OnDisplaySettingsChanged(object sender, EventArgs e) {
+            try {
+                Dispatcher.BeginInvoke(new Action(() => {
+                    Rect wa = GetPrimaryWorkArea();
+                    if (isExpanded) {
+                        this.Left = wa.Right - FullWidth - 8;
+                        this.Top = Math.Max(wa.Top + 10, Math.Min(wa.Bottom - FullHeight - 10, this.Top));
+                    } else {
+                        ForceHiddenDockState();
+                    }
+                }), DispatcherPriority.Background);
+            } catch { }
         }
 
         private void InitializeWindow() {
@@ -241,8 +306,8 @@ namespace StivieDesktop {
             TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
             RenderOptions.SetClearTypeHint(this, ClearTypeHint.Auto);
 
-            // Inicia acoplado y oculto dentro del borde lateral derecho (solo asoman 10px)
-            Rect workArea = SystemParameters.WorkArea;
+            // Inicia acoplado y oculto dentro del borde lateral derecho del monitor principal (solo asoman 10px)
+            Rect workArea = GetPrimaryWorkArea();
             currentDockY = Math.Max(workArea.Top + 40, (workArea.Height / 2.0) - (DockHeight / 2.0));
             Width = DockWidth;
             Height = DockHeight;
@@ -268,10 +333,14 @@ namespace StivieDesktop {
             this.PreviewKeyDown += (s, e) => ResetAutoDockTimer();
             this.PreviewMouseDown += (s, e) => ResetAutoDockTimer();
 
-            // Primer render: garantizar que STIVIE arranca escondido en el borde lateral
+            // Primer render: garantizar que STIVIE arranca escondido en el borde lateral del monitor principal
             this.SourceInitialized += (s, e) => ForceHiddenDockState();
             this.ContentRendered += (s, e) => ForceHiddenDockState();
             this.Loaded += (s, e) => ForceHiddenDockState();
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+            this.Closed += (s, e) => {
+                try { Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged; } catch { }
+            };
         }
 
         private void ResetAutoDockTimer() {
@@ -699,7 +768,7 @@ namespace StivieDesktop {
                     double deltaY = current.Y - dragStartPoint.Y;
                     if (Math.Abs(deltaY) > 4) {
                         isDragging = true;
-                        Rect wa = SystemParameters.WorkArea;
+                        Rect wa = GetPrimaryWorkArea();
                         double newTop = Math.Max(wa.Top + 10, Math.Min(wa.Bottom - DockHeight - 10, dragStartTop + deltaY));
                         Top = newTop;
                         Left = wa.Right - DockWidth; // Se mantiene completamente visible mientras se arrastra
@@ -771,7 +840,7 @@ namespace StivieDesktop {
         // ====================================================================
         private void PeekOut() {
             if (isExpanded || isAnimating) return;
-            Rect wa = SystemParameters.WorkArea;
+            Rect wa = GetPrimaryWorkArea();
             double targetLeft = wa.Right - DockWidth;
             if (Math.Abs(Left - targetLeft) < 1) return;
 
@@ -791,7 +860,7 @@ namespace StivieDesktop {
 
         private void TuckIn() {
             if (isExpanded || isAnimating || isDragging) return;
-            Rect wa = SystemParameters.WorkArea;
+            Rect wa = GetPrimaryWorkArea();
             double targetLeft = wa.Right - TuckedWidth;
             if (Math.Abs(Left - targetLeft) < 1) return;
 
@@ -814,7 +883,7 @@ namespace StivieDesktop {
             isAnimating = true;
             if (autoDockTimer != null) autoDockTimer.Stop();
 
-            Rect wa = SystemParameters.WorkArea;
+            Rect wa = GetPrimaryWorkArea();
             currentDockY = Math.Max(wa.Top + 20, Math.Min(wa.Bottom - DockHeight - 20, Top + 40));
             // Al cerrar, se oculta directamente dentro del lateral de la pantalla
             double targetLeft = wa.Right - TuckedWidth;
@@ -862,7 +931,7 @@ namespace StivieDesktop {
             if (isAnimating || isExpanded) return;
             isAnimating = true;
 
-            Rect wa = SystemParameters.WorkArea;
+            Rect wa = GetPrimaryWorkArea();
             double targetLeft = wa.Right - FullWidth - 8;
             double startLeft = wa.Right - DockWidth;
             double targetTop = Math.Max(wa.Top + 10, Math.Min(wa.Bottom - FullHeight - 10, Top - 50));
