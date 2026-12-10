@@ -82,6 +82,7 @@ namespace StivieDesktop {
             InitializeWindow();
             BuildInterface();
             SetupRemotePolling();
+            EnsureBrandFontsAsync();
         }
 
         private HttpWebRequest CreateApiPostRequest(string path, int timeoutMs) {
@@ -94,6 +95,129 @@ namespace StivieDesktop {
             return req;
         }
 
+        // ====================================================================
+        // TIPOGRAFÍA DE MARCA (Plus Jakarta Sans + Space Grotesk, igual que la web)
+        // ====================================================================
+        private static readonly string[] BrandFontFiles = {
+            "PlusJakartaSans-Regular.ttf",
+            "PlusJakartaSans-SemiBold.ttf",
+            "PlusJakartaSans-Bold.ttf",
+            "PlusJakartaSans-ExtraBold.ttf",
+            "SpaceGrotesk-Bold.ttf"
+        };
+        private static FontFamily brandFont;
+        private static FontFamily titleFont;
+        private TextBlock txtTitle;
+
+        private static string GetAppDir() {
+            try { return System.IO.Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName); }
+            catch { return AppDomain.CurrentDomain.BaseDirectory; }
+        }
+
+        private static bool BrandFontsAvailable() {
+            string dir = System.IO.Path.Combine(GetAppDir(), "fonts");
+            foreach (string f in BrandFontFiles) {
+                string fp = System.IO.Path.Combine(dir, f);
+                if (!File.Exists(fp) || new FileInfo(fp).Length < 1000) return false;
+            }
+            return true;
+        }
+
+        private static void InitBrandFonts() {
+            try {
+                string dir = System.IO.Path.Combine(GetAppDir(), "fonts");
+                if (File.Exists(System.IO.Path.Combine(dir, "PlusJakartaSans-Regular.ttf"))) {
+                    Uri baseUri = new Uri(dir.TrimEnd('\\') + "\\");
+                    brandFont = new FontFamily(baseUri, "./#Plus Jakarta Sans, Segoe UI Emoji, Segoe UI");
+                    titleFont = File.Exists(System.IO.Path.Combine(dir, "SpaceGrotesk-Bold.ttf"))
+                        ? new FontFamily(baseUri, "./#Space Grotesk, ./#Plus Jakarta Sans, Segoe UI")
+                        : brandFont;
+                    return;
+                }
+            } catch { }
+            // Fallback: fuente instalada en el sistema o Segoe UI
+            brandFont = new FontFamily("Plus Jakarta Sans, Segoe UI Emoji, Segoe UI");
+            titleFont = new FontFamily("Space Grotesk, Plus Jakarta Sans, Segoe UI");
+        }
+
+        public static FontFamily BrandFont {
+            get { if (brandFont == null) InitBrandFonts(); return brandFont; }
+        }
+
+        public static FontFamily TitleFont {
+            get { if (titleFont == null) InitBrandFonts(); return titleFont; }
+        }
+
+        private void ApplyBrandFontsLive() {
+            brandFont = null;
+            titleFont = null;
+            this.FontFamily = BrandFont;
+            if (txtTitle != null) txtTitle.FontFamily = TitleFont;
+        }
+
+        // Descarga en segundo plano las fuentes de marca desde el servidor si aún no existen
+        private void EnsureBrandFontsAsync() {
+            if (BrandFontsAvailable()) return;
+            Thread t = new Thread(() => {
+                try {
+                    string dir = System.IO.Path.Combine(GetAppDir(), "fonts");
+                    Directory.CreateDirectory(dir);
+                    foreach (string f in BrandFontFiles) {
+                        string target = System.IO.Path.Combine(dir, f);
+                        if (File.Exists(target) && new FileInfo(target).Length > 1000) continue;
+                        string tmp = target + ".tmp";
+                        try {
+                            using (WebClient wc = new WebClient()) {
+                                wc.Headers.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TayAudit-STIVIE/2.0");
+                                wc.DownloadFile(apiBase + "/fonts/" + f, tmp);
+                            }
+                            if (new FileInfo(tmp).Length > 1000) {
+                                if (File.Exists(target)) File.Delete(target);
+                                File.Move(tmp, target);
+                            } else {
+                                File.Delete(tmp);
+                            }
+                        } catch {
+                            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                        }
+                    }
+                    if (BrandFontsAvailable()) {
+                        Dispatcher.BeginInvoke(new Action(ApplyBrandFontsLive));
+                    }
+                } catch { }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        // Durante el primer arranque STIVIE permanece oculto en el borde (sin expandirse ni asomarse)
+        private DateTime startupHiddenUntil = DateTime.Now.AddSeconds(2.5);
+
+        private void ForceHiddenDockState() {
+            Rect wa = SystemParameters.WorkArea;
+            this.BeginAnimation(Window.LeftProperty, null);
+            if (panelExpanded != null) {
+                panelExpanded.BeginAnimation(UIElement.OpacityProperty, null);
+                panelExpanded.Visibility = Visibility.Collapsed;
+                panelExpanded.Opacity = 0.0;
+            }
+            if (panelDocked != null) {
+                panelDocked.Visibility = Visibility.Visible;
+                panelDocked.Opacity = 1.0;
+                panelDocked.BorderBrush = new SolidColorBrush(Color.FromRgb(255, 184, 0));
+            }
+            if (currentDockY < 0) {
+                currentDockY = Math.Max(wa.Top + 40, (wa.Height / 2.0) - (DockHeight / 2.0));
+            }
+            this.Width = DockWidth;
+            this.Height = DockHeight;
+            this.Left = wa.Right - TuckedWidth;
+            this.Top = currentDockY;
+            isExpanded = false;
+            isAnimating = false;
+            isDragging = false;
+        }
+
         private void InitializeWindow() {
             Title = "STIVIE - Asistente de Operaciones Virtual";
             WindowStyle = WindowStyle.None;
@@ -101,7 +225,10 @@ namespace StivieDesktop {
             Background = Brushes.Transparent;
             Topmost = true;
             ShowInTaskbar = false;
+            ShowActivated = false; // No roba el foco al iniciar con Windows
             ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            FontFamily = BrandFont; // Tipografía de marca heredada por todos los textos
 
             // Optimización de tipografía nativa ultra nítida (ClearType + Display mode)
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
@@ -134,6 +261,11 @@ namespace StivieDesktop {
             this.PreviewMouseMove += (s, e) => ResetAutoDockTimer();
             this.PreviewKeyDown += (s, e) => ResetAutoDockTimer();
             this.PreviewMouseDown += (s, e) => ResetAutoDockTimer();
+
+            // Primer render: garantizar que STIVIE arranca escondido en el borde lateral
+            this.SourceInitialized += (s, e) => ForceHiddenDockState();
+            this.ContentRendered += (s, e) => ForceHiddenDockState();
+            this.Loaded += (s, e) => ForceHiddenDockState();
         }
 
         private void ResetAutoDockTimer() {
@@ -167,7 +299,7 @@ namespace StivieDesktop {
             WpfEllipse bulb = new WpfEllipse {
                 Width = 4.5,
                 Height = 4.5,
-                Fill = new SolidColorBrush(Color.FromRgb(56, 189, 248)) // Cyan #38BDF8
+                Fill = new SolidColorBrush(Color.FromRgb(255, 184, 0)) // Oro UPN #FFB800
             };
             Canvas.SetLeft(bulb, 13.75);
             Canvas.SetTop(bulb, 0.5);
@@ -202,7 +334,7 @@ namespace StivieDesktop {
                 Height = 19,
                 RadiusX = 5.5,
                 RadiusY = 5.5,
-                Fill = new SolidColorBrush(Color.FromRgb(11, 19, 43)), // #0B132B
+                Fill = new SolidColorBrush(Color.FromRgb(14, 14, 16)), // #0E0E10 Negro Grafito
                 Stroke = new SolidColorBrush(Color.FromRgb(255, 184, 0)), // #FFB800
                 StrokeThickness = 2
             };
@@ -216,8 +348,8 @@ namespace StivieDesktop {
                 Height = 11,
                 RadiusX = 3.5,
                 RadiusY = 3.5,
-                Fill = new SolidColorBrush(Color.FromRgb(7, 12, 30)), // #070C1E
-                Stroke = new SolidColorBrush(Color.FromArgb(120, 56, 189, 248)),
+                Fill = new SolidColorBrush(Color.FromRgb(6, 6, 8)), // #060608
+                Stroke = new SolidColorBrush(Color.FromArgb(120, 255, 184, 0)),
                 StrokeThickness = 0.8
             };
             Canvas.SetLeft(visor, 7.5);
@@ -230,7 +362,7 @@ namespace StivieDesktop {
                 Height = 4.8,
                 RadiusX = 1.8,
                 RadiusY = 1.8,
-                Fill = new SolidColorBrush(Color.FromRgb(56, 189, 248)) // Cyan #38BDF8
+                Fill = new SolidColorBrush(Color.FromRgb(255, 184, 0)) // Oro UPN #FFB800
             };
             Canvas.SetLeft(eyeLeft, 10.5);
             Canvas.SetTop(eyeLeft, 12.2);
@@ -241,7 +373,7 @@ namespace StivieDesktop {
                 Height = 4.8,
                 RadiusX = 1.8,
                 RadiusY = 1.8,
-                Fill = new SolidColorBrush(Color.FromRgb(56, 189, 248)) // Cyan #38BDF8
+                Fill = new SolidColorBrush(Color.FromRgb(255, 184, 0)) // Oro UPN #FFB800
             };
             Canvas.SetLeft(eyeRight, 17.9);
             Canvas.SetTop(eyeRight, 12.2);
@@ -306,7 +438,7 @@ namespace StivieDesktop {
             panelExpanded = new Border {
                 Width = FullWidth,
                 Height = FullHeight,
-                Background = new SolidColorBrush(Color.FromRgb(11, 19, 43)), // #0B132B
+                Background = new SolidColorBrush(Color.FromRgb(14, 14, 16)), // #0E0E10 Negro Grafito
                 BorderBrush = new SolidColorBrush(Color.FromRgb(255, 184, 0)), // #FFB800 UPN Oro
                 BorderThickness = new Thickness(1.8),
                 CornerRadius = new CornerRadius(14),
@@ -336,7 +468,7 @@ namespace StivieDesktop {
                 Width = 34,
                 Height = 34,
                 CornerRadius = new CornerRadius(8),
-                Background = new SolidColorBrush(Color.FromRgb(11, 19, 43)),
+                Background = new SolidColorBrush(Color.FromRgb(14, 14, 16)),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(255, 184, 0)),
                 BorderThickness = new Thickness(1.5),
                 Margin = new Thickness(0, 0, 8, 0),
@@ -349,19 +481,19 @@ namespace StivieDesktop {
             brandStack.Children.Add(logoBadge);
 
             StackPanel titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            titleStack.Children.Add(new TextBlock {
+            txtTitle = new TextBlock {
                 Text = "STIVIE",
                 FontWeight = FontWeights.Bold,
-                FontSize = 14.5,
+                FontSize = 15,
                 Foreground = Brushes.White,
-                FontFamily = new FontFamily("Segoe UI")
-            });
+                FontFamily = TitleFont
+            };
+            titleStack.Children.Add(txtTitle);
             titleStack.Children.Add(new TextBlock {
                 Text = "Asistente de Operaciones Virtual",
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromRgb(255, 184, 0)),
-                FontFamily = new FontFamily("Segoe UI")
             });
             brandStack.Children.Add(titleStack);
             Grid.SetColumn(brandStack, 0);
@@ -395,8 +527,8 @@ namespace StivieDesktop {
 
             // SPEECH BUBBLE: Tipografía de máxima legibilidad y Scrollbar moderno 5px
             Border speechBorder = new Border {
-                Background = new SolidColorBrush(Color.FromRgb(17, 28, 48)), // #111C30
-                BorderBrush = new SolidColorBrush(Color.FromArgb(140, 42, 59, 92)),
+                Background = new SolidColorBrush(Color.FromRgb(24, 24, 27)), // #18181B Gris Oscuro
+                BorderBrush = new SolidColorBrush(Color.FromArgb(160, 63, 63, 70)),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(14, 12, 12, 12),
@@ -409,7 +541,6 @@ namespace StivieDesktop {
                 FontSize = 12.5,
                 FontWeight = FontWeights.Normal,
                 LineHeight = 20,
-                FontFamily = new FontFamily("Segoe UI")
             };
             speechScroll = new ScrollViewer {
                 MaxHeight = 175,
@@ -436,10 +567,9 @@ namespace StivieDesktop {
                 Text = "",
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248)), // #38BDF8
+                Foreground = new SolidColorBrush(Color.FromRgb(255, 184, 0)), // Oro UPN #FFB800
                 Margin = new Thickness(0, 0, 0, 4),
                 TextAlignment = TextAlignment.Center,
-                FontFamily = new FontFamily("Segoe UI")
             };
             Grid.SetRow(txtFeedback, 3);
             expandedGrid.Children.Add(txtFeedback);
@@ -451,8 +581,8 @@ namespace StivieDesktop {
 
             // Campo con esquinas redondeadas (CornerRadius = 10)
             inputContainer = new Border {
-                Background = new SolidColorBrush(Color.FromRgb(17, 28, 48)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(51, 65, 85)),
+                Background = new SolidColorBrush(Color.FromRgb(24, 24, 27)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(63, 63, 70)),
                 BorderThickness = new Thickness(1.5),
                 CornerRadius = new CornerRadius(10),
                 Height = 36,
@@ -463,12 +593,11 @@ namespace StivieDesktop {
 
             txtPlaceholder = new TextBlock {
                 Text = "Escribe tu problema o consulta...",
-                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                Foreground = new SolidColorBrush(Color.FromRgb(113, 113, 122)),
                 FontSize = 11.5,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(12, 0, 12, 0),
                 IsHitTestVisible = false,
-                FontFamily = new FontFamily("Segoe UI")
             };
             innerInputGrid.Children.Add(txtPlaceholder);
 
@@ -480,13 +609,12 @@ namespace StivieDesktop {
                 FontSize = 11.5,
                 Padding = new Thickness(12, 0, 12, 0),
                 VerticalContentAlignment = VerticalAlignment.Center,
-                FontFamily = new FontFamily("Segoe UI")
             };
             txtInput.GotFocus += (s, e) => {
                 inputContainer.BorderBrush = new SolidColorBrush(Color.FromRgb(255, 184, 0));
             };
             txtInput.LostFocus += (s, e) => {
-                inputContainer.BorderBrush = new SolidColorBrush(Color.FromRgb(51, 65, 85));
+                inputContainer.BorderBrush = new SolidColorBrush(Color.FromRgb(63, 63, 70));
             };
             txtInput.TextChanged += (s, e) => {
                 txtPlaceholder.Visibility = string.IsNullOrEmpty(txtInput.Text) ? Visibility.Visible : Visibility.Collapsed;
@@ -507,12 +635,11 @@ namespace StivieDesktop {
                 Padding = new Thickness(14, 0, 14, 0),
                 Margin = new Thickness(6, 0, 0, 0),
                 Background = new SolidColorBrush(Color.FromRgb(255, 184, 0)),
-                Foreground = new SolidColorBrush(Color.FromRgb(11, 19, 43)),
+                Foreground = new SolidColorBrush(Color.FromRgb(14, 14, 16)),
                 FontWeight = FontWeights.Bold,
                 FontSize = 11.5,
                 Cursor = Cursors.Hand,
                 BorderThickness = new Thickness(0),
-                FontFamily = new FontFamily("Segoe UI"),
                 Template = CreateRoundedButtonTemplate(10) // Botón con esquinas redondeadas
             };
             btnSend.MouseEnter += (s, e) => {
@@ -536,7 +663,7 @@ namespace StivieDesktop {
             panelDocked = new Border {
                 Width = DockWidth,
                 Height = DockHeight,
-                Background = new SolidColorBrush(Color.FromRgb(11, 19, 43)),
+                Background = new SolidColorBrush(Color.FromRgb(14, 14, 16)),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(255, 184, 0)),
                 BorderThickness = new Thickness(2.4, 2.4, 0, 2.4),
                 CornerRadius = new CornerRadius(14, 0, 0, 14), // Curvado hacia adentro, plano contra el borde
@@ -577,6 +704,7 @@ namespace StivieDesktop {
 
             panelDocked.PreviewMouseLeftButtonUp += (s, e) => {
                 panelDocked.ReleaseMouseCapture();
+                if (DateTime.Now < startupHiddenUntil) { isDragging = false; return; }
                 if (!isDragging) {
                     Expand();
                 }
@@ -585,6 +713,7 @@ namespace StivieDesktop {
 
             // Hover: cuando el cursor pasa sobre el borde, STIVIE sale suavemente de su escondite
             panelDocked.MouseEnter += (s, e) => {
+                if (DateTime.Now < startupHiddenUntil) return;
                 if (!isExpanded && !isDragging) {
                     panelDocked.BorderBrush = new SolidColorBrush(Color.FromRgb(255, 215, 0));
                     PeekOut();
@@ -608,7 +737,7 @@ namespace StivieDesktop {
                 Content = title,
                 Height = 32,
                 Margin = new Thickness(0, 0, 0, 5),
-                Background = new SolidColorBrush(Color.FromRgb(22, 35, 59)),
+                Background = new SolidColorBrush(Color.FromRgb(28, 28, 31)),
                 Foreground = new SolidColorBrush(Color.FromRgb(255, 184, 0)),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(140, 255, 184, 0)),
                 BorderThickness = new Thickness(1),
@@ -617,15 +746,14 @@ namespace StivieDesktop {
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Padding = new Thickness(12, 0, 12, 0),
                 Cursor = Cursors.Hand,
-                FontFamily = new FontFamily("Segoe UI"),
                 Template = CreateRoundedButtonTemplate(8) // Botón de acción con esquinas redondeadas
             };
             btn.MouseEnter += (s, e) => {
-                btn.Background = new SolidColorBrush(Color.FromRgb(32, 49, 82));
+                btn.Background = new SolidColorBrush(Color.FromRgb(39, 39, 42));
                 btn.BorderBrush = new SolidColorBrush(Color.FromRgb(255, 215, 0));
             };
             btn.MouseLeave += (s, e) => {
-                btn.Background = new SolidColorBrush(Color.FromRgb(22, 35, 59));
+                btn.Background = new SolidColorBrush(Color.FromRgb(28, 28, 31));
                 btn.BorderBrush = new SolidColorBrush(Color.FromArgb(140, 255, 184, 0));
             };
             btn.Click += (s, e) => onClick();
@@ -779,7 +907,6 @@ namespace StivieDesktop {
                 FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush(Color.FromRgb(255, 184, 0)),
                 Margin = new Thickness(0, 0, 0, 4),
-                FontFamily = new FontFamily("Segoe UI")
             };
         }
 
@@ -805,7 +932,7 @@ namespace StivieDesktop {
                 txtFeedback.Text = "";
                 txtSpeech.Text = "¿En qué más puedo ayudarte? Elige una opción o escribe tu consulta.";
             });
-            back.Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184));
+            back.Foreground = new SolidColorBrush(Color.FromRgb(161, 161, 170));
             actionsPanel.Children.Add(back);
         }
 
