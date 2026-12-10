@@ -650,7 +650,20 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
       return;
     }
     setRemoteLoading(action);
+    const pendingTab = (action === 'remote_access' && device.stivieInstalled) ? window.open('about:blank', '_blank') : null;
     try {
+      if (action === 'remote_access' && device.stivieInstalled) {
+        const sess = await api.createRemoteSession(device.hostname, 'Soporte TI');
+        const targetUrl = `${window.location.origin}/?view=remote&session=${encodeURIComponent(sess.sessionId)}`;
+        if (pendingTab) {
+          pendingTab.location.href = targetUrl;
+        } else {
+          window.open(targetUrl, '_blank');
+        }
+        setActionFeedback(`Solicitud enviada a STIVIE en ${device.hostname}. Esperando autorización del usuario...`);
+        return;
+      }
+
       await api.triggerRemoteAction(device.id, action, true);
       if (action === 'screen_assist' || action === 'display_clone') {
         setActionFeedback(`Pantalla duplicada en ${device.hostname}`);
@@ -667,6 +680,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
         setActionFeedback(`Actualizando STIVIE en ${device.hostname}`);
       }
     } catch {
+      if (pendingTab) pendingTab.close();
       setActionFeedback('Error en acción remota');
     } finally {
       setRemoteLoading(null);
@@ -2078,6 +2092,10 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                         onClick={() => {
                           setSelectedRemoteDeviceId(d.id);
                         }}
+                        onDoubleClick={() => {
+                          setSelectedRemoteDeviceId(d.id);
+                          handleExecuteRemoteAction(d, 'remote_access');
+                        }}
                         className={`btn-flat remote-station-chip ${isSelected ? 'btn-primary' : ''}`}
                         style={{
                           padding: '6px 12px',
@@ -2094,7 +2112,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                           cursor: 'pointer',
                           transition: 'all 0.15s ease'
                         }}
-                        title={`${d.hostname} - ${d.assignedUser || 'Sin usuario'} (${isOnline ? 'En línea (STIVIE activo)' : 'Desconectada (STIVIE inactivo)'})`}
+                        title={`${d.hostname} - ${d.assignedUser || 'Sin usuario'} (${isOnline ? 'En línea • Doble clic para Asistencia Remota' : 'Desconectada (STIVIE inactivo)'})`}
                       >
                         <span style={{
                           width: '7px',
@@ -2457,11 +2475,12 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                     <ScreenShare size={20} />
                   </button>
 
-                  {/* Acceso Remoto RDP */}
+                  {/* Acceso Remoto en Navegador vía STIVIE (o RDP fallback) */}
                   <button
                     type="button"
                     disabled={remoteLoading !== null}
                     onClick={() => handleExecuteRemoteAction(activeRemoteDevice, 'remote_access')}
+                    onDoubleClick={() => handleExecuteRemoteAction(activeRemoteDevice, 'remote_access')}
                     className="btn-flat btn-remote btn-remote--cyan"
                     style={{
                       width: '42px',
@@ -2474,8 +2493,8 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                       color: 'var(--accent-cyan)',
                       boxShadow: 'none'
                     }}
-                    title="Escritorio Remoto Nativo (RDP / mstsc.exe)"
-                    aria-label="Escritorio Remoto RDP"
+                    title={activeRemoteDevice.stivieInstalled ? 'Asistencia Remota en Navegador vía STIVIE (con autorización del usuario)' : 'Escritorio Remoto Nativo (RDP / mstsc.exe)'}
+                    aria-label="Asistencia Remota"
                   >
                     <Monitor size={20} />
                   </button>

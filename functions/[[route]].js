@@ -104,6 +104,11 @@ async function ensureSchema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS push_subscriptions (
       id TEXT PRIMARY KEY, endpoint TEXT UNIQUE, p256dh TEXT, auth TEXT, userAgent TEXT, createdAt TEXT
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS remote_sessions (
+      id TEXT PRIMARY KEY, hostname TEXT NOT NULL, requestedBy TEXT, status TEXT NOT NULL DEFAULT 'pending',
+      screenWidth INTEGER DEFAULT 0, screenHeight INTEGER DEFAULT 0, frameData TEXT, frameSeq INTEGER DEFAULT 0,
+      pendingInputs TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+    )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS system_meta (
       key TEXT PRIMARY KEY, value TEXT NOT NULL
     )`),
@@ -993,7 +998,7 @@ if (!$downloaded) {
             'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe'
         }
         $wpfLib = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\WPF'
-        & $csc /nologo /target:winexe /lib:$wpfLib /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.dll /r:System.Management.dll /r:System.ServiceProcess.dll /out:$exePath $csPath
+        & $csc /nologo /target:winexe /lib:$wpfLib /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.dll /r:System.Management.dll /r:System.ServiceProcess.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /out:$exePath $csPath
     } catch {}
 }
 
@@ -1840,6 +1845,148 @@ exit /b 0
         return textResponse(rdpContent, 'application/x-rdp', 200, {
           'Content-Disposition': `attachment; filename="${device.hostname}-TayAudit.rdp"`
         });
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 3B. ASISTENCIA REMOTA EN NAVEGADOR (STIVIE AUTHORIZATION + LIVE STREAM)
+    // ------------------------------------------------------------------------
+    if (method === 'POST' && pathname === '/api/remote/session') {
+      const body = await request.json();
+      const rawHost = (body?.hostname || '').trim().toUpperCase();
+      if (!rawHost) return jsonResponse({ error: 'Hostname requerido' }, 400);
+      const requestedBy = (body?.requestedBy || 'Soporte TI').trim();
+      const sessionId = `rem_${Date.now()}_${shortUuid()}`;
+      const now = new Date().toISOString();
+
+      await db.prepare(`
+        INSERT INTO remote_sessions (id, hostname, requestedBy, status, screenWidth, screenHeight, frameData, frameSeq, pendingInputs, createdAt, updatedAt)
+        VALUES (?, ?, ?, 'pending', 0, 0, NULL, 0, '[]', ?, ?)
+      `).bind(sessionId, rawHost, requestedBy, now, now).run();
+
+      await queueAgentCommand(db, rawHost, 'remote_assist_request', { sessionId, requestedBy });
+      await touchSyncVersion(db);
+
+      return jsonResponse({
+        ok: true,
+        sessionId,
+        hostname: rawHost,
+        requestedBy,
+        status: 'pending',
+        viewerUrl: `/?view=remote&session=${encodeURIComponent(sessionId)}`
+      }, 201);
+    }
+
+    const remoteSessMatch = pathname.match(/^\/api\/remote\/session\/([^/]+)(?:\/([^/]+))?$/);
+    if (remoteSessMatch) {
+      const sessionId = decodeURIComponent(remoteSessMatch[1]);
+      const action = remoteSessMatch[2] || 'status';
+
+      if (method === 'GET' && action === 'status') {
+        const row = await db.prepare(
+          'SELECT id, hostname, requestedBy, status, screenWidth, screenHeight, frameSeq, createdAt, updatedAt FROM remote_sessions WHERE id = ?'
+        ).bind(sessionId).first();
+        if (!row) return jsonResponse({ error: 'Sesión remota no encontrada' }, 404);
+        return jsonResponse(row);
+      }
+
+      if (method === 'POST' && action === 'authorize') {
+        const body = await request.json();
+        const nextStatus = ['authorized', 'rejected', 'ended'].includes(body?.status) ? body.status : 'authorized';
+        const sw = Number(body?.screenWidth) || 0;
+        const sh = Number(body?.screenHeight) || 0;
+        const now = new Date().toISOString();
+
+        await db.prepare(`
+          UPDATE remote_sessions
+          SET status = ?,
+              screenWidth = CASE WHEN ? > 0 THEN ? ELSE screenWidth END,
+              screenHeight = CASE WHEN ? > 0 THEN ? ELSE screenHeight END,
+              updatedAt = ?
+          WHERE id = ?
+        `).bind(nextStatus, sw, sw, sh, sh, now, sessionId).run();
+
+        return jsonResponse({ ok: true, id: sessionId, status: nextStatus });
+      }
+
+      if (method === 'POST' && action === 'frame') {
+        const body = await request.json();
+        const frameData = typeof body?.frameData === 'string' ? body.frameData : null;
+        const sw = Number(body?.screenWidth) || 0;
+        const sh = Number(body?.screenHeight) || 0;
+        const now = new Date().toISOString();
+
+        const current = await db.prepare('SELECT status, pendingInputs FROM remote_sessions WHERE id = ?').bind(sessionId).first();
+        if (!current) return jsonResponse({ error: 'Sesión no encontrada', status: 'ended', inputs: [] }, 404);
+
+        let inputs = [];
+        try {
+          inputs = current.pendingInputs ? JSON.parse(current.pendingInputs) : [];
+          if (!Array.isArray(inputs)) inputs = [];
+        } catch { inputs = []; }
+
+        if (current.status === 'authorized') {
+          await db.prepare(`
+            UPDATE remote_sessions
+            SET frameData = COALESCE(?, frameData),
+                frameSeq = frameSeq + CASE WHEN ? IS NOT NULL THEN 1 ELSE 0 END,
+                screenWidth = CASE WHEN ? > 0 THEN ? ELSE screenWidth END,
+                screenHeight = CASE WHEN ? > 0 THEN ? ELSE screenHeight END,
+                pendingInputs = '[]',
+                updatedAt = ?
+            WHERE id = ?
+          `).bind(frameData, frameData, sw, sw, sh, sh, now, sessionId).run();
+        }
+
+        return jsonResponse({ ok: true, status: current.status, inputs });
+      }
+
+      if (method === 'GET' && action === 'frame') {
+        const lastSeq = Number(url.searchParams.get('lastSeq') || -1);
+        const row = await db.prepare(
+          'SELECT id, hostname, requestedBy, status, screenWidth, screenHeight, frameSeq, frameData, updatedAt FROM remote_sessions WHERE id = ?'
+        ).bind(sessionId).first();
+        if (!row) return jsonResponse({ error: 'Sesión no encontrada' }, 404);
+        const changed = row.frameSeq !== lastSeq;
+        return jsonResponse({
+          id: row.id,
+          hostname: row.hostname,
+          requestedBy: row.requestedBy,
+          status: row.status,
+          screenWidth: row.screenWidth,
+          screenHeight: row.screenHeight,
+          frameSeq: row.frameSeq,
+          frameData: changed ? row.frameData : null,
+          updatedAt: row.updatedAt
+        });
+      }
+
+      if (method === 'POST' && action === 'input') {
+        const body = await request.json();
+        const incoming = Array.isArray(body?.events) ? body.events : [];
+        if (incoming.length === 0) return jsonResponse({ ok: true });
+
+        const current = await db.prepare('SELECT status, pendingInputs FROM remote_sessions WHERE id = ?').bind(sessionId).first();
+        if (!current || current.status !== 'authorized') {
+          return jsonResponse({ ok: false, status: current?.status || 'ended' });
+        }
+        let existing = [];
+        try {
+          existing = current.pendingInputs ? JSON.parse(current.pendingInputs) : [];
+          if (!Array.isArray(existing)) existing = [];
+        } catch { existing = []; }
+
+        const merged = existing.concat(incoming).slice(-60);
+        await db.prepare('UPDATE remote_sessions SET pendingInputs = ?, updatedAt = ? WHERE id = ?')
+          .bind(JSON.stringify(merged), new Date().toISOString(), sessionId).run();
+
+        return jsonResponse({ ok: true, queued: merged.length });
+      }
+
+      if (method === 'POST' && action === 'end') {
+        await db.prepare("UPDATE remote_sessions SET status = 'ended', pendingInputs = '[]', updatedAt = ? WHERE id = ?")
+          .bind(new Date().toISOString(), sessionId).run();
+        return jsonResponse({ ok: true, status: 'ended' });
       }
     }
 

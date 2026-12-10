@@ -1,8 +1,8 @@
 import React, { useState, useRef, useLayoutEffect, useEffect } from 'react';
-import { 
-  CheckCircle2, 
-  Clock, 
-  AlertTriangle, 
+import {
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
   ExternalLink,
   ChevronDown,
   Sparkles,
@@ -106,8 +106,25 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
         await onDuplicateScreen(ticket.hostname);
         setRemoteFeedback(`¡Comando de duplicación nativa enviado a ${ticket.hostname}!`);
       } else if (action === 'remote_access') {
-        window.open(api.getRdpDownloadUrl(targetId), '_blank');
-        setRemoteFeedback(`Sesión RDP nativa (mstsc.exe) iniciada hacia ${ticket.hostname}`);
+        if (matchedDev?.stivieInstalled) {
+          const pendingTab = window.open('about:blank', '_blank');
+          try {
+            const sess = await api.createRemoteSession(ticket.hostname, 'Soporte TI');
+            const targetUrl = `${window.location.origin}/?view=remote&session=${encodeURIComponent(sess.sessionId)}`;
+            if (pendingTab) {
+              pendingTab.location.href = targetUrl;
+            } else {
+              window.open(targetUrl, '_blank');
+            }
+            setRemoteFeedback(`Solicitud de asistencia remota enviada a STIVIE en ${ticket.hostname}`);
+          } catch (err) {
+            if (pendingTab) pendingTab.close();
+            throw err;
+          }
+        } else {
+          window.open(api.getRdpDownloadUrl(targetId), '_blank');
+          setRemoteFeedback(`Sesión RDP nativa (mstsc.exe) iniciada hacia ${ticket.hostname}`);
+        }
       } else if (action === 'restart') {
         await api.triggerRemoteAction(targetId, 'restart', true);
         setRemoteFeedback(`Orden forzada de reinicio despachada a ${ticket.hostname}`);
@@ -217,9 +234,9 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
           userSelect: 'none',
           background: isExpanded ? 'rgba(139, 92, 246, 0.05)' : 'transparent'
         }}
-        onClick={() => onToggleExpand()}
-        onMouseEnter={(e) => { if (!isExpanded) e.currentTarget.style.background = 'rgba(148, 163, 184, 0.08)'; }}
-        onMouseLeave={(e) => { if (!isExpanded) e.currentTarget.style.background = 'transparent'; }}
+          onClick={() => onToggleExpand()}
+          onMouseEnter={(e) => { if (!isExpanded) e.currentTarget.style.background = 'rgba(148, 163, 184, 0.08)'; }}
+          onMouseLeave={(e) => { if (!isExpanded) e.currentTarget.style.background = 'transparent'; }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{
@@ -399,331 +416,335 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
               pointerEvents: isExpanded ? 'auto' : 'none'
             }}
           >
-          {/* Categoría como trigger */}
-          <div>
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-              Categoría
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <span
-                style={{
-                  fontSize: '0.68rem',
-                  padding: '3px 9px',
-                  borderRadius: '6px',
-                  backgroundColor: 'rgba(2, 132, 199, 0.1)',
-                  color: 'var(--accent-cyan)',
-                  border: '1px solid rgba(2, 132, 199, 0.25)',
-                  fontWeight: 600
-                }}
-              >
-                {ticket.category || 'General'}
-              </span>
-            </div>
-          </div>
-
-          {/* Feedback Banner si se ejecutó acción remota */}
-          {remoteFeedback && (
-            <div style={{
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              color: 'var(--accent-emerald)',
-              backgroundColor: 'rgba(16, 185, 129, 0.12)',
-              border: '1px solid rgba(16, 185, 129, 0.3)',
-              padding: '3px 8px',
-              borderRadius: '6px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px'
-            }}>
-              <CheckCircle2 size={12} />
-              <span>{remoteFeedback}</span>
-            </div>
-          )}
-
-          {/* Acciones rápidas TI & Gestión de Caso (Solo para tickets activos en atención) */}
-          {ticket.status !== 'resuelto' && (
-            <div className="report-card-toolbar">
-              <div className="report-card-toolbar__remote-grid">
-                <button
-                  type="button"
-                  disabled={remoteLoading !== null}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRemoteAction('display_clone');
-                  }}
-                  className="btn-flat btn-remote btn-remote--primary"
-                  title="Duplicar Pantalla (Win+P /clone)"
-                  aria-label="Duplicar Pantalla (Win+P)"
-                >
-                  <ScreenShare size={15} />
-                </button>
-
-                <button
-                  type="button"
-                  disabled={remoteLoading !== null}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRemoteAction('remote_access');
-                  }}
-                  className="btn-flat btn-remote btn-remote--cyan"
-                  title="Acceso Remoto RDP (mstsc.exe)"
-                  aria-label="Acceso Remoto RDP"
-                >
-                  <Monitor size={15} />
-                </button>
-
-                <button
-                  type="button"
-                  disabled={remoteLoading !== null}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRemoteAction('restart');
-                  }}
-                  className="btn-flat btn-remote btn-remote--amber"
-                  title="Reiniciar Equipo"
-                  aria-label="Reiniciar Equipo"
-                >
-                  <RotateCw size={15} />
-                </button>
-
-                <button
-                  type="button"
-                  disabled={remoteLoading !== null}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRemoteAction('shutdown');
-                  }}
-                  className="btn-flat btn-remote btn-remote--rose"
-                  title="Apagar Equipo"
-                  aria-label="Apagar Equipo"
-                >
-                  <Power size={15} />
-                </button>
+            {/* Categoría como trigger */}
+            <div>
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
+                Categoría
               </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                <span
+                  style={{
+                    fontSize: '0.68rem',
+                    padding: '3px 9px',
+                    borderRadius: '6px',
+                    backgroundColor: 'rgba(2, 132, 199, 0.1)',
+                    color: 'var(--accent-cyan)',
+                    border: '1px solid rgba(2, 132, 199, 0.25)',
+                    fontWeight: 600
+                  }}
+                >
+                  {ticket.category || 'General'}
+                </span>
+              </div>
+            </div>
 
-              <div className="report-card-toolbar__case-row">
-                {ticket.status === 'abierto' && (
+            {/* Feedback Banner si se ejecutó acción remota */}
+            {remoteFeedback && (
+              <div style={{
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                color: 'var(--accent-emerald)',
+                backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                border: '1px solid rgba(16, 185, 129, 0.3)',
+                padding: '3px 8px',
+                borderRadius: '6px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}>
+                <CheckCircle2 size={12} />
+                <span>{remoteFeedback}</span>
+              </div>
+            )}
+
+            {/* Acciones rápidas TI & Gestión de Caso (Solo para tickets activos en atención) */}
+            {ticket.status !== 'resuelto' && (
+              <div className="report-card-toolbar">
+                <div className="report-card-toolbar__remote-grid">
+                  <button
+                    type="button"
+                    disabled={remoteLoading !== null}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoteAction('display_clone');
+                    }}
+                    className="btn-flat btn-remote btn-remote--primary"
+                    title="Duplicar Pantalla (Win+P /clone)"
+                    aria-label="Duplicar Pantalla (Win+P)"
+                  >
+                    <ScreenShare size={15} />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={remoteLoading !== null}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoteAction('remote_access');
+                    }}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoteAction('remote_access');
+                    }}
+                    className="btn-flat btn-remote btn-remote--cyan"
+                    title={matchedDev?.stivieInstalled ? 'Asistencia Remota en Navegador vía STIVIE' : 'Acceso Remoto RDP (mstsc.exe)'}
+                    aria-label="Asistencia Remota"
+                  >
+                    <Monitor size={15} />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={remoteLoading !== null}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoteAction('restart');
+                    }}
+                    className="btn-flat btn-remote btn-remote--amber"
+                    title="Reiniciar Equipo"
+                    aria-label="Reiniciar Equipo"
+                  >
+                    <RotateCw size={15} />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={remoteLoading !== null}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoteAction('shutdown');
+                    }}
+                    className="btn-flat btn-remote btn-remote--rose"
+                    title="Apagar Equipo"
+                    aria-label="Apagar Equipo"
+                  >
+                    <Power size={15} />
+                  </button>
+                </div>
+
+                <div className="report-card-toolbar__case-row">
+                  {ticket.status === 'abierto' && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUpdateStatus(ticket.id, 'en_progreso');
+                      }}
+                      className="btn-flat btn-remote btn-remote--amber"
+                      title="Tomar caso para atención"
+                    >
+                      <Clock size={13} />
+                      <span>Tomar Caso</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={handleDirectResolve}
+                    className="btn-flat btn-remote btn-primary"
+                    title="Resolver ticket directamente en 1 clic (STIVIE aprende de forma autónoma)"
+                  >
+                    <Sparkles size={13} />
+                    <span>Resolver</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      onUpdateStatus(ticket.id, 'en_progreso');
+                      if (!showResolveForm && ticket.solutionNotes) {
+                        setSolutionText(ticket.solutionNotes);
+                      }
+                      setShowResolveForm(!showResolveForm);
                     }}
-                    className="btn-flat btn-remote btn-remote--amber"
-                    title="Tomar caso para atención"
+                    className={`btn-flat btn-stivie-note ${showResolveForm ? 'btn-stivie-note--active' : ''}`}
+                    title={showResolveForm ? 'Cerrar nota para STIVIE' : 'Agregar o editar nota interna para STIVIE'}
                   >
-                    <Clock size={13} />
-                    <span>Tomar Caso</span>
+                    <Bot size={15} color="var(--accent-primary, #FDBA30)" />
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={handleDirectResolve}
-                  className="btn-flat btn-remote btn-primary"
-                  title="Resolver ticket directamente en 1 clic (STIVIE aprende de forma autónoma)"
-                >
-                  <Sparkles size={13} />
-                  <span>Resolver</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!showResolveForm && ticket.solutionNotes) {
-                      setSolutionText(ticket.solutionNotes);
-                    }
-                    setShowResolveForm(!showResolveForm);
-                  }}
-                  className={`btn-flat btn-stivie-note ${showResolveForm ? 'btn-stivie-note--active' : ''}`}
-                  title={showResolveForm ? 'Cerrar nota para STIVIE' : 'Agregar o editar nota interna para STIVIE'}
-                >
-                  <Bot size={15} color="var(--accent-primary, #FDBA30)" />
-                </button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Solución interna (si existe) o Formulario de instrucción para STIVIE */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {ticket.solutionNotes && !showResolveForm && (
-              <div style={{
-                padding: '10px 12px',
-                borderRadius: '8px',
-                background: 'rgba(16, 185, 129, 0.08)',
-                border: '1px solid rgba(16, 185, 129, 0.25)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', fontWeight: 800, color: 'var(--accent-emerald)' }}>
-                    <Bot size={14} />
-                    <span>Instrucción Interna para STIVIE (No se envía al usuario):</span>
+            {/* Solución interna (si existe) o Formulario de instrucción para STIVIE */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {ticket.solutionNotes && !showResolveForm && (
+                <div style={{
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(16, 185, 129, 0.08)',
+                  border: '1px solid rgba(16, 185, 129, 0.25)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', fontWeight: 800, color: 'var(--accent-emerald)' }}>
+                      <Bot size={14} />
+                      <span>Instrucción Interna para STIVIE (No se envía al usuario):</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSolutionText(ticket.solutionNotes || '');
+                        setShowResolveForm(true);
+                      }}
+                      className="btn-flat"
+                      style={{ fontSize: '0.68rem', padding: '2px 8px', color: 'var(--text-muted)' }}
+                      title="Editar nota técnica de STIVIE"
+                    >
+                      Editar
+                    </button>
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)', whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>
+                    {ticket.solutionNotes}
+                  </div>
+                </div>
+              )}
+
+              {!ticket.solutionNotes && ticket.status === 'resuelto' && !showResolveForm && (
+                <div style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(59, 130, 246, 0.06)',
+                  border: '1px solid rgba(59, 130, 246, 0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                    <Bot size={14} color="#3b82f6" />
+                    <span>STIVIE aprendió este caso de forma autónoma según la atención técnica.</span>
                   </div>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSolutionText(ticket.solutionNotes || '');
                       setShowResolveForm(true);
                     }}
                     className="btn-flat"
-                    style={{ fontSize: '0.68rem', padding: '2px 8px', color: 'var(--text-muted)' }}
-                    title="Editar nota técnica de STIVIE"
+                    style={{ fontSize: '0.68rem', padding: '3px 8px', whiteSpace: 'nowrap' }}
                   >
-                    Editar
+                    + Agregar nota a STIVIE
                   </button>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)', whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>
-                  {ticket.solutionNotes}
-                </div>
-              </div>
-            )}
+              )}
 
-            {!ticket.solutionNotes && ticket.status === 'resuelto' && !showResolveForm && (
-              <div style={{
-                padding: '8px 12px',
-                borderRadius: '8px',
-                background: 'rgba(59, 130, 246, 0.06)',
-                border: '1px solid rgba(59, 130, 246, 0.2)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '8px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                  <Bot size={14} color="#3b82f6" />
-                  <span>STIVIE aprendió este caso de forma autónoma según la atención técnica.</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowResolveForm(true);
+              {showResolveForm && (
+                <form
+                  onSubmit={handleResolve}
+                  className="report-resolve-form"
+                  style={{
+                    padding: '12px',
+                    borderRadius: '10px',
+                    background: 'var(--input-bg)',
+                    border: '1px solid var(--border-acrylic-active)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px'
                   }}
-                  className="btn-flat"
-                  style={{ fontSize: '0.68rem', padding: '3px 8px', whiteSpace: 'nowrap' }}
                 >
-                  + Agregar nota a STIVIE
-                </button>
-              </div>
-            )}
+                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Bot size={14} color="var(--accent-primary)" />
+                    <span>Instrucción Interna para STIVIE (No se enviará al usuario):</span>
+                  </div>
 
-            {showResolveForm && (
-              <form 
-                onSubmit={handleResolve}
-                className="report-resolve-form"
-                style={{
-                  padding: '12px',
-                  borderRadius: '10px',
-                  background: 'var(--input-bg)',
-                  border: '1px solid var(--border-acrylic-active)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px'
-                }}
-              >
-                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Bot size={14} color="var(--accent-primary)" />
-                  <span>Instrucción Interna para STIVIE (No se enviará al usuario):</span>
-                </div>
-                
-                <textarea
-                  placeholder="Describe cómo se resuelve para que STIVIE aprenda este procedimiento..."
-                  value={solutionText}
-                  onChange={(e) => setSolutionText(e.target.value)}
-                  className="form-input"
-                  style={{ width: '100%', minHeight: '60px', fontSize: '0.78rem' }}
-                  autoFocus
-                />
+                  <textarea
+                    placeholder="Describe cómo se resuelve para que STIVIE aprenda este procedimiento..."
+                    value={solutionText}
+                    onChange={(e) => setSolutionText(e.target.value)}
+                    className="form-input"
+                    style={{ width: '100%', minHeight: '60px', fontSize: '0.78rem' }}
+                    autoFocus
+                  />
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowResolveForm(false);
+                        setSolutionText('');
+                      }}
+                      className="btn-flat"
+                      style={{ padding: '5px 12px', fontSize: '0.72rem' }}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={!solutionText.trim() || isSubmitting}
+                      className="btn-flat btn-primary"
+                      style={{ padding: '5px 14px', fontSize: '0.72rem', gap: '5px', fontWeight: 800 }}
+                    >
+                      <Send size={12} />
+                      <span>{ticket.status === 'resuelto' ? 'Guardar Nota en STIVIE' : 'Resolver e Instruir a STIVIE'}</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Acciones adicionales: Ver en inventario si el equipo existe */}
+              {matchedDev && ticket.status !== 'resuelto' && !showResolveForm && (
+                <div style={{ marginTop: '4px' }}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setShowResolveForm(false);
-                      setSolutionText('');
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectDevice?.(matchedDev);
                     }}
                     className="btn-flat"
-                    style={{ padding: '5px 12px', fontSize: '0.72rem' }}
+                    style={{
+                      width: '100%',
+                      padding: '7px 12px',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      borderRadius: '8px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px'
+                    }}
                   >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!solutionText.trim() || isSubmitting}
-                    className="btn-flat btn-primary"
-                    style={{ padding: '5px 14px', fontSize: '0.72rem', gap: '5px', fontWeight: 800 }}
-                  >
-                    <Send size={12} />
-                    <span>{ticket.status === 'resuelto' ? 'Guardar Nota en STIVIE' : 'Resolver e Instruir a STIVIE'}</span>
+                    <ExternalLink size={13} />
+                    <span>Ver en Inventario</span>
                   </button>
                 </div>
-              </form>
-            )}
+              )}
+            </div>
 
-            {/* Acciones adicionales: Ver en inventario si el equipo existe */}
-            {matchedDev && ticket.status !== 'resuelto' && !showResolveForm && (
-              <div style={{ marginTop: '4px' }}>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectDevice?.(matchedDev);
-                  }}
-                  className="btn-flat"
-                  style={{
-                    width: '100%',
-                    padding: '7px 12px',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    borderRadius: '8px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px'
-                  }}
-                >
-                  <ExternalLink size={13} />
-                  <span>Ver en Inventario</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Cerrar detalles */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
-            <button
-              onClick={() => onToggleExpand()}
-              className="btn-flat"
-              style={{ padding: '4px 10px', fontSize: '0.7rem', fontWeight: 700 }}
-            >
-              <ChevronDown size={11} style={{ transform: 'rotate(180deg)' }} />
-              <span>Ocultar Detalles</span>
-            </button>
-          </div>
+            {/* Cerrar detalles */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
+              <button
+                onClick={() => onToggleExpand()}
+                className="btn-flat"
+                style={{ padding: '4px 10px', fontSize: '0.7rem', fontWeight: 700 }}
+              >
+                <ChevronDown size={11} style={{ transform: 'rotate(180deg)' }} />
+                <span>Ocultar Detalles</span>
+              </button>
+            </div>
           </div>
         </div>
-       </div>
+      </div>
 
-        {/* Degradado inferior mientras la tarjeta está colapsada */}
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: '28px',
-            background: 'linear-gradient(to bottom, transparent, var(--bg-canvas-subtle))',
-            opacity: isExpanded ? 0 : 1,
-            transition: 'opacity 0.25s ease',
-            pointerEvents: 'none'
-          }}
-        />
+      {/* Degradado inferior mientras la tarjeta está colapsada */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: '28px',
+          background: 'linear-gradient(to bottom, transparent, var(--bg-canvas-subtle))',
+          opacity: isExpanded ? 0 : 1,
+          transition: 'opacity 0.25s ease',
+          pointerEvents: 'none'
+        }}
+      />
     </div>
   );
 };

@@ -19,6 +19,7 @@ import { AuditFormModal, type FieldScanResult } from './components/AuditFormModa
 import { AuditSection, getInitialAuditView, VALID_AUDIT_VIEWS, type AuditView } from './components/AuditSection';
 import { SupportSection, getInitialSupportSubTab, VALID_SUBTABS, type SupportSubTab } from './components/SupportSection';
 import { StivieClientApp } from './components/StivieClientApp';
+import { RemoteViewer } from './components/RemoteViewer';
 import { SplashScreen } from './components/SplashScreen';
 import { DeveloperFooter } from './components/DeveloperFooter';
 import { LiveNotificationToast } from './components/LiveNotificationToast';
@@ -1901,6 +1902,12 @@ exit
 };
 
 export const App: React.FC = () => {
+  const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const remoteSessionId = params?.get('view') === 'remote' ? params.get('session') : null;
+  if (remoteSessionId) {
+    return <RemoteViewer sessionId={remoteSessionId} />;
+  }
+
   const isStivieClientView =
     window.location.pathname.startsWith('/stivie') ||
     window.location.search.includes('view=stivie') ||

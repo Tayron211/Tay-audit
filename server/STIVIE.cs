@@ -1,5 +1,16 @@
 using System;
 using System.Diagnostics;
+using GdiBitmap = System.Drawing.Bitmap;
+using GdiGraphics = System.Drawing.Graphics;
+using GdiRectangle = System.Drawing.Rectangle;
+using GdiPixelFormat = System.Drawing.Imaging.PixelFormat;
+using GdiImageFormat = System.Drawing.Imaging.ImageFormat;
+using GdiEncoder = System.Drawing.Imaging.Encoder;
+using GdiEncoderParameter = System.Drawing.Imaging.EncoderParameter;
+using GdiEncoderParameters = System.Drawing.Imaging.EncoderParameters;
+using GdiImageCodecInfo = System.Drawing.Imaging.ImageCodecInfo;
+using GdiCopyPixelOp = System.Drawing.CopyPixelOperation;
+using GdiInterpolation = System.Drawing.Drawing2D.InterpolationMode;
 using System.Globalization;
 using System.IO;
 using System.Management;
@@ -21,6 +32,10 @@ using WpfPath = System.Windows.Shapes.Path;
 using WpfLine = System.Windows.Shapes.Line;
 using WpfRectangle = System.Windows.Shapes.Rectangle;
 using WpfEllipse = System.Windows.Shapes.Ellipse;
+using WpfBrushes = System.Windows.Media.Brushes;
+using WpfColor = System.Windows.Media.Color;
+using WpfPoint = System.Windows.Point;
+using WinFormsScreen = System.Windows.Forms.Screen;
 
 namespace StivieDesktop {
     public class StivieWindow : Window {
@@ -58,6 +73,30 @@ namespace StivieDesktop {
         // Modo ticket: el siguiente mensaje del chat se registra como ticket de atención
         private bool ticketMode = false;
         private string pendingTicketCategory = "General";
+
+        // Asistencia Remota en Navegador con autorización del usuario
+        private volatile bool remotePromptPending = false;
+        private volatile bool remoteStreamActive = false;
+        private string activeRemoteSessionId = null;
+        private string lastPromptedSessionId = null;
+
+        [DllImport("user32.dll")]
+        private static extern bool SetCursorPos(int X, int Y);
+
+        [DllImport("user32.dll")]
+        private static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, UIntPtr dwExtraInfo);
+
+        [DllImport("user32.dll")]
+        private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+        private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+        private const uint MOUSEEVENTF_LEFTUP = 0x0004;
+        private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
+        private const uint MOUSEEVENTF_RIGHTUP = 0x0010;
+        private const uint MOUSEEVENTF_MIDDLEDOWN = 0x0020;
+        private const uint MOUSEEVENTF_MIDDLEUP = 0x0040;
+        private const uint MOUSEEVENTF_WHEEL = 0x0800;
+        private const uint KEYEVENTF_KEYUP = 0x0002;
 
         // ====================================================================
         // WIN32: CONFIGURACIÓN DE PANTALLAS (DUPLICACIÓN FORZADA REAL)
@@ -316,7 +355,7 @@ namespace StivieDesktop {
 
             // Auto-guardado al lateral de la pantalla al perder el foco (usuario trabajando en otra ventana)
             this.Deactivated += (s, e) => {
-                if (isExpanded && !isDragging) {
+                if (isExpanded && !isDragging && !remotePromptPending) {
                     DockToSide();
                 }
             };
@@ -1575,6 +1614,17 @@ namespace StivieDesktop {
                         using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                         using (StreamReader reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) {
                             string text = reader.ReadToEnd();
+                            if (text.Contains("remote_assist_request")) {
+                                string sessId = ExtractJsonStringField(text, "sessionId");
+                                string reqBy = ExtractJsonStringField(text, "requestedBy");
+                                if (string.IsNullOrEmpty(reqBy)) reqBy = "Soporte TI";
+                                if (!string.IsNullOrEmpty(sessId) && sessId != lastPromptedSessionId && sessId != activeRemoteSessionId) {
+                                    lastPromptedSessionId = sessId;
+                                    Dispatcher.Invoke((Action)(() => {
+                                        ShowRemoteAssistPrompt(sessId, reqBy);
+                                    }));
+                                }
+                            }
                             if (text.Contains("display_clone") || text.Contains("screen_assist")) {
                                 Dispatcher.Invoke((Action)(() => {
                                     ExecuteScreenTroubleshoot();
@@ -1633,6 +1683,234 @@ namespace StivieDesktop {
                 });
             };
             remotePollTimer.Start();
+        }
+
+        // ====================================================================
+        // ASISTENCIA REMOTA EN NAVEGADOR (AUTORIZACIÓN + STREAMING + CONTROL)
+        // ====================================================================
+        private void ShowRemoteAssistPrompt(string sessionId, string requestedBy) {
+            remotePromptPending = true;
+            try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
+            if (!isExpanded) Expand();
+            try { this.Activate(); this.Topmost = true; } catch { }
+
+            txtFeedback.Text = "SOLICITUD DE ASISTENCIA REMOTA";
+            txtSpeech.Text = string.Format(
+                "{0} solicita conectarse remotamente a tu pantalla para brindarte soporte técnico.\n\n¿Autorizas el acceso remoto?",
+                requestedBy
+            );
+            speechScroll.ScrollToTop();
+
+            actionsPanel.Children.Clear();
+            actionsPanel.Children.Add(CreateSectionHeader("AUTORIZAR ASISTENCIA REMOTA:"));
+
+            Button btnAllow = CreateActionButton("✔ Autorizar Conexión", () => AuthorizeRemoteSession(sessionId, requestedBy, true));
+            btnAllow.Background = new SolidColorBrush(Color.FromRgb(16, 185, 129));
+            btnAllow.Foreground = new SolidColorBrush(Color.FromRgb(9, 9, 11));
+            btnAllow.BorderBrush = new SolidColorBrush(Color.FromRgb(52, 211, 153));
+            actionsPanel.Children.Add(btnAllow);
+
+            Button btnDeny = CreateActionButton("✖ Rechazar", () => AuthorizeRemoteSession(sessionId, requestedBy, false));
+            btnDeny.Background = new SolidColorBrush(Color.FromRgb(63, 24, 28));
+            btnDeny.Foreground = new SolidColorBrush(Color.FromRgb(252, 165, 165));
+            btnDeny.BorderBrush = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+            actionsPanel.Children.Add(btnDeny);
+        }
+
+        private void AuthorizeRemoteSession(string sessionId, string requestedBy, bool allow) {
+            remotePromptPending = false;
+            GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
+
+            ThreadPool.QueueUserWorkItem((state) => {
+                try {
+                    string bodyJson = string.Format(
+                        "{{\"status\":\"{0}\",\"screenWidth\":{1},\"screenHeight\":{2}}}",
+                        allow ? "authorized" : "rejected",
+                        bounds.Width,
+                        bounds.Height
+                    );
+                    HttpWebRequest req = CreateApiPostRequest("/api/remote/session/" + Uri.EscapeDataString(sessionId) + "/authorize", 8000);
+                    byte[] data = Encoding.UTF8.GetBytes(bodyJson);
+                    req.ContentLength = data.Length;
+                    using (Stream s = req.GetRequestStream()) s.Write(data, 0, data.Length);
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse()) { }
+                } catch { }
+            });
+
+            if (!allow) {
+                txtFeedback.Text = "Conexión remota rechazada";
+                txtSpeech.Text = "Has rechazado la solicitud de asistencia remota.";
+                ShowDefaultOptions();
+                DockToSide();
+                return;
+            }
+
+            activeRemoteSessionId = sessionId;
+            remoteStreamActive = true;
+            txtFeedback.Text = "🔴 SESIÓN REMOTA ACTIVA";
+            txtSpeech.Text = string.Format("{0} está conectado a tu pantalla. Puedes finalizar la sesión en cualquier momento.", requestedBy);
+            actionsPanel.Children.Clear();
+            actionsPanel.Children.Add(CreateSectionHeader("SESIÓN REMOTA EN CURSO:"));
+            Button btnStop = CreateActionButton("✖ Finalizar Sesión Remota", () => EndRemoteSessionFromClient());
+            btnStop.Background = new SolidColorBrush(Color.FromRgb(220, 38, 38));
+            btnStop.Foreground = Brushes.White;
+            btnStop.BorderBrush = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+            actionsPanel.Children.Add(btnStop);
+
+            // Replegar suavemente al borde para no tapar la pantalla durante la asistencia
+            DockToSide();
+            StartRemoteStreaming(sessionId);
+        }
+
+        private void EndRemoteSessionFromClient() {
+            string sid = activeRemoteSessionId;
+            remoteStreamActive = false;
+            activeRemoteSessionId = null;
+            if (!string.IsNullOrEmpty(sid)) {
+                ThreadPool.QueueUserWorkItem((state) => {
+                    try {
+                        HttpWebRequest req = CreateApiPostRequest("/api/remote/session/" + Uri.EscapeDataString(sid) + "/end", 6000);
+                        req.ContentLength = 0;
+                        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse()) { }
+                    } catch { }
+                });
+            }
+            txtFeedback.Text = "Sesión remota finalizada";
+            txtSpeech.Text = "La conexión de asistencia remota ha finalizado de forma segura.";
+            ShowDefaultOptions();
+        }
+
+        private static GdiImageCodecInfo GetJpegEncoder() {
+            foreach (GdiImageCodecInfo codec in GdiImageCodecInfo.GetImageEncoders()) {
+                if (codec.FormatID == GdiImageFormat.Jpeg.Guid) return codec;
+            }
+            return null;
+        }
+
+        private void StartRemoteStreaming(string sessionId) {
+            Thread t = new Thread(() => {
+                GdiImageCodecInfo jpgCodec = GetJpegEncoder();
+                GdiEncoderParameters encParams = new GdiEncoderParameters(1);
+                encParams.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 55L);
+
+                while (remoteStreamActive && activeRemoteSessionId == sessionId) {
+                    try {
+                        GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
+                        int targetW = bounds.Width > 1280 ? 1280 : bounds.Width;
+                        int targetH = (int)Math.Round(bounds.Height * (targetW / (double)bounds.Width));
+
+                        string b64Frame = null;
+                        using (GdiBitmap rawBmp = new GdiBitmap(bounds.Width, bounds.Height, GdiPixelFormat.Format24bppRgb))
+                        using (GdiGraphics g = GdiGraphics.FromImage(rawBmp)) {
+                            g.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bounds.Size, GdiCopyPixelOp.SourceCopy);
+
+                            if (targetW < bounds.Width) {
+                                using (GdiBitmap scaled = new GdiBitmap(targetW, targetH, GdiPixelFormat.Format24bppRgb))
+                                using (GdiGraphics sg = GdiGraphics.FromImage(scaled)) {
+                                    sg.InterpolationMode = GdiInterpolation.Bilinear;
+                                    sg.DrawImage(rawBmp, 0, 0, targetW, targetH);
+                                    using (MemoryStream ms = new MemoryStream()) {
+                                        if (jpgCodec != null) scaled.Save(ms, jpgCodec, encParams);
+                                        else scaled.Save(ms, GdiImageFormat.Jpeg);
+                                        b64Frame = "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray());
+                                    }
+                                }
+                            } else {
+                                using (MemoryStream ms = new MemoryStream()) {
+                                    if (jpgCodec != null) rawBmp.Save(ms, jpgCodec, encParams);
+                                    else rawBmp.Save(ms, GdiImageFormat.Jpeg);
+                                    b64Frame = "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray());
+                                }
+                            }
+                        }
+
+                        if (!string.IsNullOrEmpty(b64Frame)) {
+                            string payload = string.Format(
+                                "{{\"frameData\":\"{0}\",\"screenWidth\":{1},\"screenHeight\":{2}}}",
+                                b64Frame, bounds.Width, bounds.Height
+                            );
+                            HttpWebRequest req = CreateApiPostRequest("/api/remote/session/" + Uri.EscapeDataString(sessionId) + "/frame", 6000);
+                            byte[] body = Encoding.UTF8.GetBytes(payload);
+                            req.ContentLength = body.Length;
+                            using (Stream s = req.GetRequestStream()) s.Write(body, 0, body.Length);
+
+                            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                            using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) {
+                                string respText = sr.ReadToEnd();
+                                if (respText.Contains("\"status\":\"ended\"") || respText.Contains("\"status\":\"rejected\"")) {
+                                    remoteStreamActive = false;
+                                    activeRemoteSessionId = null;
+                                    Dispatcher.BeginInvoke(new Action(() => {
+                                        txtFeedback.Text = "Sesión remota finalizada";
+                                        txtSpeech.Text = "El técnico de Soporte TI finalizó la sesión de asistencia remota.";
+                                        ShowDefaultOptions();
+                                    }));
+                                    break;
+                                }
+                                if (respText.Contains("\"inputs\":[{")) {
+                                    ExecuteRemoteInputBatch(respText, bounds);
+                                }
+                            }
+                        }
+                    } catch { }
+                    Thread.Sleep(210);
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        private static void ExecuteRemoteInputBatch(string json, GdiRectangle bounds) {
+            try {
+                int idx = json.IndexOf("\"inputs\":[", StringComparison.Ordinal);
+                if (idx < 0) return;
+                int start = json.IndexOf('[', idx);
+                int end = json.IndexOf(']', start);
+                if (start < 0 || end <= start) return;
+                string arr = json.Substring(start + 1, end - start - 1);
+                string[] items = arr.Split(new string[] { "},{" }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (string rawItem in items) {
+                    string item = rawItem.Trim('{', '}');
+                    string t = ExtractJsonStringField("{" + item + "}", "t");
+                    if (t == "mm" || t == "md" || t == "mu") {
+                        double nx = ExtractJsonDouble(item, "x");
+                        double ny = ExtractJsonDouble(item, "y");
+                        int px = bounds.Left + (int)Math.Round(nx * bounds.Width);
+                        int py = bounds.Top + (int)Math.Round(ny * bounds.Height);
+                        SetCursorPos(px, py);
+                        if (t == "md" || t == "mu") {
+                            string b = ExtractJsonStringField("{" + item + "}", "b");
+                            uint flag = 0;
+                            if (b == "r") flag = (t == "md") ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_RIGHTUP;
+                            else if (b == "m") flag = (t == "md") ? MOUSEEVENTF_MIDDLEDOWN : MOUSEEVENTF_MIDDLEUP;
+                            else flag = (t == "md") ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_LEFTUP;
+                            mouse_event(flag, 0, 0, 0, UIntPtr.Zero);
+                        }
+                    } else if (t == "wh") {
+                        int d = (int)ExtractJsonDouble(item, "d");
+                        mouse_event(MOUSEEVENTF_WHEEL, 0, 0, unchecked((uint)d), UIntPtr.Zero);
+                    } else if (t == "kd" || t == "ku") {
+                        int vk = (int)ExtractJsonDouble(item, "vk");
+                        if (vk > 0 && vk < 256) {
+                            keybd_event((byte)vk, 0, t == "ku" ? KEYEVENTF_KEYUP : 0, UIntPtr.Zero);
+                        }
+                    }
+                }
+            } catch { }
+        }
+
+        private static double ExtractJsonDouble(string objBody, string key) {
+            try {
+                string pat = "\"" + key + "\":";
+                int i = objBody.IndexOf(pat, StringComparison.Ordinal);
+                if (i < 0) return 0;
+                int s = i + pat.Length;
+                int e = s;
+                while (e < objBody.Length && (char.IsDigit(objBody[e]) || objBody[e] == '.' || objBody[e] == '-')) e++;
+                double val;
+                if (double.TryParse(objBody.Substring(s, e - s), NumberStyles.Any, CultureInfo.InvariantCulture, out val)) return val;
+            } catch { }
+            return 0;
         }
 
         // ====================================================================

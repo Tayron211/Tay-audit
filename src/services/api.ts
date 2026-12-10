@@ -286,6 +286,52 @@ export const api = {
     return `${API_BASE}/api/stivie/download?server=${encodeURIComponent(base)}`;
   },
 
+  // Create Remote Assistance browser session (requests user authorization in STIVIE)
+  async createRemoteSession(hostname: string, requestedBy?: string): Promise<{ ok: boolean; sessionId: string; hostname: string; status: string; viewerUrl: string }> {
+    const res = await fetch(`${API_BASE}/api/remote/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hostname, requestedBy: requestedBy || 'Soporte TI' })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Error creando sesión de asistencia remota');
+    return data;
+  },
+
+  async getRemoteSessionFrame(sessionId: string, lastSeq = -1): Promise<{
+    id: string;
+    hostname: string;
+    requestedBy: string;
+    status: 'pending' | 'authorized' | 'rejected' | 'ended';
+    screenWidth: number;
+    screenHeight: number;
+    frameSeq: number;
+    frameData: string | null;
+    updatedAt: string;
+  }> {
+    const res = await fetch(`${API_BASE}/api/remote/session/${encodeURIComponent(sessionId)}/frame?lastSeq=${lastSeq}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Sesión no encontrada');
+    return data;
+  },
+
+  async sendRemoteSessionInput(sessionId: string, events: Array<Record<string, any>>) {
+    if (!events.length) return { ok: true };
+    const res = await fetch(`${API_BASE}/api/remote/session/${encodeURIComponent(sessionId)}/input`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ events })
+    });
+    return res.json();
+  },
+
+  async endRemoteSession(sessionId: string) {
+    const res = await fetch(`${API_BASE}/api/remote/session/${encodeURIComponent(sessionId)}/end`, {
+      method: 'POST'
+    });
+    return res.json();
+  },
+
   // GET support tickets
   async getTickets(): Promise<import('../types').SupportTicket[]> {
     const res = await fetch(`${API_BASE}/api/tickets`);

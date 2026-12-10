@@ -99,6 +99,20 @@ export function initDB() {
       createdAt TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS remote_sessions (
+      id TEXT PRIMARY KEY,
+      hostname TEXT NOT NULL,
+      requestedBy TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      screenWidth INTEGER DEFAULT 0,
+      screenHeight INTEGER DEFAULT 0,
+      frameData TEXT,
+      frameSeq INTEGER DEFAULT 0,
+      pendingInputs TEXT,
+      createdAt TEXT NOT NULL,
+      updatedAt TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_devices_hostname ON devices(hostname);
     CREATE INDEX IF NOT EXISTS idx_devices_type ON devices(deviceType);
     CREATE INDEX IF NOT EXISTS idx_devices_status ON devices(status);
