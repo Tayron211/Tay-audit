@@ -483,8 +483,39 @@ const MainApp: React.FC = () => {
           }));
         });
       } else {
-        // En recargas de datos generales sincronizamos la lista sin duplicar alertas push
-        setNotifications(prev => prev.filter(n => activeTicketIds.has(n.ticketId)).slice(0, 5));
+        const brandNewFromLoad = validTickets.filter(
+          t => !knownTicketIdsRef.current!.has(t.id) &&
+               !notifiedTicketIdsRef.current.has(t.id) &&
+               t.status !== 'resuelto'
+        );
+        if (brandNewFromLoad.length > 0) {
+          brandNewFromLoad.forEach(t => notifiedTicketIdsRef.current.add(t.id));
+          try {
+            localStorage.setItem('tayaudit_notified_ticket_ids', JSON.stringify(Array.from(notifiedTicketIdsRef.current)));
+          } catch { }
+          playNotificationChime();
+          const newNotifs: AppNotification[] = brandNewFromLoad.map(t => ({
+            id: `notif-${t.id}-${Date.now()}`,
+            ticketId: t.id,
+            title: `Nuevo Ticket TI: ${t.category}`,
+            userName: t.userName || 'Usuario / Docente',
+            hostname: t.hostname,
+            category: t.category,
+            description: t.description,
+            urgency: t.urgency,
+            timestamp: t.createdAt || new Date().toISOString(),
+            read: false,
+            attended: false
+          }));
+          setActiveToastNotification(newNotifs[0]);
+          sendNativePushNotification(newNotifs[0]);
+          setNotifications(prev => {
+            const combined = [...newNotifs, ...prev.filter(p => !brandNewFromLoad.some(b => b.id === p.ticketId))];
+            return combined.filter(n => activeTicketIds.has(n.ticketId)).slice(0, 5);
+          });
+        } else {
+          setNotifications(prev => prev.filter(n => activeTicketIds.has(n.ticketId)).slice(0, 5));
+        }
         knownTicketIdsRef.current = new Set(validTickets.map(t => t.id));
       }
     } catch (err) {
@@ -577,7 +608,11 @@ const MainApp: React.FC = () => {
     const handleManualRefresh = () => {
       loadData();
     };
+    const handleCheckTicketsNow = () => {
+      checkFastTicketsSync();
+    };
     window.addEventListener('tayaudit:refresh-data', handleManualRefresh);
+    window.addEventListener('tayaudit:check-tickets-now', handleCheckTicketsNow);
 
     const checkCloudSync = async () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
@@ -648,6 +683,7 @@ const MainApp: React.FC = () => {
       window.removeEventListener('online', handleResumeOrFocus);
       document.removeEventListener('resume', handleResumeOrFocus as EventListener);
       window.removeEventListener('tayaudit:refresh-data', handleManualRefresh);
+      window.removeEventListener('tayaudit:check-tickets-now', handleCheckTicketsNow);
       if (broadcastChannel) broadcastChannel.close();
       if (eventSource) eventSource.close();
     };
@@ -683,7 +719,7 @@ const MainApp: React.FC = () => {
       }
       if (e.data && e.data.type === 'TICKET_PUSH_SHOWN' && e.data.ticketId) {
         markTicketNativelyNotified(e.data.ticketId);
-        loadData();
+        window.dispatchEvent(new Event('tayaudit:check-tickets-now'));
       }
       if (e.data && e.data.type === 'TICKET_UPDATE') {
         loadData();
