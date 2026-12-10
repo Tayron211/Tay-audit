@@ -37,7 +37,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const [updatingRemoteAgent, setUpdatingRemoteAgent] = useState<boolean>(false);
 
   const lastSeqRef = useRef<number>(-1);
-  const imgRef = useRef<HTMLImageElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputQueueRef = useRef<Array<Record<string, any>>>([]);
   const lastMoveSentRef = useRef<number>(0);
@@ -45,8 +45,53 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const wsRef = useRef<WebSocket | null>(null);
   const wsConnectedRef = useRef<boolean>(false);
   const wsActiveFramesRef = useRef<boolean>(false);
-  const prevBlobUrlRef = useRef<string | null>(null);
+  const pendingBlobRef = useRef<Blob | null>(null);
+  const decodingRef = useRef<boolean>(false);
+  const [hasFirstFrame, setHasFirstFrame] = useState<boolean>(false);
   const [transportMode, setTransportMode] = useState<'WS' | 'HTTP'>('HTTP');
+
+  const drawDataUrlToCanvas = useCallback((dataUrl: string) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+      }
+      const ctx = canvas.getContext('2d', { alpha: false });
+      if (ctx) ctx.drawImage(img, 0, 0);
+      setHasFirstFrame(true);
+    };
+    img.src = dataUrl;
+  }, []);
+
+  const processPendingBlobs = useCallback(async () => {
+    if (decodingRef.current) return;
+    decodingRef.current = true;
+    try {
+      while (pendingBlobRef.current) {
+        const blob = pendingBlobRef.current;
+        pendingBlobRef.current = null;
+        const bmp = await createImageBitmap(blob);
+        const canvas = canvasRef.current;
+        if (canvas) {
+          if (canvas.width !== bmp.width || canvas.height !== bmp.height) {
+            canvas.width = bmp.width;
+            canvas.height = bmp.height;
+          }
+          const ctx = canvas.getContext('2d', { alpha: false });
+          if (ctx) ctx.drawImage(bmp, 0, 0);
+        }
+        bmp.close();
+        frameCounterRef.current += 1;
+        setHasFirstFrame(true);
+      }
+    } catch {
+    } finally {
+      decodingRef.current = false;
+    }
+  }, []);
 
   // Medidor de FPS cada segundo + contador de espera
   useEffect(() => {
@@ -79,6 +124,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           lastSeqRef.current = res.frameSeq;
           if (!wsActiveFramesRef.current) {
             setFrameData(res.frameData);
+            drawDataUrlToCanvas(res.frameData);
             frameCounterRef.current += 1;
           }
         }
@@ -128,21 +174,15 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           if (event.data instanceof Blob) {
             wsActiveFramesRef.current = true;
             setTransportMode('WS');
-            const url = URL.createObjectURL(event.data);
-            const oldUrl = prevBlobUrlRef.current;
-            prevBlobUrlRef.current = url;
-            setFrameData(url);
-            frameCounterRef.current += 1;
-            if (oldUrl) {
-              setTimeout(() => URL.revokeObjectURL(oldUrl), 400);
-            }
+            pendingBlobRef.current = event.data;
+            processPendingBlobs();
             return;
           }
           if (typeof event.data === 'string') {
             if (event.data.startsWith('data:image/')) {
               wsActiveFramesRef.current = true;
               setTransportMode('WS');
-              setFrameData(event.data);
+              drawDataUrlToCanvas(event.data);
               frameCounterRef.current += 1;
             } else if (event.data.includes('"host_ready"')) {
               try {
@@ -186,12 +226,9 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         try { wsRef.current.close(); } catch {}
         wsRef.current = null;
       }
-      if (prevBlobUrlRef.current) {
-        URL.revokeObjectURL(prevBlobUrlRef.current);
-        prevBlobUrlRef.current = null;
-      }
+      pendingBlobRef.current = null;
     };
-  }, [activeSessionId, status]);
+  }, [activeSessionId, status, processPendingBlobs, drawDataUrlToCanvas]);
 
   const sendInputEvent = useCallback((evt: Record<string, any>) => {
     const ws = wsRef.current;
@@ -215,14 +252,14 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     return () => clearInterval(t);
   }, [activeSessionId, status]);
 
-  const getNormalizedCoords = useCallback((e: React.MouseEvent<HTMLImageElement>) => {
-    const img = imgRef.current;
-    if (!img) return null;
-    const rect = img.getBoundingClientRect();
+  const getNormalizedCoords = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    const el = canvasRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
 
-    const natW = img.naturalWidth || screenSize.w;
-    const natH = img.naturalHeight || screenSize.h;
+    const natW = el.width || screenSize.w;
+    const natH = el.height || screenSize.h;
     let renderLeft = rect.left;
     let renderTop = rect.top;
     let renderWidth = rect.width;
@@ -245,10 +282,10 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     return { x: Number(x.toFixed(4)), y: Number(y.toFixed(4)) };
   }, [screenSize.w, screenSize.h]);
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLImageElement>) => {
+  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     if (!controlEnabled || status !== 'authorized') return;
     const now = Date.now();
-    const minInterval = wsConnectedRef.current ? 20 : 45;
+    const minInterval = wsConnectedRef.current ? 16 : 45;
     if (now - lastMoveSentRef.current < minInterval) return;
     lastMoveSentRef.current = now;
     const coords = getNormalizedCoords(e);
@@ -257,7 +294,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     }
   };
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLImageElement>) => {
+  const handleMouseDown = (e: React.MouseEvent<HTMLElement>) => {
     if (!controlEnabled || status !== 'authorized') return;
     e.preventDefault();
     const coords = getNormalizedCoords(e);
@@ -266,7 +303,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     sendInputEvent({ t: 'md', x: coords.x, y: coords.y, b: btn });
   };
 
-  const handleMouseUp = (e: React.MouseEvent<HTMLImageElement>) => {
+  const handleMouseUp = (e: React.MouseEvent<HTMLElement>) => {
     if (!controlEnabled || status !== 'authorized') return;
     e.preventDefault();
     const coords = getNormalizedCoords(e);
@@ -275,7 +312,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     sendInputEvent({ t: 'mu', x: coords.x, y: coords.y, b: btn });
   };
 
-  const handleWheel = (e: React.WheelEvent<HTMLImageElement>) => {
+  const handleWheel = (e: React.WheelEvent<HTMLElement>) => {
     if (!controlEnabled || status !== 'authorized') return;
     const delta = e.deltaY < 0 ? 120 : -120;
     sendInputEvent({ t: 'wh', d: delta });
@@ -610,18 +647,16 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         )}
 
         {status === 'authorized' && (
-          frameData ? (
-            <img
-              ref={imgRef}
-              src={frameData}
-              alt={`Pantalla remota de ${hostname}`}
-              draggable={false}
+          <>
+            <canvas
+              ref={canvasRef}
               onMouseMove={handleMouseMove}
               onMouseDown={handleMouseDown}
               onMouseUp={handleMouseUp}
               onWheel={handleWheel}
               onContextMenu={(e) => e.preventDefault()}
               style={{
+                display: hasFirstFrame || frameData ? 'block' : 'none',
                 width: '100%',
                 height: 'calc(100dvh - 50px)',
                 maxWidth: '100%',
@@ -633,14 +668,15 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                 cursor: 'default'
               }}
             />
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', color: 'var(--text-secondary)' }}>
-              <Monitor size={36} color="var(--accent-primary)" />
-              <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                ¡Autorizado! Recibiendo primer cuadro de pantalla de {hostname}...
-              </span>
-            </div>
-          )
+            {!hasFirstFrame && !frameData && (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', color: 'var(--text-secondary)' }}>
+                <Monitor size={36} color="var(--accent-primary)" />
+                <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  ¡Autorizado! Recibiendo primer cuadro de pantalla de {hostname}...
+                </span>
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>
