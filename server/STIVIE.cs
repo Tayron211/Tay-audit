@@ -2058,7 +2058,8 @@ namespace StivieDesktop {
             ref int lastW,
             ref int lastH,
             ref long lastHash,
-            bool forceCapture
+            bool forceCapture,
+            bool usePng = false
         ) {
             int targetW = bounds.Width > maxWidth ? maxWidth : bounds.Width;
             int targetH = (int)Math.Round(bounds.Height * (targetW / (double)bounds.Width));
@@ -2091,10 +2092,12 @@ namespace StivieDesktop {
             using (MemoryStream ms = new MemoryStream()) {
                 if (scaledBmp != null && scaledGraphics != null) {
                     scaledGraphics.DrawImage(rawBmp, 0, 0, targetW, targetH);
-                    if (jpgCodec != null) scaledBmp.Save(ms, jpgCodec, encParams);
+                    if (usePng) scaledBmp.Save(ms, GdiImageFormat.Png);
+                    else if (jpgCodec != null) scaledBmp.Save(ms, jpgCodec, encParams);
                     else scaledBmp.Save(ms, GdiImageFormat.Jpeg);
                 } else {
-                    if (jpgCodec != null) rawBmp.Save(ms, jpgCodec, encParams);
+                    if (usePng) rawBmp.Save(ms, GdiImageFormat.Png);
+                    else if (jpgCodec != null) rawBmp.Save(ms, jpgCodec, encParams);
                     else rawBmp.Save(ms, GdiImageFormat.Jpeg);
                 }
                 return ms.ToArray();
@@ -2195,16 +2198,16 @@ namespace StivieDesktop {
                                     try {
                                         GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
                                         double idleMs = (DateTime.UtcNow - lastMotionAt).TotalMilliseconds;
-                                        bool needCrispRefine = !crispSentForCurrentIdle && idleMs >= 100;
-                                        bool forceKeepalive = (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 220;
-                                        bool force = forceNextFrame || needCrispRefine || forceKeepalive;
+                                        bool needCrispRefine = !crispSentForCurrentIdle && idleMs >= 160;
+                                        bool forceKeepalive = crispSentForCurrentIdle && (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 1500;
+                                        bool force = forceNextFrame || needCrispRefine;
 
-                                        GdiEncoderParameters activeEnc = (needCrispRefine || idleMs >= 100) ? encCrisp : encFast;
+                                        GdiEncoderParameters activeEnc = needCrispRefine ? encCrisp : encFast;
                                         long prevHash = lastHash;
                                         byte[] jpgBytes = CaptureScreenJpegBytes(
                                             bounds, 1920, jpgCodec, activeEnc,
                                             ref rawBmp, ref rawGraphics, ref scaledBmp, ref scaledGraphics,
-                                            ref lastW, ref lastH, ref lastHash, force
+                                            ref lastW, ref lastH, ref lastHash, force, needCrispRefine
                                         );
                                         if (jpgBytes != null && jpgBytes.Length > 0) {
                                             if (lastHash != prevHash) {
@@ -2218,6 +2221,9 @@ namespace StivieDesktop {
                                                 pendingFrame = jpgBytes;
                                             }
                                             frameSignal.Set();
+                                        } else if (forceKeepalive) {
+                                            lastFrameSentAt = DateTime.UtcNow;
+                                            try { ws.SendText("{\"type\":\"hb\"}"); } catch { }
                                         }
 
                                         if ((DateTime.UtcNow - lastStatusCheckAt).TotalMilliseconds >= 3000) {
