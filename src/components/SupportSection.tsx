@@ -1447,10 +1447,10 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                     className="btn-flat"
                     style={{
                       position: 'absolute',
-                      right: '6px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      padding: '3px 8px',
+                      right: '5px',
+                      top: '5px',
+                      bottom: '5px',
+                      padding: '0 7px',
                       fontSize: '0.72rem',
                       borderRadius: '5px',
                       color: 'var(--text-muted)'

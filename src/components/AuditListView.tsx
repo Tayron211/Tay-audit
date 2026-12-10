@@ -531,9 +531,9 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
                 style={{
                   position: 'absolute',
                   right: '4px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  padding: '4px 7px',
+                  top: '4px',
+                  bottom: '4px',
+                  padding: '0 7px',
                   borderRadius: '6px',
                   backgroundColor: 'rgba(148, 163, 184, 0.14)'
                 }}
