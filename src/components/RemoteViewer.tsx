@@ -60,7 +60,11 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         canvas.height = img.naturalHeight;
       }
       const ctx = canvas.getContext('2d', { alpha: false });
-      if (ctx) ctx.drawImage(img, 0, 0);
+      if (ctx) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0);
+      }
       setHasFirstFrame(true);
     };
     img.src = dataUrl;
@@ -81,7 +85,11 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
             canvas.height = bmp.height;
           }
           const ctx = canvas.getContext('2d', { alpha: false });
-          if (ctx) ctx.drawImage(bmp, 0, 0);
+          if (ctx) {
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(bmp, 0, 0);
+          }
         }
         bmp.close();
         frameCounterRef.current += 1;

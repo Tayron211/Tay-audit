@@ -2112,9 +2112,9 @@ namespace StivieDesktop {
             Thread t = new Thread(() => {
                 GdiImageCodecInfo jpgCodec = GetJpegEncoder();
                 GdiEncoderParameters encFast = new GdiEncoderParameters(1);
-                encFast.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 54L);
+                encFast.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 62L);
                 GdiEncoderParameters encCrisp = new GdiEncoderParameters(1);
-                encCrisp.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 78L);
+                encCrisp.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 88L);
 
                 long lastHash = 0;
                 DateTime lastFrameSentAt = DateTime.MinValue;
@@ -2192,14 +2192,14 @@ namespace StivieDesktop {
                                     try {
                                         GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
                                         double idleMs = (DateTime.UtcNow - lastMotionAt).TotalMilliseconds;
-                                        bool needCrispRefine = !crispSentForCurrentIdle && idleMs >= 180;
+                                        bool needCrispRefine = !crispSentForCurrentIdle && idleMs >= 120;
                                         bool forceKeepalive = (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 220;
                                         bool force = forceNextFrame || needCrispRefine || forceKeepalive;
 
-                                        GdiEncoderParameters activeEnc = (needCrispRefine || idleMs >= 180) ? encCrisp : encFast;
+                                        GdiEncoderParameters activeEnc = (needCrispRefine || idleMs >= 120) ? encCrisp : encFast;
                                         long prevHash = lastHash;
                                         byte[] jpgBytes = CaptureScreenJpegBytes(
-                                            bounds, 1600, jpgCodec, activeEnc,
+                                            bounds, 1920, jpgCodec, activeEnc,
                                             ref rawBmp, ref rawGraphics, ref scaledBmp, ref scaledGraphics,
                                             ref lastW, ref lastH, ref lastHash, force
                                         );
@@ -2253,7 +2253,7 @@ namespace StivieDesktop {
                                 GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
                                 bool force = (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 400;
                                 byte[] jpgBytes = CaptureScreenJpegBytes(
-                                    bounds, 1280, jpgCodec, encFast,
+                                    bounds, 1440, jpgCodec, encFast,
                                     ref rawBmp, ref rawGraphics, ref scaledBmp, ref scaledGraphics,
                                     ref lastW, ref lastH, ref lastHash, force
                                 );
