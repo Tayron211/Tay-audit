@@ -1531,13 +1531,32 @@ namespace StivieDesktop {
                                 try { Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 5 /f /c \"Apagado corporativo Tay-Audit ejecutado desde la central\"") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
                             } else if (text.Contains("update_stivie")) {
                                 try {
-                                    string appDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "STIVIE");
-                                    string exePath = Path.Combine(appDir, "STIVIE.exe");
-                                    string cmdArgs = string.Format("/c timeout /t 2 /nobreak >nul & curl.exe -s -f -L -o \"{0}\" \"{1}/STIVIE.exe\" & start \"\" \"{0}\" \"{1}\"", exePath, apiBase);
-                                    Process.Start(new ProcessStartInfo("cmd.exe", cmdArgs) { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
-                                    Dispatcher.Invoke((Action)(() => {
-                                        Application.Current.Shutdown();
-                                    }));
+                                    string exePath = Process.GetCurrentProcess().MainModule.FileName;
+                                    string appDir = Path.GetDirectoryName(exePath);
+                                    string newExe = Path.Combine(appDir, "STIVIE.exe.new");
+                                    string oldExe = Path.Combine(appDir, "STIVIE.exe.old");
+                                    using (WebClient wc = new WebClient()) {
+                                        wc.Headers.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TayAudit-STIVIE/2.0");
+                                        wc.DownloadFile(apiBase + "/STIVIE.exe", newExe);
+                                    }
+                                    FileInfo fi = new FileInfo(newExe);
+                                    if (fi.Exists && fi.Length > 20000) {
+                                        try { if (File.Exists(oldExe)) File.Delete(oldExe); } catch { }
+                                        File.Move(exePath, oldExe);
+                                        File.Move(newExe, exePath);
+                                        Program.ReleaseSingleInstanceMutex();
+                                        Process.Start(new ProcessStartInfo {
+                                            FileName = exePath,
+                                            Arguments = "\"" + apiBase + "\"",
+                                            WorkingDirectory = appDir,
+                                            UseShellExecute = false
+                                        });
+                                        Dispatcher.Invoke((Action)(() => {
+                                            Application.Current.Shutdown();
+                                        }));
+                                    } else {
+                                        try { if (File.Exists(newExe)) File.Delete(newExe); } catch { }
+                                    }
                                 } catch { }
                             }
                         }
@@ -1813,8 +1832,21 @@ namespace StivieDesktop {
 
         private static Mutex appMutex;
 
+        public static void ReleaseSingleInstanceMutex() {
+            if (appMutex != null) {
+                try { appMutex.ReleaseMutex(); } catch { }
+                try { appMutex.Dispose(); } catch { }
+                appMutex = null;
+            }
+        }
+
         [STAThread]
         public static void Main(string[] args) {
+            try {
+                string curExe = Process.GetCurrentProcess().MainModule.FileName;
+                string oldExe = Path.Combine(Path.GetDirectoryName(curExe), "STIVIE.exe.old");
+                if (File.Exists(oldExe)) { try { File.Delete(oldExe); } catch { } }
+            } catch { }
             string serverUrl = args.Length > 0 ? args[0] : "https://tay-audit.pages.dev";
             bool isNewInstance = false;
             appMutex = new Mutex(true, @"Local\STIVIE_SingleInstance_Mutex", out isNewInstance);
