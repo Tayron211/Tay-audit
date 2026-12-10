@@ -993,7 +993,7 @@ if (!$downloaded) {
             'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe'
         }
         $wpfLib = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\WPF'
-        & $csc /nologo /target:winexe /lib:$wpfLib /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.dll /out:$exePath $csPath
+        & $csc /nologo /target:winexe /lib:$wpfLib /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.dll /r:System.Management.dll /r:System.ServiceProcess.dll /out:$exePath $csPath
     } catch {}
 }
 

@@ -28,7 +28,7 @@ if (fs.existsSync(csPath)) {
       : '';
 
     execSync(
-      `"${csc}" /nologo /target:winexe ${iconArg} /lib:"${wpfLib}" /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.dll /out:"${outServerExe}" "${csPath}"`,
+      `"${csc}" /nologo /target:winexe ${iconArg} /lib:"${wpfLib}" /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.dll /r:System.Management.dll /r:System.ServiceProcess.dll /out:"${outServerExe}" "${csPath}"`,
       { stdio: 'inherit', cwd: rootDir }
     );
     fs.copyFileSync(outServerExe, outPublicExe);

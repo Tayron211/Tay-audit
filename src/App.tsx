@@ -1486,7 +1486,7 @@ exit
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
                   <button
                     type="button"
                     onClick={handleDownloadStivieInstaller}
@@ -1496,6 +1496,16 @@ exit
                     <Download size={15} />
                     <span>Descargar Instalador STIVIE.bat</span>
                   </button>
+                  <a
+                    href={`${effectiveServerUrl}/STIVIE.exe`}
+                    download="STIVIE.exe"
+                    className="btn-flat"
+                    style={{ width: '100%', justifyContent: 'center', padding: '8px 14px', fontWeight: 700, fontSize: '0.78rem', textDecoration: 'none', boxSizing: 'border-box' }}
+                    title="Ejecutable directo para equipos de dominio con CMD y PowerShell bloqueados por GPO"
+                  >
+                    <Bot size={14} color="var(--accent-primary)" />
+                    <span>Descargar STIVIE.exe Directo (Sin CMD / PowerShell)</span>
+                  </a>
                 </div>
               </div>
 

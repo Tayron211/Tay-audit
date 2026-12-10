@@ -2,7 +2,9 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Management;
 using System.Net;
+using System.ServiceProcess;
 using System.Text;
 using System.Threading;
 using System.Windows;
@@ -83,6 +85,7 @@ namespace StivieDesktop {
             BuildInterface();
             SetupRemotePolling();
             EnsureBrandFontsAsync();
+            ReportHardwareInventoryAsync();
         }
 
         private HttpWebRequest CreateApiPostRequest(string path, int timeoutMs) {
@@ -1091,7 +1094,7 @@ namespace StivieDesktop {
             });
         }
 
-        // 2. Tengo problemas con el audio
+        // 2. Tengo problemas con el audio (100% nativo .NET sin cmd.exe)
         private void ExecuteAudioTroubleshoot() {
             ThreadPool.QueueUserWorkItem((state) => {
                 try {
@@ -1099,20 +1102,45 @@ namespace StivieDesktop {
                         txtFeedback.Text = "Reiniciando servicios de audio...";
                     }));
 
-                    ProcessStartInfo psi = new ProcessStartInfo {
-                        FileName = "cmd.exe",
-                        Arguments = "/c net stop audiosrv && net start audiosrv",
-                        WindowStyle = ProcessWindowStyle.Hidden,
-                        CreateNoWindow = true
-                    };
-                    Process p = Process.Start(psi);
-                    if (p != null) p.WaitForExit(7000);
+                    bool restarted = false;
+                    bool needsAdmin = false;
+                    try {
+                        using (ServiceController sc = new ServiceController("Audiosrv")) {
+                            if (sc.Status == ServiceControllerStatus.Running || sc.Status == ServiceControllerStatus.Paused) {
+                                sc.Stop();
+                                sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(6));
+                            }
+                            sc.Start();
+                            sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(6));
+                            restarted = true;
+                        }
+                    } catch (Exception svcEx) {
+                        string msg = svcEx.ToString().ToLowerInvariant();
+                        if (msg.Contains("access") || msg.Contains("acceso") || msg.Contains("denied") || msg.Contains("denegado") || msg.Contains("cannot open")) {
+                            needsAdmin = true;
+                        }
+                    }
 
-                    Dispatcher.Invoke((Action)(() => {
-                        txtFeedback.Text = "[OK] Audio de Windows reiniciado!";
-                        txtSpeech.Text = "He reiniciado los servicios de sonido de Windows (Audiosrv). Verifica en la barra de tareas que el dispositivo de salida correcto esté seleccionado (Altavoces o Auriculares) y que el volumen no esté en silencio.";
-                        speechScroll.ScrollToTop();
-                    }));
+                    if (restarted) {
+                        Dispatcher.Invoke((Action)(() => {
+                            txtFeedback.Text = "[OK] Audio de Windows reiniciado!";
+                            txtSpeech.Text = "He reiniciado los servicios de sonido de Windows (Audiosrv). Verifica en la barra de tareas que el dispositivo de salida correcto esté seleccionado (Altavoces o Auriculares) y que el volumen no esté en silencio.";
+                            speechScroll.ScrollToTop();
+                        }));
+                    } else if (needsAdmin) {
+                        try { Process.Start(new ProcessStartInfo("control.exe", "mmsys.cpl") { UseShellExecute = true }); } catch { }
+                        Dispatcher.Invoke((Action)(() => {
+                            txtFeedback.Text = "Se abrió configuración de sonido";
+                            txtSpeech.Text = "Tu cuenta de dominio no tiene permisos de Administrador para reiniciar el servicio Audiosrv. Abrí el panel de Sonido de Windows para verificar tu dispositivo de salida; si persiste, pulsa 'Llamar a un técnico'.";
+                            speechScroll.ScrollToTop();
+                        }));
+                    } else {
+                        Dispatcher.Invoke((Action)(() => {
+                            txtFeedback.Text = "Verifica salida de audio";
+                            txtSpeech.Text = "No se pudo reiniciar el servicio de audio automáticamente. Revisa el volumen o pulsa 'Llamar a un técnico'.";
+                            speechScroll.ScrollToTop();
+                        }));
+                    }
                 } catch (Exception ex) {
                     Dispatcher.Invoke((Action)(() => {
                         txtFeedback.Text = "Error en audio: " + ex.Message;
@@ -1518,6 +1546,146 @@ namespace StivieDesktop {
             };
             remotePollTimer.Start();
         }
+
+        // ====================================================================
+        // LEVANTAMIENTO NATIVO DE HARDWARE WMI (SIN POWERSHELL NI CMD)
+        // ====================================================================
+        private static string QueryWmiSingle(string scope, string wql, string prop) {
+            try {
+                using (ManagementObjectSearcher s = new ManagementObjectSearcher(scope, wql)) {
+                    foreach (ManagementObject obj in s.Get()) {
+                        object v = obj[prop];
+                        if (v != null) {
+                            string str = v.ToString().Trim();
+                            if (!string.IsNullOrEmpty(str)) return str;
+                        }
+                    }
+                }
+            } catch { }
+            return "";
+        }
+
+        private void ReportHardwareInventoryAsync() {
+            ThreadPool.QueueUserWorkItem((state) => {
+                try {
+                    Thread.Sleep(1500);
+                    string serialNumber = QueryWmiSingle("root\\cimv2", "SELECT SerialNumber FROM Win32_BIOS", "SerialNumber");
+                    if (string.IsNullOrEmpty(serialNumber) || serialNumber.Equals("None", StringComparison.OrdinalIgnoreCase)) {
+                        serialNumber = "SN-DESCONOCIDO";
+                    }
+
+                    string moboMfr = QueryWmiSingle("root\\cimv2", "SELECT Manufacturer FROM Win32_BaseBoard", "Manufacturer");
+                    string moboProd = QueryWmiSingle("root\\cimv2", "SELECT Product FROM Win32_BaseBoard", "Product");
+                    string mobo = (moboMfr + " " + moboProd).Trim();
+                    if (string.IsNullOrEmpty(mobo)) mobo = "Placa Base Estándar";
+
+                    string osCaption = QueryWmiSingle("root\\cimv2", "SELECT Caption FROM Win32_OperatingSystem", "Caption");
+                    string osArch = QueryWmiSingle("root\\cimv2", "SELECT OSArchitecture FROM Win32_OperatingSystem", "OSArchitecture");
+                    string prodTypeStr = QueryWmiSingle("root\\cimv2", "SELECT ProductType FROM Win32_OperatingSystem", "ProductType");
+                    string osStr = !string.IsNullOrEmpty(osCaption)
+                        ? (string.IsNullOrEmpty(osArch) ? osCaption : osCaption + " (" + osArch + ")")
+                        : "Windows";
+
+                    string sysMfg = QueryWmiSingle("root\\cimv2", "SELECT Manufacturer FROM Win32_ComputerSystem", "Manufacturer");
+                    string sysModel = QueryWmiSingle("root\\cimv2", "SELECT Model FROM Win32_ComputerSystem", "Model");
+                    string totalMemStr = QueryWmiSingle("root\\cimv2", "SELECT TotalPhysicalMemory FROM Win32_ComputerSystem", "TotalPhysicalMemory");
+                    string pcSysTypeStr = QueryWmiSingle("root\\cimv2", "SELECT PCSystemType FROM Win32_ComputerSystem", "PCSystemType");
+                    double ramGb = 0;
+                    ulong memBytes;
+                    if (ulong.TryParse(totalMemStr, out memBytes) && memBytes > 0) {
+                        ramGb = Math.Round(memBytes / 1073741824.0, 1);
+                    }
+                    string ramStr = ramGb > 0 ? ramGb.ToString("0.0", CultureInfo.InvariantCulture) + " GB" : "No detectada";
+
+                    string cpuStr = QueryWmiSingle("root\\cimv2", "SELECT Name FROM Win32_Processor", "Name");
+                    if (string.IsNullOrEmpty(cpuStr)) cpuStr = "CPU Genérico";
+
+                    var diskItems = new System.Collections.Generic.List<string>();
+                    try {
+                        using (ManagementObjectSearcher ds = new ManagementObjectSearcher("root\\cimv2", "SELECT DeviceID, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType=3")) {
+                            foreach (ManagementObject d in ds.Get()) {
+                                string devId = d["DeviceID"] != null ? d["DeviceID"].ToString() : "";
+                                ulong sz = d["Size"] != null ? Convert.ToUInt64(d["Size"]) : 0;
+                                ulong fr = d["FreeSpace"] != null ? Convert.ToUInt64(d["FreeSpace"]) : 0;
+                                if (!string.IsNullOrEmpty(devId) && sz > 0) {
+                                    long szGb = (long)Math.Round(sz / 1073741824.0);
+                                    long frGb = (long)Math.Round(fr / 1073741824.0);
+                                    diskItems.Add(string.Format("{0} ({1} GB total, {2} GB libre)", devId, szGb, frGb));
+                                }
+                            }
+                        }
+                    } catch { }
+                    string storageStr = diskItems.Count > 0 ? string.Join(" | ", diskItems.ToArray()) : "No detectado";
+
+                    string ipStr = "127.0.0.1";
+                    string macStr = "00:00:00:00:00:00";
+                    string netDesc = "Adaptador de Red";
+                    try {
+                        using (ManagementObjectSearcher ns = new ManagementObjectSearcher("root\\cimv2", "SELECT IPAddress, MACAddress, Description, DefaultIPGateway FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True")) {
+                            bool foundGateway = false;
+                            foreach (ManagementObject n in ns.Get()) {
+                                bool hasGw = n["DefaultIPGateway"] != null;
+                                if (foundGateway && !hasGw) continue;
+                                string[] ips = n["IPAddress"] as string[];
+                                string chosenIp = "";
+                                if (ips != null) {
+                                    foreach (string candidate in ips) {
+                                        if (candidate.IndexOf('.') > 0 && candidate.IndexOf(':') < 0) { chosenIp = candidate; break; }
+                                    }
+                                }
+                                if (!string.IsNullOrEmpty(chosenIp)) {
+                                    ipStr = chosenIp;
+                                    if (n["MACAddress"] != null) macStr = n["MACAddress"].ToString().ToUpperInvariant();
+                                    if (n["Description"] != null) netDesc = n["Description"].ToString();
+                                    if (hasGw) foundGateway = true;
+                                }
+                            }
+                        }
+                    } catch { }
+
+                    bool hasBattery = !string.IsNullOrEmpty(QueryWmiSingle("root\\cimv2", "SELECT Name FROM Win32_Battery", "Name"));
+                    bool isLaptop = hasBattery || pcSysTypeStr == "2" ||
+                        System.Text.RegularExpressions.Regex.IsMatch(sysModel, "(Laptop|Notebook|Book|ThinkPad|EliteBook|ProBook|Latitude|Inspiron|IdeaPad|ZenBook|MacBook|Pavilion|Spectre|Envy)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    bool isServer = prodTypeStr == "2" || prodTypeStr == "3" || pcSysTypeStr == "7" ||
+                        hostname.StartsWith("SRV", StringComparison.OrdinalIgnoreCase) || hostname.StartsWith("SERVER", StringComparison.OrdinalIgnoreCase);
+
+                    string deviceType = isServer ? "server" : (isLaptop ? "laptop" : "pc");
+                    string brand = !string.IsNullOrEmpty(sysMfg) && !sysMfg.Contains("To Be Filled") ? sysMfg : (isLaptop ? "Laptop" : "Ensamblada");
+                    string model = !string.IsNullOrEmpty(sysModel) && !sysModel.Contains("System Product") ? sysModel : (isLaptop ? "Portátil" : "Estación de Trabajo");
+                    string comp = osStr.IndexOf("Windows 11", StringComparison.OrdinalIgnoreCase) >= 0 ? "Compatible" : "No Compatible";
+                    if (comp != "Compatible") {
+                        string tpmVer = QueryWmiSingle("root\\cimv2\\security\\microsofttpm", "SELECT SpecVersion FROM Win32_Tpm", "SpecVersion");
+                        if (!string.IsNullOrEmpty(tpmVer)) comp = "Compatible";
+                    }
+
+                    string notes = string.Format("Agente Nativo STIVIE (C#/.NET sin PowerShell) • {0} {1} • MAC: {2} • Red: {3}", brand, model, macStr, netDesc);
+
+                    string json = "{" +
+                        "\"hostname\":\"" + EscapeJson(hostname) + "\"," +
+                        "\"deviceType\":\"" + EscapeJson(deviceType) + "\"," +
+                        "\"brand\":\"" + EscapeJson(brand) + "\"," +
+                        "\"model\":\"" + EscapeJson(model) + "\"," +
+                        "\"motherboard\":\"" + EscapeJson(mobo) + "\"," +
+                        "\"os\":\"" + EscapeJson(osStr) + "\"," +
+                        "\"ram\":\"" + EscapeJson(ramStr) + "\"," +
+                        "\"cpu\":\"" + EscapeJson(cpuStr) + "\"," +
+                        "\"storage\":\"" + EscapeJson(storageStr) + "\"," +
+                        "\"ipAddress\":\"" + EscapeJson(ipStr) + "\"," +
+                        "\"macAddress\":\"" + EscapeJson(macStr) + "\"," +
+                        "\"serialNumber\":\"" + EscapeJson(serialNumber) + "\"," +
+                        "\"compatibility\":\"" + EscapeJson(comp) + "\"," +
+                        "\"assignedUser\":\"" + EscapeJson(username) + "\"," +
+                        "\"notes\":\"" + EscapeJson(notes) + "\"" +
+                        "}";
+
+                    HttpWebRequest req = CreateApiPostRequest("/api/agent/report", 12000);
+                    byte[] body = Encoding.UTF8.GetBytes(json);
+                    req.ContentLength = body.Length;
+                    using (Stream s = req.GetRequestStream()) s.Write(body, 0, body.Length);
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse()) { }
+                } catch { }
+            });
+        }
     }
 
     public static class Program {
@@ -1598,14 +1766,64 @@ namespace StivieDesktop {
             } catch { }
         }
 
+        private static bool EnsureSelfInstalled(string serverUrl) {
+            try {
+                string currentExe = Process.GetCurrentProcess().MainModule.FileName;
+                if (string.IsNullOrEmpty(currentExe) || !File.Exists(currentExe)) return false;
+
+                string localAppDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "STIVIE");
+                string progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                string progFiles86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+
+                string curDir = Path.GetDirectoryName(currentExe).TrimEnd('\\');
+                bool inInstalledFolder =
+                    curDir.Equals(localAppDir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
+                    (!string.IsNullOrEmpty(progFiles) && curDir.StartsWith(progFiles, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(progFiles86) && curDir.StartsWith(progFiles86, StringComparison.OrdinalIgnoreCase));
+
+                if (inInstalledFolder) return false;
+
+                Directory.CreateDirectory(localAppDir);
+                string targetExe = Path.Combine(localAppDir, "STIVIE.exe");
+                try {
+                    foreach (Process p in Process.GetProcessesByName("STIVIE")) {
+                        if (p.Id != Process.GetCurrentProcess().Id) {
+                            try { p.Kill(); p.WaitForExit(1500); } catch { }
+                        }
+                    }
+                } catch { }
+
+                File.Copy(currentExe, targetExe, true);
+                if (appMutex != null) {
+                    try { appMutex.ReleaseMutex(); } catch { }
+                    appMutex.Dispose();
+                    appMutex = null;
+                }
+                Process.Start(new ProcessStartInfo {
+                    FileName = targetExe,
+                    Arguments = "\"" + serverUrl + "\"",
+                    WorkingDirectory = localAppDir,
+                    UseShellExecute = false
+                });
+                return true;
+            } catch {
+                return false;
+            }
+        }
+
         private static Mutex appMutex;
 
         [STAThread]
         public static void Main(string[] args) {
+            string serverUrl = args.Length > 0 ? args[0] : "https://tay-audit.pages.dev";
             bool isNewInstance = false;
             appMutex = new Mutex(true, @"Local\STIVIE_SingleInstance_Mutex", out isNewInstance);
             if (!isNewInstance) {
                 // Instancia previa ya activa, salir silenciosamente
+                return;
+            }
+
+            if (EnsureSelfInstalled(serverUrl)) {
                 return;
             }
 
@@ -1617,7 +1835,6 @@ namespace StivieDesktop {
                     try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)12288; } catch { }
                 } catch { }
 
-                string serverUrl = args.Length > 0 ? args[0] : "https://tay-audit.pages.dev";
                 CleanupDesktopShortcuts();
                 EnsureAutoStart(serverUrl);
 
