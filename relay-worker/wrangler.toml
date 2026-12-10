@@ -1,0 +1,12 @@
+name = "tay-audit-relay"
+main = "src/index.js"
+compatibility_date = "2025-04-01"
+
+[durable_objects]
+bindings = [
+  { name = "RELAY", class_name = "RemoteRelayDO" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RemoteRelayDO"]

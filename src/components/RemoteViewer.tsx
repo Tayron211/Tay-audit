@@ -19,6 +19,8 @@ interface RemoteViewerProps {
   sessionId: string;
 }
 
+const RELAY_WS_URL = 'wss://tay-audit-relay.slipknot211.workers.dev';
+
 export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const [activeSessionId, setActiveSessionId] = useState<string>(sessionId);
   const [status, setStatus] = useState<'pending' | 'authorized' | 'rejected' | 'ended' | 'error'>('pending');
@@ -40,6 +42,9 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const inputQueueRef = useRef<Array<Record<string, any>>>([]);
   const lastMoveSentRef = useRef<number>(0);
   const frameCounterRef = useRef<number>(0);
+  const wsRef = useRef<WebSocket | null>(null);
+  const wsConnectedRef = useRef<boolean>(false);
+  const prevBlobUrlRef = useRef<string | null>(null);
 
   // Medidor de FPS cada segundo + contador de espera
   useEffect(() => {
@@ -70,11 +75,13 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         }
         if (res.frameData && res.frameSeq !== lastSeqRef.current) {
           lastSeqRef.current = res.frameSeq;
-          setFrameData(res.frameData);
-          frameCounterRef.current += 1;
+          if (!wsConnectedRef.current) {
+            setFrameData(res.frameData);
+            frameCounterRef.current += 1;
+          }
         }
         if (res.status === 'authorized') {
-          nextDelay = 30;
+          nextDelay = wsConnectedRef.current ? 1500 : 80;
         } else if (res.status === 'rejected' || res.status === 'ended') {
           return;
         } else {
@@ -98,7 +105,89 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     };
   }, [activeSessionId]);
 
-  // Envío en lotes de eventos de mouse y teclado cada 90ms
+  // Conexión WebSocket directa de baja latencia (tipo RustDesk/AnyDesk)
+  useEffect(() => {
+    if (status !== 'authorized') return;
+    let closed = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const connectWs = () => {
+      if (closed) return;
+      try {
+        const ws = new WebSocket(`${RELAY_WS_URL}/?session=${encodeURIComponent(activeSessionId)}&role=viewer`);
+        ws.binaryType = 'blob';
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          wsConnectedRef.current = true;
+        };
+
+        ws.onmessage = (event) => {
+          if (event.data instanceof Blob) {
+            const url = URL.createObjectURL(event.data);
+            const oldUrl = prevBlobUrlRef.current;
+            prevBlobUrlRef.current = url;
+            setFrameData(url);
+            frameCounterRef.current += 1;
+            if (oldUrl) {
+              setTimeout(() => URL.revokeObjectURL(oldUrl), 400);
+            }
+            return;
+          }
+          if (typeof event.data === 'string') {
+            if (event.data.startsWith('data:image/')) {
+              setFrameData(event.data);
+              frameCounterRef.current += 1;
+            } else if (event.data.includes('"host_disconnected"')) {
+              wsConnectedRef.current = false;
+            }
+          }
+        };
+
+        ws.onclose = () => {
+          wsConnectedRef.current = false;
+          if (wsRef.current === ws) wsRef.current = null;
+          if (!closed) {
+            reconnectTimer = setTimeout(connectWs, 1200);
+          }
+        };
+
+        ws.onerror = () => {
+          wsConnectedRef.current = false;
+        };
+      } catch {
+        wsConnectedRef.current = false;
+      }
+    };
+
+    connectWs();
+    return () => {
+      closed = true;
+      wsConnectedRef.current = false;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (wsRef.current) {
+        try { wsRef.current.close(); } catch {}
+        wsRef.current = null;
+      }
+      if (prevBlobUrlRef.current) {
+        URL.revokeObjectURL(prevBlobUrlRef.current);
+        prevBlobUrlRef.current = null;
+      }
+    };
+  }, [activeSessionId, status]);
+
+  const sendInputEvent = useCallback((evt: Record<string, any>) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(JSON.stringify({ inputs: [evt] }));
+        return;
+      } catch {}
+    }
+    inputQueueRef.current.push(evt);
+  }, []);
+
+  // Fallback HTTP para envío en lotes si WebSocket no está abierto
   useEffect(() => {
     if (status !== 'authorized') return;
     const t = setInterval(() => {
@@ -114,19 +203,40 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     if (!img) return null;
     const rect = img.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+
+    const natW = img.naturalWidth || screenSize.w;
+    const natH = img.naturalHeight || screenSize.h;
+    let renderLeft = rect.left;
+    let renderTop = rect.top;
+    let renderWidth = rect.width;
+    let renderHeight = rect.height;
+
+    if (natW > 0 && natH > 0) {
+      const boxRatio = rect.width / rect.height;
+      const imgRatio = natW / natH;
+      if (boxRatio > imgRatio) {
+        renderWidth = rect.height * imgRatio;
+        renderLeft = rect.left + (rect.width - renderWidth) / 2;
+      } else {
+        renderHeight = rect.width / imgRatio;
+        renderTop = rect.top + (rect.height - renderHeight) / 2;
+      }
+    }
+
+    const x = Math.max(0, Math.min(1, (e.clientX - renderLeft) / renderWidth));
+    const y = Math.max(0, Math.min(1, (e.clientY - renderTop) / renderHeight));
     return { x: Number(x.toFixed(4)), y: Number(y.toFixed(4)) };
-  }, []);
+  }, [screenSize.w, screenSize.h]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLImageElement>) => {
     if (!controlEnabled || status !== 'authorized') return;
     const now = Date.now();
-    if (now - lastMoveSentRef.current < 45) return;
+    const minInterval = wsConnectedRef.current ? 20 : 45;
+    if (now - lastMoveSentRef.current < minInterval) return;
     lastMoveSentRef.current = now;
     const coords = getNormalizedCoords(e);
     if (coords) {
-      inputQueueRef.current.push({ t: 'mm', x: coords.x, y: coords.y });
+      sendInputEvent({ t: 'mm', x: coords.x, y: coords.y });
     }
   };
 
@@ -136,7 +246,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     const coords = getNormalizedCoords(e);
     if (!coords) return;
     const btn = e.button === 2 ? 'r' : e.button === 1 ? 'm' : 'l';
-    inputQueueRef.current.push({ t: 'md', x: coords.x, y: coords.y, b: btn });
+    sendInputEvent({ t: 'md', x: coords.x, y: coords.y, b: btn });
   };
 
   const handleMouseUp = (e: React.MouseEvent<HTMLImageElement>) => {
@@ -145,13 +255,13 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     const coords = getNormalizedCoords(e);
     if (!coords) return;
     const btn = e.button === 2 ? 'r' : e.button === 1 ? 'm' : 'l';
-    inputQueueRef.current.push({ t: 'mu', x: coords.x, y: coords.y, b: btn });
+    sendInputEvent({ t: 'mu', x: coords.x, y: coords.y, b: btn });
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLImageElement>) => {
     if (!controlEnabled || status !== 'authorized') return;
     const delta = e.deltaY < 0 ? 120 : -120;
-    inputQueueRef.current.push({ t: 'wh', d: delta });
+    sendInputEvent({ t: 'wh', d: delta });
   };
 
   // Captura de teclado cuando el control remoto está activo
@@ -160,12 +270,12 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F11' || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'i')) return;
       e.preventDefault();
-      inputQueueRef.current.push({ t: 'kd', vk: e.keyCode || e.which });
+      sendInputEvent({ t: 'kd', vk: e.keyCode || e.which });
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'F11' || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'i')) return;
       e.preventDefault();
-      inputQueueRef.current.push({ t: 'ku', vk: e.keyCode || e.which });
+      sendInputEvent({ t: 'ku', vk: e.keyCode || e.which });
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -173,10 +283,13 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [controlEnabled, status]);
+  }, [controlEnabled, status, sendInputEvent]);
 
   const handleEndSession = async () => {
     try {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'end' }));
+      }
       await api.endRemoteSession(activeSessionId);
     } catch {}
     setStatus('ended');
@@ -236,8 +349,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     >
       {/* Barra Superior de Sesión Remota (Respeta Modo Claro / Oscuro) */}
       <header style={{
-        height: '58px',
-        padding: '0 18px',
+        height: '46px',
+        padding: '0 14px',
         backgroundColor: 'var(--bg-acrylic)',
         backdropFilter: 'blur(18px)',
         WebkitBackdropFilter: 'blur(18px)',
@@ -352,7 +465,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: status === 'authorized' ? '8px' : '24px',
+        padding: status === 'authorized' ? '2px' : '24px',
         overflow: 'hidden',
         position: 'relative'
       }}>
@@ -492,13 +605,15 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               onWheel={handleWheel}
               onContextMenu={(e) => e.preventDefault()}
               style={{
+                width: '100%',
+                height: 'calc(100dvh - 50px)',
                 maxWidth: '100%',
-                maxHeight: 'calc(100dvh - 76px)',
+                maxHeight: 'calc(100dvh - 50px)',
                 objectFit: 'contain',
-                borderRadius: '8px',
+                borderRadius: '6px',
                 border: '1px solid var(--border-acrylic)',
                 boxShadow: '0 20px 60px rgba(0, 0, 0, 0.45)',
-                cursor: controlEnabled ? 'crosshair' : 'default'
+                cursor: 'default'
               }}
             />
           ) : (

@@ -15,6 +15,10 @@ using System.Globalization;
 using System.IO;
 using System.Management;
 using System.Net;
+using System.Net.Sockets;
+using System.Net.Security;
+using System.Security.Authentication;
+using System.Security.Cryptography;
 using System.ServiceProcess;
 using System.Text;
 using System.Threading;
@@ -1824,73 +1828,407 @@ namespace StivieDesktop {
             return null;
         }
 
+        private sealed class SimpleWebSocketClient : IDisposable {
+            private TcpClient tcp;
+            private SslStream ssl;
+            private readonly object writeLock = new object();
+            private readonly Random rng = new Random();
+            public volatile bool Connected = false;
+
+            public bool Connect(string host, int port, string pathAndQuery) {
+                try {
+                    tcp = new TcpClient();
+                    tcp.NoDelay = true;
+                    tcp.SendTimeout = 5000;
+                    tcp.ReceiveTimeout = 0;
+                    tcp.Connect(host, port);
+
+                    ssl = new SslStream(tcp.GetStream(), false);
+                    try {
+                        ssl.AuthenticateAsClient(host, null, (SslProtocols)3072, false);
+                    } catch {
+                        ssl.AuthenticateAsClient(host);
+                    }
+
+                    byte[] keyBytes = new byte[16];
+                    rng.NextBytes(keyBytes);
+                    string secKey = Convert.ToBase64String(keyBytes);
+
+                    string req = string.Format(
+                        "GET {0} HTTP/1.1\r\n" +
+                        "Host: {1}\r\n" +
+                        "Upgrade: websocket\r\n" +
+                        "Connection: Upgrade\r\n" +
+                        "Sec-WebSocket-Key: {2}\r\n" +
+                        "Sec-WebSocket-Version: 13\r\n\r\n",
+                        pathAndQuery, host, secKey
+                    );
+                    byte[] reqBytes = Encoding.ASCII.GetBytes(req);
+                    ssl.Write(reqBytes, 0, reqBytes.Length);
+                    ssl.Flush();
+
+                    StringBuilder headerBuf = new StringBuilder();
+                    int b;
+                    while ((b = ssl.ReadByte()) != -1) {
+                        headerBuf.Append((char)b);
+                        if (headerBuf.Length >= 4 && headerBuf.ToString(headerBuf.Length - 4, 4) == "\r\n\r\n") {
+                            break;
+                        }
+                        if (headerBuf.Length > 8192) return false;
+                    }
+                    string headers = headerBuf.ToString();
+                    Connected = headers.StartsWith("HTTP/1.1 101", StringComparison.OrdinalIgnoreCase);
+                    return Connected;
+                } catch {
+                    Dispose();
+                    return false;
+                }
+            }
+
+            public bool SendText(string text) {
+                return SendFrame(0x81, Encoding.UTF8.GetBytes(text));
+            }
+
+            public bool SendBinary(byte[] data) {
+                return SendFrame(0x82, data);
+            }
+
+            private bool SendFrame(byte firstByte, byte[] payload) {
+                if (!Connected || ssl == null) return false;
+                try {
+                    lock (writeLock) {
+                        int len = payload.Length;
+                        int headerLen = 2 + (len <= 125 ? 0 : (len <= 65535 ? 2 : 8)) + 4;
+                        byte[] frame = new byte[headerLen + len];
+                        frame[0] = firstByte;
+                        int pos = 2;
+                        if (len <= 125) {
+                            frame[1] = (byte)(0x80 | len);
+                        } else if (len <= 65535) {
+                            frame[1] = (byte)(0x80 | 126);
+                            frame[2] = (byte)((len >> 8) & 0xFF);
+                            frame[3] = (byte)(len & 0xFF);
+                            pos = 4;
+                        } else {
+                            frame[1] = (byte)(0x80 | 127);
+                            long l = len;
+                            for (int i = 7; i >= 0; i--) {
+                                frame[pos++] = (byte)((l >> (i * 8)) & 0xFF);
+                            }
+                        }
+
+                        byte[] mask = new byte[4];
+                        rng.NextBytes(mask);
+                        Buffer.BlockCopy(mask, 0, frame, pos, 4);
+                        pos += 4;
+
+                        for (int i = 0; i < len; i++) {
+                            frame[pos + i] = (byte)(payload[i] ^ mask[i & 3]);
+                        }
+                        ssl.Write(frame, 0, frame.Length);
+                        ssl.Flush();
+                        return true;
+                    }
+                } catch {
+                    Connected = false;
+                    return false;
+                }
+            }
+
+            private bool ReadExact(byte[] buf, int count) {
+                int offset = 0;
+                while (offset < count) {
+                    int n = ssl.Read(buf, offset, count - offset);
+                    if (n <= 0) return false;
+                    offset += n;
+                }
+                return true;
+            }
+
+            public string ReadTextMessage() {
+                if (!Connected || ssl == null) return null;
+                try {
+                    MemoryStream msgBuf = null;
+                    while (Connected) {
+                        byte[] hdr = new byte[2];
+                        if (!ReadExact(hdr, 2)) { Connected = false; return null; }
+
+                        bool fin = (hdr[0] & 0x80) != 0;
+                        int opcode = hdr[0] & 0x0F;
+                        bool masked = (hdr[1] & 0x80) != 0;
+                        long len = hdr[1] & 0x7F;
+
+                        if (len == 126) {
+                            byte[] ext = new byte[2];
+                            if (!ReadExact(ext, 2)) { Connected = false; return null; }
+                            len = (ext[0] << 8) | ext[1];
+                        } else if (len == 127) {
+                            byte[] ext = new byte[8];
+                            if (!ReadExact(ext, 8)) { Connected = false; return null; }
+                            len = 0;
+                            for (int i = 0; i < 8; i++) len = (len << 8) | ext[i];
+                        }
+
+                        byte[] maskKey = null;
+                        if (masked) {
+                            maskKey = new byte[4];
+                            if (!ReadExact(maskKey, 4)) { Connected = false; return null; }
+                        }
+
+                        if (len > 4 * 1024 * 1024) { Connected = false; return null; }
+                        byte[] payload = new byte[(int)len];
+                        if (len > 0 && !ReadExact(payload, (int)len)) { Connected = false; return null; }
+                        if (masked && maskKey != null) {
+                            for (int i = 0; i < payload.Length; i++) payload[i] ^= maskKey[i & 3];
+                        }
+
+                        if (opcode == 0x08) {
+                            Connected = false;
+                            return null;
+                        }
+                        if (opcode == 0x09) {
+                            SendFrame(0x8A, payload);
+                            continue;
+                        }
+                        if (opcode == 0x0A) {
+                            continue;
+                        }
+
+                        if (opcode == 0x01 && fin) {
+                            return Encoding.UTF8.GetString(payload);
+                        }
+                        if (msgBuf == null) msgBuf = new MemoryStream();
+                        msgBuf.Write(payload, 0, payload.Length);
+                        if (fin) {
+                            return Encoding.UTF8.GetString(msgBuf.ToArray());
+                        }
+                    }
+                } catch {
+                    Connected = false;
+                }
+                return null;
+            }
+
+            public void Dispose() {
+                Connected = false;
+                try { if (ssl != null) ssl.Close(); } catch { }
+                try { if (tcp != null) tcp.Close(); } catch { }
+                ssl = null;
+                tcp = null;
+            }
+        }
+
+        private static long ComputeFastBitmapHash(GdiBitmap bmp) {
+            try {
+                System.Drawing.Imaging.BitmapData data = bmp.LockBits(
+                    new GdiRectangle(0, 0, bmp.Width, bmp.Height),
+                    System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                    GdiPixelFormat.Format24bppRgb
+                );
+                try {
+                    int totalBytes = Math.Abs(data.Stride) * bmp.Height;
+                    int step = Math.Max(64, totalBytes / 512);
+                    long hash = 17;
+                    IntPtr ptr = data.Scan0;
+                    for (int offset = 0; offset < totalBytes - 4; offset += step) {
+                        int val = Marshal.ReadInt32(ptr, offset);
+                        hash = hash * 31 + val;
+                    }
+                    return hash;
+                } finally {
+                    bmp.UnlockBits(data);
+                }
+            } catch {
+                return DateTime.UtcNow.Ticks;
+            }
+        }
+
+        private static byte[] CaptureScreenJpegBytes(
+            GdiRectangle bounds,
+            int maxWidth,
+            GdiImageCodecInfo jpgCodec,
+            GdiEncoderParameters encParams,
+            ref GdiBitmap rawBmp,
+            ref GdiGraphics rawGraphics,
+            ref GdiBitmap scaledBmp,
+            ref GdiGraphics scaledGraphics,
+            ref int lastW,
+            ref int lastH,
+            ref long lastHash,
+            bool forceCapture
+        ) {
+            int targetW = bounds.Width > maxWidth ? maxWidth : bounds.Width;
+            int targetH = (int)Math.Round(bounds.Height * (targetW / (double)bounds.Width));
+
+            if (rawBmp == null || lastW != bounds.Width || lastH != bounds.Height) {
+                if (rawGraphics != null) rawGraphics.Dispose();
+                if (rawBmp != null) rawBmp.Dispose();
+                if (scaledGraphics != null) scaledGraphics.Dispose();
+                if (scaledBmp != null) scaledBmp.Dispose();
+                rawBmp = new GdiBitmap(bounds.Width, bounds.Height, GdiPixelFormat.Format24bppRgb);
+                rawGraphics = GdiGraphics.FromImage(rawBmp);
+                if (targetW < bounds.Width) {
+                    scaledBmp = new GdiBitmap(targetW, targetH, GdiPixelFormat.Format24bppRgb);
+                    scaledGraphics = GdiGraphics.FromImage(scaledBmp);
+                    scaledGraphics.InterpolationMode = GdiInterpolation.Low;
+                } else {
+                    scaledBmp = null;
+                    scaledGraphics = null;
+                }
+                lastW = bounds.Width;
+                lastH = bounds.Height;
+            }
+
+            rawGraphics.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bounds.Size, GdiCopyPixelOp.SourceCopy);
+
+            long h = ComputeFastBitmapHash(rawBmp);
+            if (!forceCapture && h == lastHash) return null;
+            lastHash = h;
+
+            using (MemoryStream ms = new MemoryStream()) {
+                if (scaledBmp != null && scaledGraphics != null) {
+                    scaledGraphics.DrawImage(rawBmp, 0, 0, targetW, targetH);
+                    if (jpgCodec != null) scaledBmp.Save(ms, jpgCodec, encParams);
+                    else scaledBmp.Save(ms, GdiImageFormat.Jpeg);
+                } else {
+                    if (jpgCodec != null) rawBmp.Save(ms, jpgCodec, encParams);
+                    else rawBmp.Save(ms, GdiImageFormat.Jpeg);
+                }
+                return ms.ToArray();
+            }
+        }
+
+        private void NotifyRemoteSessionEndedByTech() {
+            remoteStreamActive = false;
+            activeRemoteSessionId = null;
+            Dispatcher.BeginInvoke(new Action(() => {
+                txtFeedback.Text = "Sesión remota finalizada";
+                txtSpeech.Text = "El técnico de Soporte TI finalizó la sesión de asistencia remota.";
+                ShowDefaultOptions();
+            }));
+        }
+
         private void StartRemoteStreaming(string sessionId) {
             Thread t = new Thread(() => {
                 GdiImageCodecInfo jpgCodec = GetJpegEncoder();
                 GdiEncoderParameters encParams = new GdiEncoderParameters(1);
-                encParams.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 42L);
+                encParams.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 48L);
+                long lastHash = 0;
+                DateTime lastFrameSentAt = DateTime.MinValue;
+                DateTime lastStatusCheckAt = DateTime.UtcNow;
 
-                while (remoteStreamActive && activeRemoteSessionId == sessionId) {
-                    try {
-                        GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
-                        int targetW = bounds.Width > 960 ? 960 : bounds.Width;
-                        int targetH = (int)Math.Round(bounds.Height * (targetW / (double)bounds.Width));
+                GdiBitmap rawBmp = null;
+                GdiGraphics rawGraphics = null;
+                GdiBitmap scaledBmp = null;
+                GdiGraphics scaledGraphics = null;
+                int lastW = 0, lastH = 0;
 
-                        string b64Frame = null;
-                        using (GdiBitmap rawBmp = new GdiBitmap(bounds.Width, bounds.Height, GdiPixelFormat.Format24bppRgb))
-                        using (GdiGraphics g = GdiGraphics.FromImage(rawBmp)) {
-                            g.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bounds.Size, GdiCopyPixelOp.SourceCopy);
+                try {
+                    while (remoteStreamActive && activeRemoteSessionId == sessionId) {
+                        using (SimpleWebSocketClient ws = new SimpleWebSocketClient()) {
+                            bool wsOk = ws.Connect("tay-audit-relay.slipknot211.workers.dev", 443, "/?session=" + Uri.EscapeDataString(sessionId) + "&role=host");
+                            if (wsOk) {
+                                Thread rxThread = new Thread(() => {
+                                    while (remoteStreamActive && activeRemoteSessionId == sessionId && ws.Connected) {
+                                        string msg = ws.ReadTextMessage();
+                                        if (msg == null) break;
+                                        if (msg.Contains("\"type\":\"end\"") || msg.Contains("\"status\":\"ended\"") || msg.Contains("\"status\":\"rejected\"")) {
+                                            NotifyRemoteSessionEndedByTech();
+                                            break;
+                                        }
+                                        if (msg.Contains("\"inputs\":[{")) {
+                                            ExecuteRemoteInputBatch(msg, WinFormsScreen.PrimaryScreen.Bounds);
+                                        }
+                                    }
+                                });
+                                rxThread.IsBackground = true;
+                                rxThread.Start();
 
-                            if (targetW < bounds.Width) {
-                                using (GdiBitmap scaled = new GdiBitmap(targetW, targetH, GdiPixelFormat.Format24bppRgb))
-                                using (GdiGraphics sg = GdiGraphics.FromImage(scaled)) {
-                                    sg.InterpolationMode = GdiInterpolation.Bilinear;
-                                    sg.DrawImage(rawBmp, 0, 0, targetW, targetH);
-                                    using (MemoryStream ms = new MemoryStream()) {
-                                        if (jpgCodec != null) scaled.Save(ms, jpgCodec, encParams);
-                                        else scaled.Save(ms, GdiImageFormat.Jpeg);
-                                        b64Frame = "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray());
+                                while (remoteStreamActive && activeRemoteSessionId == sessionId && ws.Connected) {
+                                    try {
+                                        GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
+                                        bool force = (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 1500;
+                                        byte[] jpgBytes = CaptureScreenJpegBytes(
+                                            bounds, 1600, jpgCodec, encParams,
+                                            ref rawBmp, ref rawGraphics, ref scaledBmp, ref scaledGraphics,
+                                            ref lastW, ref lastH, ref lastHash, force
+                                        );
+                                        if (jpgBytes != null && jpgBytes.Length > 0) {
+                                            if (!ws.SendBinary(jpgBytes)) break;
+                                            lastFrameSentAt = DateTime.UtcNow;
+                                        }
+
+                                        if ((DateTime.UtcNow - lastStatusCheckAt).TotalMilliseconds >= 2500) {
+                                            lastStatusCheckAt = DateTime.UtcNow;
+                                            try {
+                                                HttpWebRequest sreq = (HttpWebRequest)WebRequest.Create(apiBase + "/api/remote/session/" + Uri.EscapeDataString(sessionId) + "/frame");
+                                                sreq.Method = "GET";
+                                                sreq.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TayAudit-STIVIE/2.0";
+                                                sreq.Accept = "application/json";
+                                                sreq.Timeout = 3000;
+                                                using (HttpWebResponse sresp = (HttpWebResponse)sreq.GetResponse())
+                                                using (StreamReader ssr = new StreamReader(sresp.GetResponseStream(), Encoding.UTF8)) {
+                                                    string sText = ssr.ReadToEnd();
+                                                    if (sText.Contains("\"status\":\"ended\"") || sText.Contains("\"status\":\"rejected\"")) {
+                                                        NotifyRemoteSessionEndedByTech();
+                                                        break;
+                                                    }
+                                                }
+                                            } catch { }
+                                        }
+                                    } catch { }
+                                    Thread.Sleep(5);
+                                }
+                                ws.Dispose();
+                                if (!remoteStreamActive || activeRemoteSessionId != sessionId) break;
+                            }
+                        }
+
+                        // Fallback HTTP D1 si WebSocket no conecta o se corta temporalmente
+                        int fallbackCycles = 0;
+                        while (remoteStreamActive && activeRemoteSessionId == sessionId && fallbackCycles < 40) {
+                            fallbackCycles++;
+                            try {
+                                GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
+                                bool force = (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 1200;
+                                byte[] jpgBytes = CaptureScreenJpegBytes(
+                                    bounds, 1280, jpgCodec, encParams,
+                                    ref rawBmp, ref rawGraphics, ref scaledBmp, ref scaledGraphics,
+                                    ref lastW, ref lastH, ref lastHash, force
+                                );
+                                if (jpgBytes != null && jpgBytes.Length > 0) {
+                                    lastFrameSentAt = DateTime.UtcNow;
+                                    string b64Frame = "data:image/jpeg;base64," + Convert.ToBase64String(jpgBytes);
+                                    string payload = string.Format(
+                                        "{{\"frameData\":\"{0}\",\"screenWidth\":{1},\"screenHeight\":{2}}}",
+                                        b64Frame, bounds.Width, bounds.Height
+                                    );
+                                    HttpWebRequest req = CreateApiPostRequest("/api/remote/session/" + Uri.EscapeDataString(sessionId) + "/frame", 6000);
+                                    byte[] body = Encoding.UTF8.GetBytes(payload);
+                                    req.ContentLength = body.Length;
+                                    using (Stream s = req.GetRequestStream()) s.Write(body, 0, body.Length);
+
+                                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                                    using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) {
+                                        string respText = sr.ReadToEnd();
+                                        if (respText.Contains("\"status\":\"ended\"") || respText.Contains("\"status\":\"rejected\"")) {
+                                            NotifyRemoteSessionEndedByTech();
+                                            break;
+                                        }
+                                        if (respText.Contains("\"inputs\":[{")) {
+                                            ExecuteRemoteInputBatch(respText, bounds);
+                                        }
                                     }
                                 }
-                            } else {
-                                using (MemoryStream ms = new MemoryStream()) {
-                                    if (jpgCodec != null) rawBmp.Save(ms, jpgCodec, encParams);
-                                    else rawBmp.Save(ms, GdiImageFormat.Jpeg);
-                                    b64Frame = "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray());
-                                }
-                            }
+                            } catch { }
+                            Thread.Sleep(45);
                         }
-
-                        if (!string.IsNullOrEmpty(b64Frame)) {
-                            string payload = string.Format(
-                                "{{\"frameData\":\"{0}\",\"screenWidth\":{1},\"screenHeight\":{2}}}",
-                                b64Frame, bounds.Width, bounds.Height
-                            );
-                            HttpWebRequest req = CreateApiPostRequest("/api/remote/session/" + Uri.EscapeDataString(sessionId) + "/frame", 6000);
-                            byte[] body = Encoding.UTF8.GetBytes(payload);
-                            req.ContentLength = body.Length;
-                            using (Stream s = req.GetRequestStream()) s.Write(body, 0, body.Length);
-
-                            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
-                            using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) {
-                                string respText = sr.ReadToEnd();
-                                if (respText.Contains("\"status\":\"ended\"") || respText.Contains("\"status\":\"rejected\"")) {
-                                    remoteStreamActive = false;
-                                    activeRemoteSessionId = null;
-                                    Dispatcher.BeginInvoke(new Action(() => {
-                                        txtFeedback.Text = "Sesión remota finalizada";
-                                        txtSpeech.Text = "El técnico de Soporte TI finalizó la sesión de asistencia remota.";
-                                        ShowDefaultOptions();
-                                    }));
-                                    break;
-                                }
-                                if (respText.Contains("\"inputs\":[{")) {
-                                    ExecuteRemoteInputBatch(respText, bounds);
-                                }
-                            }
-                        }
-                    } catch { }
-                    Thread.Sleep(35);
+                    }
+                } finally {
+                    if (rawGraphics != null) rawGraphics.Dispose();
+                    if (rawBmp != null) rawBmp.Dispose();
+                    if (scaledGraphics != null) scaledGraphics.Dispose();
+                    if (scaledBmp != null) scaledBmp.Dispose();
                 }
             });
             t.IsBackground = true;
