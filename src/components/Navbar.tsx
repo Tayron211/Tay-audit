@@ -475,6 +475,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {updateModalFade.shouldRender && typeof document !== 'undefined' && createPortal(
         <div
           className={`upn-update-status-backdrop modal-backdrop-acrylic ${updateModalFade.backdropClass}`}
+          onClick={() => updateModalFade.requestClose()}
         >
           <div
             className={`upn-update-status-window ${updateModalFade.modalClass}`}

@@ -1,19 +1,24 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-let activeModalCount = 0;
+const activeModalIds = new Set<symbol>();
 
-export function syncGlobalModalBlur(shouldBeActive: boolean) {
+export function syncGlobalModalBlur(modalId: symbol | boolean, shouldBeActive?: boolean) {
   if (typeof document === 'undefined') return;
-  if (shouldBeActive) {
-    activeModalCount++;
+  const active = typeof modalId === 'boolean' ? modalId : Boolean(shouldBeActive);
+  if (typeof modalId === 'symbol') {
+    if (active) {
+      activeModalIds.add(modalId);
+    } else {
+      activeModalIds.delete(modalId);
+    }
+  }
+  if (activeModalIds.size > 0 || (typeof modalId === 'boolean' && active)) {
     document.body.classList.add('modal-backdrop-blur-active');
     document.documentElement.setAttribute('data-modal-open', 'true');
   } else {
-    activeModalCount = Math.max(0, activeModalCount - 1);
-    if (activeModalCount === 0) {
-      document.body.classList.remove('modal-backdrop-blur-active');
-      document.documentElement.removeAttribute('data-modal-open');
-    }
+    document.body.classList.remove('modal-backdrop-blur-active');
+    document.body.classList.remove('has-active-modal');
+    document.documentElement.removeAttribute('data-modal-open');
   }
 }
 
@@ -27,47 +32,47 @@ export function useFadeModal<T = any>(
   const [shouldRender, setShouldRender] = useState(Boolean(isOpen));
   const [isClosing, setIsClosing] = useState(false);
   const [cachedData, setCachedData] = useState<T | null>(isOpen ? (isOpen as T) : null);
-  const timerRef = useRef<any>(null);
-  const wasActiveRef = useRef(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const modalIdRef = useRef<symbol>(Symbol('fade-modal'));
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (Boolean(isOpen)) {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
       setCachedData(isOpen as T);
       setShouldRender(true);
       setIsClosing(false);
     } else if (shouldRender && !isClosing) {
       setIsClosing(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
+        timerRef.current = null;
         setShouldRender(false);
         setIsClosing(false);
         setCachedData(null);
       }, duration);
     }
-
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [isOpen, duration]);
+  }, [isOpen, duration, shouldRender, isClosing]);
 
   useEffect(() => {
     if (!isModal || typeof document === 'undefined') return;
     const isActive = shouldRender && !isClosing;
-    if (isActive && !wasActiveRef.current) {
-      wasActiveRef.current = true;
-      syncGlobalModalBlur(true);
-    } else if (!isActive && wasActiveRef.current) {
-      wasActiveRef.current = false;
-      syncGlobalModalBlur(false);
-    }
+    syncGlobalModalBlur(modalIdRef.current, isActive);
   }, [shouldRender, isClosing, isModal]);
 
   useEffect(() => {
-    if (!isModal) return;
+    const id = modalIdRef.current;
     return () => {
-      if (wasActiveRef.current) {
-        wasActiveRef.current = false;
-        syncGlobalModalBlur(false);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (isModal) {
+        syncGlobalModalBlur(id, false);
       }
     };
   }, [isModal]);
@@ -75,14 +80,19 @@ export function useFadeModal<T = any>(
   const requestClose = useCallback((callback?: () => void) => {
     if (isClosing) return;
     setIsClosing(true);
+    if (isModal) {
+      syncGlobalModalBlur(modalIdRef.current, false);
+    }
+    if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
+      timerRef.current = null;
       setShouldRender(false);
       setIsClosing(false);
       setCachedData(null);
       if (callback) callback();
-      if (onClose) onClose();
+      if (onCloseRef.current) onCloseRef.current();
     }, duration);
-  }, [isClosing, onClose, duration]);
+  }, [isClosing, duration, isModal]);
 
   return {
     shouldRender,
