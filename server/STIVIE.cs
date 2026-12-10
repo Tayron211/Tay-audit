@@ -230,10 +230,13 @@ namespace StivieDesktop {
             WindowStartupLocation = WindowStartupLocation.Manual;
             FontFamily = BrandFont; // Tipografía de marca heredada por todos los textos
 
-            // Optimización de tipografía nativa ultra nítida (ClearType + Display mode)
-            TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
-            TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
-            RenderOptions.SetClearTypeHint(this, ClearTypeHint.Enabled);
+            UseLayoutRounding = true;
+            SnapsToDevicePixels = true;
+
+            // En ventanas con AllowsTransparency=true, Ideal + Grayscale renderiza suavizado limpio sin bordes mascados
+            TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
+            RenderOptions.SetClearTypeHint(this, ClearTypeHint.Auto);
 
             // Inicia acoplado y oculto dentro del borde lateral derecho (solo asoman 10px)
             Rect workArea = SystemParameters.WorkArea;
