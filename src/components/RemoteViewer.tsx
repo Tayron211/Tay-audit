@@ -442,17 +442,18 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                 Asistencia Remota • {hostname}
               </span>
               {status === 'authorized' && (
-                <span style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 800,
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  backgroundColor: 'rgba(16, 185, 129, 0.16)',
-                  color: '#10b981',
-                  border: '1px solid rgba(16, 185, 129, 0.4)'
-                }}>
-                  EN VIVO • {screenSize.w}×{screenSize.h} • {fps} FPS • {transportMode}
-                </span>
+                <span
+                  title={`En vivo • ${screenSize.w}×${screenSize.h} • ${fps} FPS • ${transportMode}`}
+                  style={{
+                    width: '9px',
+                    height: '9px',
+                    borderRadius: '50%',
+                    backgroundColor: '#10b981',
+                    boxShadow: '0 0 8px rgba(16, 185, 129, 0.75)',
+                    display: 'inline-block',
+                    flexShrink: 0
+                  }}
+                />
               )}
               {status === 'pending' && (
                 <span style={{
@@ -469,7 +470,13 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               )}
             </div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-              Técnico: <strong style={{ color: 'var(--text-primary)' }}>{requestedBy}</strong> • Sesión {activeSessionId}
+              {status === 'authorized'
+                ? (requestedBy && requestedBy !== 'Soporte TI'
+                    ? `Asistente de Operaciones / Soporte (${requestedBy}) se ha conectado`
+                    : 'Asistente de Operaciones / Soporte se ha conectado')
+                : status === 'pending'
+                  ? 'Asistente de Operaciones / Soporte solicitando conexión...'
+                  : 'Sesión de Asistencia Remota'}
             </div>
           </div>
         </div>
