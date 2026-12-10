@@ -29,16 +29,21 @@ export function useFadeModal<T = any>(
   options: { isModal?: boolean } = {}
 ) {
   const isModal = Boolean(options?.isModal);
-  const [shouldRender, setShouldRender] = useState(Boolean(isOpen));
+  const openBool = Boolean(isOpen);
+  const [shouldRender, setShouldRender] = useState(openBool);
   const [isClosing, setIsClosing] = useState(false);
   const [cachedData, setCachedData] = useState<T | null>(isOpen ? (isOpen as T) : null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const modalIdRef = useRef<symbol>(Symbol('fade-modal'));
+  const prevOpenRef = useRef<boolean>(openBool);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (Boolean(isOpen)) {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = openBool;
+
+    if (openBool && !wasOpen) {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -46,7 +51,7 @@ export function useFadeModal<T = any>(
       setCachedData(isOpen as T);
       setShouldRender(true);
       setIsClosing(false);
-    } else if (shouldRender && !isClosing) {
+    } else if (!openBool && wasOpen) {
       setIsClosing(true);
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
@@ -56,7 +61,7 @@ export function useFadeModal<T = any>(
         setCachedData(null);
       }, duration);
     }
-  }, [isOpen, duration, shouldRender, isClosing]);
+  }, [openBool, isOpen, duration]);
 
   useEffect(() => {
     if (!isModal || typeof document === 'undefined') return;
