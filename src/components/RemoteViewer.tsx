@@ -44,7 +44,9 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const frameCounterRef = useRef<number>(0);
   const wsRef = useRef<WebSocket | null>(null);
   const wsConnectedRef = useRef<boolean>(false);
+  const wsActiveFramesRef = useRef<boolean>(false);
   const prevBlobUrlRef = useRef<string | null>(null);
+  const [transportMode, setTransportMode] = useState<'WS' | 'HTTP'>('HTTP');
 
   // Medidor de FPS cada segundo + contador de espera
   useEffect(() => {
@@ -75,13 +77,13 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         }
         if (res.frameData && res.frameSeq !== lastSeqRef.current) {
           lastSeqRef.current = res.frameSeq;
-          if (!wsConnectedRef.current) {
+          if (!wsActiveFramesRef.current) {
             setFrameData(res.frameData);
             frameCounterRef.current += 1;
           }
         }
         if (res.status === 'authorized') {
-          nextDelay = wsConnectedRef.current ? 1500 : 80;
+          nextDelay = wsActiveFramesRef.current ? 1500 : 80;
         } else if (res.status === 'rejected' || res.status === 'ended') {
           return;
         } else {
@@ -124,6 +126,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
 
         ws.onmessage = (event) => {
           if (event.data instanceof Blob) {
+            wsActiveFramesRef.current = true;
+            setTransportMode('WS');
             const url = URL.createObjectURL(event.data);
             const oldUrl = prevBlobUrlRef.current;
             prevBlobUrlRef.current = url;
@@ -136,16 +140,27 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           }
           if (typeof event.data === 'string') {
             if (event.data.startsWith('data:image/')) {
+              wsActiveFramesRef.current = true;
+              setTransportMode('WS');
               setFrameData(event.data);
               frameCounterRef.current += 1;
+            } else if (event.data.includes('"host_ready"')) {
+              try {
+                const parsed = JSON.parse(event.data);
+                if (parsed.w > 0 && parsed.h > 0) setScreenSize({ w: parsed.w, h: parsed.h });
+              } catch {}
             } else if (event.data.includes('"host_disconnected"')) {
               wsConnectedRef.current = false;
+              wsActiveFramesRef.current = false;
+              setTransportMode('HTTP');
             }
           }
         };
 
         ws.onclose = () => {
           wsConnectedRef.current = false;
+          wsActiveFramesRef.current = false;
+          setTransportMode('HTTP');
           if (wsRef.current === ws) wsRef.current = null;
           if (!closed) {
             reconnectTimer = setTimeout(connectWs, 1200);
@@ -154,6 +169,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
 
         ws.onerror = () => {
           wsConnectedRef.current = false;
+          wsActiveFramesRef.current = false;
+          setTransportMode('HTTP');
         };
       } catch {
         wsConnectedRef.current = false;
@@ -389,7 +406,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                   color: '#10b981',
                   border: '1px solid rgba(16, 185, 129, 0.4)'
                 }}>
-                  EN VIVO • {screenSize.w}×{screenSize.h} • {fps} FPS
+                  EN VIVO • {screenSize.w}×{screenSize.h} • {fps} FPS • {transportMode}
                 </span>
               )}
               {status === 'pending' && (

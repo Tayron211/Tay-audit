@@ -2027,7 +2027,7 @@ namespace StivieDesktop {
                 );
                 try {
                     int totalBytes = Math.Abs(data.Stride) * bmp.Height;
-                    int step = Math.Max(64, totalBytes / 512);
+                    int step = Math.Max(32, totalBytes / 2048);
                     long hash = 17;
                     IntPtr ptr = data.Scan0;
                     for (int offset = 0; offset < totalBytes - 4; offset += step) {
@@ -2112,10 +2112,11 @@ namespace StivieDesktop {
             Thread t = new Thread(() => {
                 GdiImageCodecInfo jpgCodec = GetJpegEncoder();
                 GdiEncoderParameters encParams = new GdiEncoderParameters(1);
-                encParams.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 48L);
+                encParams.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 44L);
                 long lastHash = 0;
                 DateTime lastFrameSentAt = DateTime.MinValue;
                 DateTime lastStatusCheckAt = DateTime.UtcNow;
+                bool forceNextFrame = true;
 
                 GdiBitmap rawBmp = null;
                 GdiGraphics rawGraphics = null;
@@ -2128,10 +2129,24 @@ namespace StivieDesktop {
                         using (SimpleWebSocketClient ws = new SimpleWebSocketClient()) {
                             bool wsOk = ws.Connect("tay-audit-relay.slipknot211.workers.dev", 443, "/?session=" + Uri.EscapeDataString(sessionId) + "&role=host");
                             if (wsOk) {
+                                forceNextFrame = true;
+                                try {
+                                    GdiRectangle b0 = WinFormsScreen.PrimaryScreen.Bounds;
+                                    ws.SendText(string.Format("{{\"type\":\"host_ready\",\"w\":{0},\"h\":{1}}}", b0.Width, b0.Height));
+                                } catch { }
+
                                 Thread rxThread = new Thread(() => {
                                     while (remoteStreamActive && activeRemoteSessionId == sessionId && ws.Connected) {
                                         string msg = ws.ReadTextMessage();
                                         if (msg == null) break;
+                                        if (msg.Contains("\"type\":\"viewer_connected\"")) {
+                                            forceNextFrame = true;
+                                            try {
+                                                GdiRectangle b0 = WinFormsScreen.PrimaryScreen.Bounds;
+                                                ws.SendText(string.Format("{{\"type\":\"host_ready\",\"w\":{0},\"h\":{1}}}", b0.Width, b0.Height));
+                                            } catch { }
+                                            continue;
+                                        }
                                         if (msg.Contains("\"type\":\"end\"") || msg.Contains("\"status\":\"ended\"") || msg.Contains("\"status\":\"rejected\"")) {
                                             NotifyRemoteSessionEndedByTech();
                                             break;
@@ -2147,13 +2162,14 @@ namespace StivieDesktop {
                                 while (remoteStreamActive && activeRemoteSessionId == sessionId && ws.Connected) {
                                     try {
                                         GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
-                                        bool force = (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 1500;
+                                        bool force = forceNextFrame || (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 250;
                                         byte[] jpgBytes = CaptureScreenJpegBytes(
-                                            bounds, 1600, jpgCodec, encParams,
+                                            bounds, 1280, jpgCodec, encParams,
                                             ref rawBmp, ref rawGraphics, ref scaledBmp, ref scaledGraphics,
                                             ref lastW, ref lastH, ref lastHash, force
                                         );
                                         if (jpgBytes != null && jpgBytes.Length > 0) {
+                                            forceNextFrame = false;
                                             if (!ws.SendBinary(jpgBytes)) break;
                                             lastFrameSentAt = DateTime.UtcNow;
                                         }
@@ -2190,9 +2206,9 @@ namespace StivieDesktop {
                             fallbackCycles++;
                             try {
                                 GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
-                                bool force = (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 1200;
+                                bool force = (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 400;
                                 byte[] jpgBytes = CaptureScreenJpegBytes(
-                                    bounds, 1280, jpgCodec, encParams,
+                                    bounds, 1024, jpgCodec, encParams,
                                     ref rawBmp, ref rawGraphics, ref scaledBmp, ref scaledGraphics,
                                     ref lastW, ref lastH, ref lastHash, force
                                 );
@@ -2221,7 +2237,7 @@ namespace StivieDesktop {
                                     }
                                 }
                             } catch { }
-                            Thread.Sleep(45);
+                            Thread.Sleep(30);
                         }
                     }
                 } finally {
