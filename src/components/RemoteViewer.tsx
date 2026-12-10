@@ -30,6 +30,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const [screenSize, setScreenSize] = useState<{ w: number; h: number }>({ w: 1920, h: 1080 });
   const [controlEnabled, setControlEnabled] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [nativeScale, setNativeScale] = useState<boolean>(false);
   const [fps, setFps] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [waitSeconds, setWaitSeconds] = useState<number>(0);
@@ -504,6 +505,24 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
 
               <button
                 type="button"
+                onClick={() => setNativeScale(prev => !prev)}
+                className="btn-flat"
+                style={{
+                  padding: '6px 10px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  borderRadius: '8px',
+                  backgroundColor: nativeScale ? 'rgba(56, 189, 248, 0.16)' : 'var(--bg-canvas-subtle)',
+                  borderColor: nativeScale ? '#38bdf8' : 'var(--border-acrylic)',
+                  color: nativeScale ? '#38bdf8' : 'var(--text-secondary)'
+                }}
+                title={nativeScale ? 'Ajustar a la ventana' : 'Ver en tamaño real 1:1 sin reescalar'}
+              >
+                <span>{nativeScale ? '1:1 Real' : 'Ajustar'}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={toggleFullscreen}
                 className="btn-flat"
                 style={{ padding: '6px 10px', borderRadius: '8px' }}
@@ -532,10 +551,10 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       <main style={{
         flex: 1,
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: status === 'authorized' ? '2px' : '24px',
-        overflow: 'hidden',
+        alignItems: nativeScale && status === 'authorized' ? 'flex-start' : 'center',
+        justifyContent: nativeScale && status === 'authorized' ? 'flex-start' : 'center',
+        padding: status === 'authorized' ? '0px' : '24px',
+        overflow: nativeScale && status === 'authorized' ? 'auto' : 'hidden',
         position: 'relative'
       }}>
         {status === 'pending' && (
@@ -676,14 +695,14 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               onContextMenu={(e) => e.preventDefault()}
               style={{
                 display: hasFirstFrame || frameData ? 'block' : 'none',
-                width: '100%',
-                height: 'calc(100dvh - 50px)',
-                maxWidth: '100%',
-                maxHeight: 'calc(100dvh - 50px)',
-                objectFit: 'contain',
-                borderRadius: '6px',
-                border: '1px solid var(--border-acrylic)',
-                boxShadow: '0 20px 60px rgba(0, 0, 0, 0.45)',
+                width: nativeScale ? 'auto' : '100%',
+                height: nativeScale ? 'auto' : 'calc(100dvh - 46px)',
+                maxWidth: nativeScale ? 'none' : '100%',
+                maxHeight: nativeScale ? 'none' : 'calc(100dvh - 46px)',
+                objectFit: nativeScale ? 'initial' : 'contain',
+                borderRadius: '0px',
+                border: 'none',
+                boxSizing: 'border-box',
                 cursor: 'default'
               }}
             />
