@@ -97,6 +97,9 @@ self.addEventListener('notificationclick', (event) => {
   })());
 });
 
+// Registro en memoria de tickets ya notificados en Windows para evitar duplicados
+const notifiedTicketIdsSw = new Set();
+
 // Manejo de eventos Web Push del servidor en segundo plano (FCM / APNS)
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
@@ -135,13 +138,24 @@ self.addEventListener('push', (event) => {
       : (payload?.body || 'Se ha registrado una nueva incidencia técnica.');
 
     const ticketId = ticket?.id || payload?.ticketId || null;
+    const notifTag = ticketId ? `ticket-${ticketId}` : `ticket-${Date.now()}`;
+
+    if (ticketId) {
+      if (notifiedTicketIdsSw.has(ticketId)) return;
+      try {
+        const existing = await self.registration.getNotifications({ tag: notifTag });
+        if (existing && existing.length > 0) return;
+      } catch {}
+      notifiedTicketIdsSw.add(ticketId);
+      lastNotifiedTicketId = ticketId;
+    }
 
     const notificationOptions = {
       body,
       icon: '/icon-192.png',
       badge: '/icon-192.png',
-      tag: ticketId ? `ticket-${ticketId}` : `ticket-${Date.now()}`,
-      renotify: true,
+      tag: notifTag,
+      renotify: false,
       requireInteraction: true,
       silent: false,
       sound: '/notification.wav',
@@ -156,6 +170,16 @@ self.addEventListener('push', (event) => {
     };
 
     await self.registration.showNotification(title, notificationOptions);
+
+    // Avisar a las pestañas abiertas que la notificación de Windows ya fue mostrada (evita doble popup)
+    if (ticketId) {
+      try {
+        const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        windowClients.forEach((client) => {
+          client.postMessage({ type: 'TICKET_PUSH_SHOWN', ticketId });
+        });
+      } catch {}
+    }
   })());
 });
 
@@ -190,8 +214,11 @@ async function checkBackgroundUpdates() {
           const tickets = await ticketsRes.json();
           if (Array.isArray(tickets) && tickets.length > 0) {
             const latest = tickets[0];
-            if (latest.status !== 'resuelto' && latest.id !== lastNotifiedTicketId) {
+            if (latest.status !== 'resuelto' && latest.id !== lastNotifiedTicketId && !notifiedTicketIdsSw.has(latest.id)) {
               lastNotifiedTicketId = latest.id;
+              notifiedTicketIdsSw.add(latest.id);
+              const existing = await self.registration.getNotifications({ tag: `ticket-${latest.id}` }).catch(() => []);
+              if (existing && existing.length > 0) return;
               const urgencyTag = latest.urgency === 'critica' ? '🔴 CRÍTICA' : latest.urgency === 'alta' ? '🟠 ALTA' : '🟡 TI';
               await self.registration.showNotification(
                 `🎫 [${urgencyTag}] ${latest.category} • ${latest.hostname || 'UPN'}`,
@@ -200,7 +227,7 @@ async function checkBackgroundUpdates() {
                   icon: '/icon-192.png',
                   badge: '/icon-192.png',
                   tag: `ticket-${latest.id}`,
-                  renotify: true,
+                  renotify: false,
                   requireInteraction: true,
                   silent: false,
                   sound: '/notification.wav',

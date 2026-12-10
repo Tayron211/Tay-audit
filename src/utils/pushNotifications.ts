@@ -229,13 +229,41 @@ export const requestPushNotificationPermission = async (): Promise<boolean> => {
  * - En APK Android Nativo: Dispara notificación heads-up nativa vía LocalNotifications con canal de alta prioridad.
  * - En Navegadores Web: Dispara ServiceWorker.showNotification o Web Notification.
  */
+const nativeNotifiedIds = new Set<string>();
+try {
+  const saved = localStorage.getItem('tayaudit_native_notified_ids');
+  if (saved) {
+    const arr = JSON.parse(saved);
+    if (Array.isArray(arr)) arr.forEach((id: string) => nativeNotifiedIds.add(id));
+  }
+} catch {}
+
+export const markTicketNativelyNotified = (ticketId?: string | null) => {
+  if (!ticketId) return;
+  nativeNotifiedIds.add(ticketId);
+  try {
+    localStorage.setItem('tayaudit_native_notified_ids', JSON.stringify(Array.from(nativeNotifiedIds).slice(-60)));
+  } catch {}
+};
+
+export const hasTicketBeenNativelyNotified = (ticketId?: string | null): boolean => {
+  if (!ticketId) return false;
+  return nativeNotifiedIds.has(ticketId);
+};
+
 export const sendNativePushNotification = async (notif: AppNotification): Promise<boolean> => {
   if (typeof window === 'undefined') {
     return false;
   }
 
-  // Siempre ejecutar timbre sonoro y vibración inmediata
+  // Siempre ejecutar timbre sonoro y vibración inmediata (funciona incluso con pestaña minimizada)
   playNotificationChime();
+
+  // Evitar duplicar la notificación nativa de Windows 10/11 si el Service Worker ya la mostró vía Web Push
+  if (hasTicketBeenNativelyNotified(notif.ticketId)) {
+    return true;
+  }
+  markTicketNativelyNotified(notif.ticketId);
 
   const urgencyTag = notif.urgency === 'critica' ? '🔴 CRÍTICA' : notif.urgency === 'alta' ? '🟠 ALTA' : '🟡 TI';
   const title = `🎫 [${urgencyTag}] ${notif.category} • ${notif.hostname}`;
@@ -288,7 +316,7 @@ export const sendNativePushNotification = async (notif: AppNotification): Promis
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: `ticket-${notif.ticketId}`,
-    renotify: true,
+    renotify: false,
     requireInteraction: true,
     silent: false,
     sound: '/notification.wav',
@@ -309,6 +337,12 @@ export const sendNativePushNotification = async (notif: AppNotification): Promis
         reg = await registerNotificationServiceWorker();
       }
       if (reg && reg.showNotification) {
+        if (typeof reg.getNotifications === 'function') {
+          const existing = await reg.getNotifications({ tag: `ticket-${notif.ticketId}` }).catch(() => []);
+          if (existing && existing.length > 0) {
+            return true;
+          }
+        }
         await reg.showNotification(title, notificationOptions);
         return true;
       }

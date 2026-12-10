@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { 
+import {
   Terminal,
   Download,
   Copy,
@@ -30,7 +30,7 @@ import { LoginScreen } from './components/LoginScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { playNotificationChime, unlockNotificationAudio } from './utils/notificationSound';
 import { computeIntelligentContrast } from './utils/theme';
-import { registerNotificationServiceWorker, sendNativePushNotification, subscribeDeviceToPush, setupNativeNotificationChannel, requestPushNotificationPermission } from './utils/pushNotifications';
+import { registerNotificationServiceWorker, sendNativePushNotification, markTicketNativelyNotified, subscribeDeviceToPush, setupNativeNotificationChannel, requestPushNotificationPermission } from './utils/pushNotifications';
 
 const VALID_TABS: NavTab[] = ['audit', 'dashboard', 'inventory', 'support', 'agent'];
 
@@ -79,7 +79,7 @@ const MainApp: React.FC = () => {
     try {
       const cached = localStorage.getItem('tayaudit_cached_stats');
       if (cached) return JSON.parse(cached);
-    } catch {}
+    } catch { }
     return {
       totalDevices: 0,
       onlineCount: 0,
@@ -101,7 +101,7 @@ const MainApp: React.FC = () => {
     try {
       const saved = localStorage.getItem('tay_audit_notifications');
       if (saved) return JSON.parse(saved).slice(0, 5);
-    } catch {}
+    } catch { }
     return [];
   });
   const [activeToastNotification, setActiveToastNotification] = useState<AppNotification | null>(null);
@@ -118,7 +118,7 @@ const MainApp: React.FC = () => {
           parsed.forEach((id: string) => notifiedTicketIdsRef.current.add(id));
         }
       }
-    } catch {}
+    } catch { }
 
     const handleUpdateAvailable = (e: any) => {
       if (e?.detail) {
@@ -137,7 +137,7 @@ const MainApp: React.FC = () => {
   useEffect(() => {
     try {
       localStorage.setItem('tay_audit_notifications', JSON.stringify(notifications.slice(0, 5)));
-    } catch {}
+    } catch { }
   }, [notifications]);
 
   // Navegación dirigida a tickets específicos o subpestañas de Soporte TI (Por defecto: 'tickets')
@@ -174,7 +174,7 @@ const MainApp: React.FC = () => {
         }
         return u;
       }
-    } catch {}
+    } catch { }
     return null;
   });
 
@@ -182,14 +182,14 @@ const MainApp: React.FC = () => {
     setCurrentUser(user);
     try {
       localStorage.setItem('tay_audit_auth_user', JSON.stringify(user));
-    } catch {}
+    } catch { }
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
     try {
       localStorage.removeItem('tay_audit_auth_user');
-    } catch {}
+    } catch { }
   };
 
   // Modals
@@ -361,7 +361,7 @@ const MainApp: React.FC = () => {
           const b = num & 255;
           glow = `rgba(${r}, ${g}, ${b}, 0.35)`;
         }
-      } catch {}
+      } catch { }
       document.documentElement.style.setProperty('--accent-glow', glow);
       document.documentElement.style.setProperty('--border-acrylic-active', customColor);
       localStorage.setItem('tay_audit_custom_color', customColor);
@@ -419,23 +419,23 @@ const MainApp: React.FC = () => {
 
       if (fetchedDevices && Array.isArray(fetchedDevices) && fetchedDevices.length > 0) {
         setDevices(fetchedDevices);
-        try { localStorage.setItem('tayaudit_cached_devices', JSON.stringify(fetchedDevices)); } catch {}
+        try { localStorage.setItem('tayaudit_cached_devices', JSON.stringify(fetchedDevices)); } catch { }
       }
       if (fetchedStats) {
         setStats(fetchedStats);
-        try { localStorage.setItem('tayaudit_cached_stats', JSON.stringify(fetchedStats)); } catch {}
+        try { localStorage.setItem('tayaudit_cached_stats', JSON.stringify(fetchedStats)); } catch { }
       }
       if (fetchedLogs && Array.isArray(fetchedLogs) && fetchedLogs.length > 0) {
         setLogs(fetchedLogs);
-        try { localStorage.setItem('tayaudit_cached_logs', JSON.stringify(fetchedLogs)); } catch {}
+        try { localStorage.setItem('tayaudit_cached_logs', JSON.stringify(fetchedLogs)); } catch { }
       }
       if (fetchedTickets && Array.isArray(fetchedTickets) && fetchedTickets.length > 0) {
         setTickets(fetchedTickets);
-        try { localStorage.setItem('tayaudit_cached_tickets', JSON.stringify(fetchedTickets)); } catch {}
+        try { localStorage.setItem('tayaudit_cached_tickets', JSON.stringify(fetchedTickets)); } catch { }
       }
       if (fetchedKnowledge && Array.isArray(fetchedKnowledge)) {
         setKnowledgeList(fetchedKnowledge);
-        try { localStorage.setItem('tayaudit_cached_knowledge', JSON.stringify(fetchedKnowledge)); } catch {}
+        try { localStorage.setItem('tayaudit_cached_knowledge', JSON.stringify(fetchedKnowledge)); } catch { }
       }
 
       const validDevices = (fetchedDevices && Array.isArray(fetchedDevices)) ? fetchedDevices : devices;
@@ -462,7 +462,7 @@ const MainApp: React.FC = () => {
         validTickets.forEach(t => notifiedTicketIdsRef.current.add(t.id));
         try {
           localStorage.setItem('tayaudit_notified_ticket_ids', JSON.stringify(Array.from(notifiedTicketIdsRef.current)));
-        } catch {}
+        } catch { }
 
         setNotifications(prev => {
           if (prev.length > 0) {
@@ -521,15 +521,15 @@ const MainApp: React.FC = () => {
         if (knownTicketIdsRef.current !== null) {
           const brandNewTickets = freshTickets.filter(
             t => !knownTicketIdsRef.current!.has(t.id) &&
-                 !notifiedTicketIdsRef.current.has(t.id) &&
-                 t.status !== 'resuelto'
+              !notifiedTicketIdsRef.current.has(t.id) &&
+              t.status !== 'resuelto'
           );
 
           if (brandNewTickets.length > 0) {
             brandNewTickets.forEach(t => notifiedTicketIdsRef.current.add(t.id));
             try {
               localStorage.setItem('tayaudit_notified_ticket_ids', JSON.stringify(Array.from(notifiedTicketIdsRef.current)));
-            } catch {}
+            } catch { }
 
             playNotificationChime();
 
@@ -559,7 +559,7 @@ const MainApp: React.FC = () => {
           }
         }
         knownTicketIdsRef.current = new Set(freshTickets.map(t => t.id));
-      } catch {}
+      } catch { }
     };
 
     let broadcastChannel: BroadcastChannel | null = null;
@@ -572,7 +572,7 @@ const MainApp: React.FC = () => {
           }
         };
       }
-    } catch {}
+    } catch { }
 
     const handleManualRefresh = () => {
       loadData();
@@ -657,12 +657,12 @@ const MainApp: React.FC = () => {
   useEffect(() => {
     if (isNativeCapacitor()) {
       document.documentElement.classList.add('is-capacitor');
-      requestPushNotificationPermission().catch(() => {});
+      requestPushNotificationPermission().catch(() => { });
     }
-    setupNativeNotificationChannel().catch(() => {});
+    setupNativeNotificationChannel().catch(() => { });
     registerNotificationServiceWorker().then(() => {
       if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-        subscribeDeviceToPush().catch(() => {});
+        subscribeDeviceToPush().catch(() => { });
       }
     });
 
@@ -680,6 +680,10 @@ const MainApp: React.FC = () => {
         setSupportInitialSubTab('tickets');
         setTargetTicketId(e.data.ticketId);
         setActiveTab('support');
+      }
+      if (e.data && e.data.type === 'TICKET_PUSH_SHOWN' && e.data.ticketId) {
+        markTicketNativelyNotified(e.data.ticketId);
+        loadData();
       }
       if (e.data && e.data.type === 'TICKET_UPDATE') {
         loadData();
@@ -1054,7 +1058,7 @@ const MainApp: React.FC = () => {
   useEffect(() => {
     api.getServerInfo()
       .then(info => setServerInfo(info))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const effectiveServerUrl = useMemo(() => {
@@ -1153,7 +1157,7 @@ exit
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <div 
+        <div
           className="main-app-inner-wrapper"
           style={{
             width: '100%',
@@ -1166,685 +1170,685 @@ exit
             padding: 0,
             margin: 0
           }}>
-        {/* Banner de Instalación como App Nativa en Móviles (PWA Standalone) */}
-        <PwaInstallPrompt />
+          {/* Banner de Instalación como App Nativa en Móviles (PWA Standalone) */}
+          <PwaInstallPrompt />
 
-        {/* Banner de Activación Rápida de Notificaciones para Móviles */}
-        <MobileNotificationBanner />
+          {/* Banner de Activación Rápida de Notificaciones para Móviles */}
+          <MobileNotificationBanner />
 
-        {/* Modal de Actualizaciones OTA Directas desde el APK Nativo */}
-        <AppUpdateModal
-          updateInfo={updateInfo}
-          onClose={() => setUpdateInfo(null)}
-        />
+          {/* Modal de Actualizaciones OTA Directas desde el APK Nativo */}
+          <AppUpdateModal
+            updateInfo={updateInfo}
+            onClose={() => setUpdateInfo(null)}
+          />
 
-        {/* Top Acrylic Navbar (Sticky & Liquid Glass Defocus Effect) */}
-        <Navbar
-          currentTab={activeTab}
-          onChangeTab={(tab: NavTab) => {
-            if (tab === 'audit' || tab === 'inventory' || tab === 'dashboard') {
-              setAuditView('list');
-              setActiveTab('audit');
-            } else if (tab === 'support') {
-              setSupportInitialSubTab('tickets');
-              setActiveTab('support');
-            } else {
-              setActiveTab(tab);
-            }
-          }}
-          onGoHome={handleGoHome}
-          onOpenScanner={handleOpenGeneralScanner}
-          onOpenAuditModal={() => {
-            handleOpenAuditModal();
-          }}
-          isLiveConnected={isLiveConnected}
-          totalDevices={devices.length}
-          openTicketsCount={openTicketsCount}
-          currentTheme={currentTheme}
-          onSelectTheme={setCurrentTheme}
-          customColor={customColor}
-          onSelectCustomColor={(col: string) => {
-            setCustomColor(col);
-            setCurrentTheme('custom');
-          }}
-          colorMode={colorMode}
-          onToggleColorMode={() => setColorMode(prev => prev === 'dark' ? 'light' : 'dark')}
-          notifications={notifications}
-          onSelectNotification={handleSelectNotification}
-          onMarkAllAsRead={handleMarkAllNotificationsAsRead}
-          onClearAllNotifications={handleClearAllNotifications}
-          onDismissNotification={handleDismissNotification}
-          onGoToTickets={handleGoToTickets}
-          currentUser={currentUser}
-          onLogout={handleLogout}
-        />
-
-        <main className="main-app-container" style={{ 
-          width: '100%', 
-          maxWidth: '1880px', 
-          minWidth: 0, 
-          margin: '0 auto',
-          flex: 1, 
-          display: 'flex', 
-          flexDirection: 'column', 
-          boxSizing: 'border-box', 
-          padding: '16px 16px 120px 16px',
-          overflowX: 'clip'
-        }}>
-        <div
-          className="section-fade-content"
-          style={{
-            opacity: isTabFading ? 0 : 1,
-            transition: 'opacity 0.20s cubic-bezier(0.16, 1, 0.3, 1)',
-            display: 'flex',
-            flexDirection: 'column',
-            flex: 1,
-            width: '100%'
-          }}
-        >
-        <ErrorBoundary>
-          {/* DIVISION INDEPENDIENTE 1: AUDITORIA E INVENTARIO */}
-          {(displayedTab === 'audit' || displayedTab === 'dashboard' || displayedTab === 'inventory') && (
-            <AuditSection
-              devices={devices}
-              stats={stats}
-              logs={logs}
-              onSelectDevice={(d) => {
-                handleOpenDeviceModal(d, false);
-              }}
-              onOpenAuditModal={() => {
-                handleOpenAuditModal();
-              }}
-              onOpenScanner={handleOpenGeneralScanner}
-              onExportExcel={handleExportExcel}
-              onDeviceUpdated={loadData}
-              resetViewTrigger={resetViewTrigger}
-              activeViewProp={auditView}
-              onViewChange={setAuditView}
-            />
-          )}
-
-          {/* DIVISION INDEPENDIENTE 2: SOPORTE TI */}
-          {displayedTab === 'support' && (
-            <SupportSection
-              tickets={tickets}
-              knowledgeList={knowledgeList}
-              devices={devices}
-              onRefresh={loadData}
-              onSelectDevice={(d) => handleOpenDeviceModal(d)}
-              onSwitchToAudit={() => {
+          {/* Top Acrylic Navbar (Sticky & Liquid Glass Defocus Effect) */}
+          <Navbar
+            currentTab={activeTab}
+            onChangeTab={(tab: NavTab) => {
+              if (tab === 'audit' || tab === 'inventory' || tab === 'dashboard') {
                 setAuditView('list');
                 setActiveTab('audit');
-              }}
-              serverInfo={serverInfo}
-              effectiveServerUrl={effectiveServerUrl}
-              initialSubTab={supportInitialSubTab}
-              onSubTabChange={setSupportInitialSubTab}
-              targetTicketId={targetTicketId}
-              onClearTargetTicket={() => setTargetTicketId(null)}
-              ticketsNavTrigger={ticketsNavTrigger}
-            />
-          )}
-        </ErrorBoundary>
+              } else if (tab === 'support') {
+                setSupportInitialSubTab('tickets');
+                setActiveTab('support');
+              } else {
+                setActiveTab(tab);
+              }
+            }}
+            onGoHome={handleGoHome}
+            onOpenScanner={handleOpenGeneralScanner}
+            onOpenAuditModal={() => {
+              handleOpenAuditModal();
+            }}
+            isLiveConnected={isLiveConnected}
+            totalDevices={devices.length}
+            openTicketsCount={openTicketsCount}
+            currentTheme={currentTheme}
+            onSelectTheme={setCurrentTheme}
+            customColor={customColor}
+            onSelectCustomColor={(col: string) => {
+              setCustomColor(col);
+              setCurrentTheme('custom');
+            }}
+            colorMode={colorMode}
+            onToggleColorMode={() => setColorMode(prev => prev === 'dark' ? 'light' : 'dark')}
+            notifications={notifications}
+            onSelectNotification={handleSelectNotification}
+            onMarkAllAsRead={handleMarkAllNotificationsAsRead}
+            onClearAllNotifications={handleClearAllNotifications}
+            onDismissNotification={handleDismissNotification}
+            onGoToTickets={handleGoToTickets}
+            currentUser={currentUser}
+            onLogout={handleLogout}
+          />
 
-        {/* TAB 5: AUTOMATED SCRIPT DEPLOYMENT & STIVIE AGENT */}
-        {displayedTab === 'agent' && (
-          <div className="acrylic-panel agent-hub-panel" style={{ padding: '24px 26px', width: '100%', maxWidth: '1480px', margin: '0 auto', boxSizing: 'border-box' }}>
-            {/* Cabecera Compacta + Barra de Servidor Central Integrada */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '16px',
-              paddingBottom: '18px',
-              marginBottom: '20px',
-              borderBottom: '1px solid var(--border-acrylic)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                <div style={{
-                  width: '44px',
-                  height: '44px',
-                  borderRadius: '12px',
-                  background: 'var(--accent-primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 4px 16px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.3)',
-                  flexShrink: 0
-                }}>
-                  <Terminal size={21} color="var(--accent-contrast, #000000)" />
-                </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    <h2 style={{ fontSize: '1.28rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.01em' }}>
-                      Centro de Despliegue y Descargas
-                    </h2>
-                    <div style={{
-                      fontSize: '0.70rem',
-                      fontWeight: 800,
-                      padding: '3px 9px',
-                      borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.14)',
-                      color: '#10b981',
-                      border: '1px solid rgba(16, 185, 129, 0.35)',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px'
-                    }}>
-                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-                      <span>Servidor En Línea</span>
-                    </div>
-                  </div>
-                  <p style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', margin: '3px 0 0 0' }}>
-                    Instaladores de escritorio STIVIE, auditoría rápida de hardware y aplicación móvil
-                  </p>
-                </div>
-              </div>
-
-              {/* Selector Compacto de Servidor Destino */}
-              <div style={{
+          <main className="main-app-container" style={{
+            width: '100%',
+            maxWidth: '1880px',
+            minWidth: 0,
+            margin: '0 auto',
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            boxSizing: 'border-box',
+            padding: '16px 16px 120px 16px',
+            overflowX: 'clip'
+          }}>
+            <div
+              className="section-fade-content"
+              style={{
+                opacity: isTabFading ? 0 : 1,
+                transition: 'opacity 0.20s cubic-bezier(0.16, 1, 0.3, 1)',
                 display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                flexWrap: 'wrap',
-                background: 'var(--bg-elevated, rgba(148, 163, 184, 0.08))',
-                padding: '7px 11px',
-                borderRadius: '11px',
-                border: '1px solid var(--border-acrylic)',
-                flex: '1 1 min(100%, 420px)',
-                maxWidth: '620px',
-                minWidth: 0
-              }}>
-                <span style={{ fontSize: '0.70rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
-                  Destino:
-                </span>
-
-                {serverInfo.primaryUrl && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomServerHost('');
-                      localStorage.removeItem('tay_audit_custom_server_host');
+                flexDirection: 'column',
+                flex: 1,
+                width: '100%'
+              }}
+            >
+              <ErrorBoundary>
+                {/* DIVISION INDEPENDIENTE 1: AUDITORIA E INVENTARIO */}
+                {(displayedTab === 'audit' || displayedTab === 'dashboard' || displayedTab === 'inventory') && (
+                  <AuditSection
+                    devices={devices}
+                    stats={stats}
+                    logs={logs}
+                    onSelectDevice={(d) => {
+                      handleOpenDeviceModal(d, false);
                     }}
-                    className={`btn-flat ${!customServerHost ? 'btn-primary' : ''}`}
-                    style={{ padding: '4px 10px', fontSize: '0.73rem', height: '30px', flexShrink: 0 }}
-                    title={serverInfo.isCloud ? 'Conectado al Dominio Cloud' : 'Usar la IP de red local detectada'}
-                  >
-                    {serverInfo.isCloud ? <Globe size={13} /> : <Wifi size={13} />}
-                    <span>
-                      {serverInfo.isCloud || serverInfo.primaryUrl.startsWith('https://')
-                        ? (serverInfo.hostname || 'tay-audit.pages.dev')
-                        : `${serverInfo.primaryIp}:3001`}
-                    </span>
-                  </button>
+                    onOpenAuditModal={() => {
+                      handleOpenAuditModal();
+                    }}
+                    onOpenScanner={handleOpenGeneralScanner}
+                    onExportExcel={handleExportExcel}
+                    onDeviceUpdated={loadData}
+                    resetViewTrigger={resetViewTrigger}
+                    activeViewProp={auditView}
+                    onViewChange={setAuditView}
+                  />
                 )}
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: '180px' }}>
-                  <input
-                    type="text"
-                    placeholder="IP o dominio alternativo (opcional)..."
-                    value={customServerHost}
-                    onChange={(e) => {
-                      setCustomServerHost(e.target.value);
-                      localStorage.setItem('tay_audit_custom_server_host', e.target.value);
+                {/* DIVISION INDEPENDIENTE 2: SOPORTE TI */}
+                {displayedTab === 'support' && (
+                  <SupportSection
+                    tickets={tickets}
+                    knowledgeList={knowledgeList}
+                    devices={devices}
+                    onRefresh={loadData}
+                    onSelectDevice={(d) => handleOpenDeviceModal(d)}
+                    onSwitchToAudit={() => {
+                      setAuditView('list');
+                      setActiveTab('audit');
                     }}
-                    className="form-input"
-                    style={{ flex: 1, height: '30px', fontSize: '0.74rem', padding: '4px 10px' }}
+                    serverInfo={serverInfo}
+                    effectiveServerUrl={effectiveServerUrl}
+                    initialSubTab={supportInitialSubTab}
+                    onSubTabChange={setSupportInitialSubTab}
+                    targetTicketId={targetTicketId}
+                    onClearTargetTicket={() => setTargetTicketId(null)}
+                    ticketsNavTrigger={ticketsNavTrigger}
                   />
-                  {customServerHost && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCustomServerHost('');
-                        localStorage.removeItem('tay_audit_custom_server_host');
-                      }}
-                      className="btn-flat"
-                      style={{ padding: '4px 8px', fontSize: '0.70rem', height: '30px' }}
-                      title="Restablecer servidor predeterminado"
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+                )}
+              </ErrorBoundary>
 
-            {/* Cuadrícula 2x2 de Tarjetas de Despliegue */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 440px), 1fr))',
-              gap: '16px',
-              alignItems: 'stretch'
-            }}>
-              {/* Tarjeta 1: Instalador Oficial STIVIE */}
-              <div className="acrylic-card" style={{
-                padding: '20px 22px',
-                border: '1.5px solid var(--accent-primary)',
-                background: 'rgba(255, 184, 0, 0.03)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '14px'
-              }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '10px',
-                        background: 'rgba(255, 184, 0, 0.16)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'var(--accent-primary)',
-                        flexShrink: 0
-                      }}>
-                        <Bot size={20} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                          Instalador STIVIE para PC (.BAT)
-                        </div>
-                        <div style={{ fontSize: '0.73rem', color: 'var(--accent-primary)', fontWeight: 700 }}>
-                          Asistente Virtual con IA + Inventario + Control Remoto
-                        </div>
-                      </div>
-                    </div>
-                    <span style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                      padding: '3px 8px',
-                      borderRadius: '6px',
-                      background: 'rgba(255, 184, 0, 0.15)',
-                      color: 'var(--accent-primary)',
-                      border: '1px solid rgba(255, 184, 0, 0.3)'
-                    }}>
-                      RECOMENDADO
-                    </span>
-                  </div>
-
-                  <p style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                    Registra el hardware automáticamente e instala la mascota interactiva <strong>STIVIE.exe</strong> con inicio automático, soporte remoto y acciones rápidas.
-                  </p>
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {['Inventario Automático', 'Asistente IA', 'Control Remoto', 'Auto-inicio Windows'].map((tag) => (
-                      <span key={tag} style={{
-                        fontSize: '0.70rem',
-                        fontWeight: 600,
-                        padding: '3px 8px',
-                        borderRadius: '6px',
-                        background: 'rgba(148, 163, 184, 0.1)',
-                        color: 'var(--text-secondary)',
-                        border: '1px solid var(--border-acrylic)'
-                      }}>
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
-                  <button
-                    type="button"
-                    onClick={handleDownloadStivieInstaller}
-                    className="btn-flat btn-primary"
-                    style={{ width: '100%', justifyContent: 'center', padding: '9px 16px', fontWeight: 800 }}
-                  >
-                    <Download size={15} />
-                    <span>Descargar Instalador STIVIE.bat</span>
-                  </button>
-                  <a
-                    href={`${effectiveServerUrl}/STIVIE.exe`}
-                    download="STIVIE.exe"
-                    className="btn-flat"
-                    style={{ width: '100%', justifyContent: 'center', padding: '8px 14px', fontWeight: 700, fontSize: '0.78rem', textDecoration: 'none', boxSizing: 'border-box' }}
-                    title="Ejecutable directo para equipos de dominio con CMD y PowerShell bloqueados por GPO"
-                  >
-                    <Bot size={14} color="var(--accent-primary)" />
-                    <span>Descargar STIVIE.exe Directo (Sin CMD / PowerShell)</span>
-                  </a>
-                </div>
-              </div>
-
-              {/* Tarjeta 2: Script Independiente Portable */}
-              <div className="acrylic-card" style={{
-                padding: '20px 22px',
-                border: '1px solid var(--border-acrylic)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '14px'
-              }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '10px',
-                        background: 'rgba(16, 185, 129, 0.15)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: '#10b981',
-                        flexShrink: 0
-                      }}>
-                        <ShieldCheck size={20} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                          Auditoría Rápida Portable (.BAT)
-                        </div>
-                        <div style={{ fontSize: '0.73rem', color: '#10b981', fontWeight: 700 }}>
-                          100% Portable • Sin Instalación • Registro en 2s
-                        </div>
-                      </div>
-                    </div>
-                    <span style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                      padding: '3px 8px',
-                      borderRadius: '6px',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      color: '#10b981',
-                      border: '1px solid rgba(16, 185, 129, 0.3)'
-                    }}>
-                      USB / PORTABLE
-                    </span>
-                  </div>
-
-                  <p style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                    Ideal para auditorías rápidas por USB. Extrae CPU, RAM, placa, serie, IP y SO hacia el panel central y finaliza sin dejar archivos instalados.
-                  </p>
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {['Sin Instalación', 'Ejecución por USB', 'Hardware + Red', 'Cierre Automático'].map((tag) => (
-                      <span key={tag} style={{
-                        fontSize: '0.70rem',
-                        fontWeight: 600,
-                        padding: '3px 8px',
-                        borderRadius: '6px',
-                        background: 'rgba(148, 163, 184, 0.1)',
-                        color: 'var(--text-secondary)',
-                        border: '1px solid var(--border-acrylic)'
-                      }}>
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
-                  <button
-                    type="button"
-                    onClick={handleDownloadBatch}
-                    className="btn-flat"
-                    style={{
-                      width: '100%',
-                      justifyContent: 'center',
-                      padding: '9px 16px',
-                      fontWeight: 700,
-                      borderColor: 'rgba(16, 185, 129, 0.45)',
-                      background: 'rgba(16, 185, 129, 0.08)'
-                    }}
-                  >
-                    <Download size={15} color="#10b981" />
-                    <span>Descargar tay-audit-agent.bat</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Tarjeta 3: Comando Rápido PowerShell */}
-              <div className="acrylic-card" style={{
-                padding: '20px 22px',
-                border: '1px solid var(--border-acrylic)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '14px'
-              }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '10px',
-                        background: 'rgba(255, 184, 0, 0.14)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'var(--accent-primary)',
-                        flexShrink: 0
-                      }}>
-                        <Terminal size={20} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                          Comando Directo PowerShell
-                        </div>
-                        <div style={{ fontSize: '0.73rem', color: 'var(--accent-primary)', fontWeight: 700 }}>
-                          Ejecución en Consola • Sin Descargar Archivos
-                        </div>
-                      </div>
-                    </div>
-                    <span style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                      padding: '3px 8px',
-                      borderRadius: '6px',
-                      background: 'rgba(148, 163, 184, 0.14)',
-                      color: 'var(--text-secondary)',
-                      border: '1px solid var(--border-acrylic)'
-                    }}>
-                      ONE-LINER
-                    </span>
-                  </div>
-
-                  <p style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                    Pega este comando en PowerShell o CMD de cualquier PC para auditar y subir su inventario al instante:
-                  </p>
-
-                  <pre style={{
-                    backgroundColor: 'var(--input-bg)',
-                    padding: '10px 12px',
-                    borderRadius: '8px',
-                    fontSize: '0.76rem',
-                    fontWeight: 700,
-                    color: 'var(--accent-primary)',
-                    overflowX: 'auto',
-                    border: '1px solid var(--border-acrylic)',
-                    whiteSpace: 'nowrap',
-                    fontFamily: 'monospace',
-                    margin: 0
+              {/* TAB 5: AUTOMATED SCRIPT DEPLOYMENT & STIVIE AGENT */}
+              {displayedTab === 'agent' && (
+                <div className="acrylic-panel agent-hub-panel" style={{ padding: '24px 26px', width: '100%', maxWidth: '1480px', margin: '0 auto', boxSizing: 'border-box' }}>
+                  {/* Cabecera Compacta + Barra de Servidor Central Integrada */}
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '16px',
+                    paddingBottom: '18px',
+                    marginBottom: '20px',
+                    borderBottom: '1px solid var(--border-acrylic)'
                   }}>
-                    {psOneLiner}
-                  </pre>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(psOneLiner)}
-                    className="btn-flat btn-primary"
-                    style={{ width: '100%', justifyContent: 'center', padding: '9px 16px', fontWeight: 800 }}
-                  >
-                    {copiedPs ? <Check size={15} /> : <Copy size={15} />}
-                    <span>{copiedPs ? '¡Comando Copiado!' : 'Copiar Comando PowerShell'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Tarjeta 4: App Nativa Móvil Android (.APK) */}
-              <div className="acrylic-card" style={{
-                padding: '20px 22px',
-                border: '1px solid var(--border-acrylic)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '14px'
-              }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                       <div style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '10px',
-                        background: 'rgba(56, 189, 248, 0.15)',
+                        width: '44px',
+                        height: '44px',
+                        borderRadius: '12px',
+                        background: 'var(--accent-primary)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#38bdf8',
+                        boxShadow: '0 4px 16px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.3)',
                         flexShrink: 0
                       }}>
-                        <Smartphone size={20} />
+                        <Terminal size={21} color="var(--accent-contrast, #000000)" />
                       </div>
                       <div>
-                        <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                          App Móvil Android (.APK)
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                          <h2 style={{ fontSize: '1.28rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.01em' }}>
+                            Centro de Despliegue y Descargas
+                          </h2>
+                          <div style={{
+                            fontSize: '0.70rem',
+                            fontWeight: 800,
+                            padding: '3px 9px',
+                            borderRadius: '999px',
+                            background: 'rgba(16, 185, 129, 0.14)',
+                            color: '#10b981',
+                            border: '1px solid rgba(16, 185, 129, 0.35)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px'
+                          }}>
+                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
+                            <span>Servidor En Línea</span>
+                          </div>
                         </div>
-                        <div style={{ fontSize: '0.73rem', color: '#38bdf8', fontWeight: 700 }}>
-                          Aplicación Nativa • Escáner QR y Alertas Push
-                        </div>
+                        <p style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', margin: '3px 0 0 0' }}>
+                          Instaladores de escritorio STIVIE, auditoría rápida de hardware y aplicación móvil
+                        </p>
                       </div>
                     </div>
-                    <span style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                      padding: '3px 8px',
-                      borderRadius: '6px',
-                      background: 'rgba(56, 189, 248, 0.14)',
-                      color: '#38bdf8',
-                      border: '1px solid rgba(56, 189, 248, 0.3)'
-                    }}>
-                      ANDROID
-                    </span>
-                  </div>
 
-                  <p style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                    Gestiona el inventario desde teléfonos o tablets con acceso directo a la cámara para lectura de códigos QR y notificaciones sonoras en vivo.
-                  </p>
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {['Escáner QR Cámara', 'Alertas en Tiempo Real', 'Actualización OTA'].map((tag) => (
-                      <span key={tag} style={{
-                        fontSize: '0.70rem',
-                        fontWeight: 600,
-                        padding: '3px 8px',
-                        borderRadius: '6px',
-                        background: 'rgba(148, 163, 184, 0.1)',
-                        color: 'var(--text-secondary)',
-                        border: '1px solid var(--border-acrylic)'
-                      }}>
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
-                  <a
-                    href="/TayAudit.apk"
-                    download="TayAudit.apk"
-                    className="btn-flat"
-                    style={{
-                      width: '100%',
-                      justifyContent: 'center',
-                      padding: '9px 16px',
-                      fontWeight: 700,
-                      textDecoration: 'none',
-                      display: 'inline-flex',
+                    {/* Selector Compacto de Servidor Destino */}
+                    <div style={{
+                      display: 'flex',
                       alignItems: 'center',
-                      gap: '6px',
-                      borderColor: 'rgba(56, 189, 248, 0.45)',
-                      background: 'rgba(56, 189, 248, 0.08)'
-                    }}
-                  >
-                    <Download size={15} color="#38bdf8" />
-                    <span>Descargar TayAudit.apk (5.1 MB)</span>
-                  </a>
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                      background: 'var(--bg-elevated, rgba(148, 163, 184, 0.08))',
+                      padding: '7px 11px',
+                      borderRadius: '11px',
+                      border: '1px solid var(--border-acrylic)',
+                      flex: '1 1 min(100%, 420px)',
+                      maxWidth: '620px',
+                      minWidth: 0
+                    }}>
+                      <span style={{ fontSize: '0.70rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
+                        Destino:
+                      </span>
+
+                      {serverInfo.primaryUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCustomServerHost('');
+                            localStorage.removeItem('tay_audit_custom_server_host');
+                          }}
+                          className={`btn-flat ${!customServerHost ? 'btn-primary' : ''}`}
+                          style={{ padding: '4px 10px', fontSize: '0.73rem', height: '30px', flexShrink: 0 }}
+                          title={serverInfo.isCloud ? 'Conectado al Dominio Cloud' : 'Usar la IP de red local detectada'}
+                        >
+                          {serverInfo.isCloud ? <Globe size={13} /> : <Wifi size={13} />}
+                          <span>
+                            {serverInfo.isCloud || serverInfo.primaryUrl.startsWith('https://')
+                              ? (serverInfo.hostname || 'tay-audit.pages.dev')
+                              : `${serverInfo.primaryIp}:3001`}
+                          </span>
+                        </button>
+                      )}
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: '180px' }}>
+                        <input
+                          type="text"
+                          placeholder="IP o dominio alternativo (opcional)..."
+                          value={customServerHost}
+                          onChange={(e) => {
+                            setCustomServerHost(e.target.value);
+                            localStorage.setItem('tay_audit_custom_server_host', e.target.value);
+                          }}
+                          className="form-input"
+                          style={{ flex: 1, height: '30px', fontSize: '0.74rem', padding: '4px 10px' }}
+                        />
+                        {customServerHost && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCustomServerHost('');
+                              localStorage.removeItem('tay_audit_custom_server_host');
+                            }}
+                            className="btn-flat"
+                            style={{ padding: '4px 8px', fontSize: '0.70rem', height: '30px' }}
+                            title="Restablecer servidor predeterminado"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Cuadrícula 2x2 de Tarjetas de Despliegue */}
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 440px), 1fr))',
+                    gap: '16px',
+                    alignItems: 'stretch'
+                  }}>
+                    {/* Tarjeta 1: Instalador Oficial STIVIE */}
+                    <div className="acrylic-card" style={{
+                      padding: '20px 22px',
+                      border: '1.5px solid var(--accent-primary)',
+                      background: 'rgba(255, 184, 0, 0.03)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '14px'
+                    }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <div style={{
+                              width: '38px',
+                              height: '38px',
+                              borderRadius: '10px',
+                              background: 'rgba(255, 184, 0, 0.16)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: 'var(--accent-primary)',
+                              flexShrink: 0
+                            }}>
+                              <Bot size={20} />
+                            </div>
+                            <div>
+                              <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                                Instalador STIVIE para PC (.BAT)
+                              </div>
+                              <div style={{ fontSize: '0.73rem', color: 'var(--accent-primary)', fontWeight: 700 }}>
+                                Asistente Virtual con IA + Inventario + Control Remoto
+                              </div>
+                            </div>
+                          </div>
+                          <span style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: 'rgba(255, 184, 0, 0.15)',
+                            color: 'var(--accent-primary)',
+                            border: '1px solid rgba(255, 184, 0, 0.3)'
+                          }}>
+                            RECOMENDADO
+                          </span>
+                        </div>
+
+                        <p style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                          Registra el hardware automáticamente e instala la mascota interactiva <strong>STIVIE.exe</strong> con inicio automático, soporte remoto y acciones rápidas.
+                        </p>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                          {['Inventario Automático', 'Asistente IA', 'Control Remoto', 'Auto-inicio Windows'].map((tag) => (
+                            <span key={tag} style={{
+                              fontSize: '0.70rem',
+                              fontWeight: 600,
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              background: 'rgba(148, 163, 184, 0.1)',
+                              color: 'var(--text-secondary)',
+                              border: '1px solid var(--border-acrylic)'
+                            }}>
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
+                        <button
+                          type="button"
+                          onClick={handleDownloadStivieInstaller}
+                          className="btn-flat btn-primary"
+                          style={{ width: '100%', justifyContent: 'center', padding: '9px 16px', fontWeight: 800 }}
+                        >
+                          <Download size={15} />
+                          <span>Descargar Instalador STIVIE.bat</span>
+                        </button>
+                        <a
+                          href={`${effectiveServerUrl}/STIVIE.exe`}
+                          download="STIVIE.exe"
+                          className="btn-flat"
+                          style={{ width: '100%', justifyContent: 'center', padding: '8px 14px', fontWeight: 700, fontSize: '0.78rem', textDecoration: 'none', boxSizing: 'border-box' }}
+                          title="Ejecutable directo para equipos de dominio con CMD y PowerShell bloqueados por GPO"
+                        >
+                          <Bot size={14} color="var(--accent-primary)" />
+                          <span>Descargar STIVIE.exe Directo (Sin CMD / PowerShell)</span>
+                        </a>
+                      </div>
+                    </div>
+
+                    {/* Tarjeta 2: Script Independiente Portable */}
+                    <div className="acrylic-card" style={{
+                      padding: '20px 22px',
+                      border: '1px solid var(--border-acrylic)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '14px'
+                    }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <div style={{
+                              width: '38px',
+                              height: '38px',
+                              borderRadius: '10px',
+                              background: 'rgba(16, 185, 129, 0.15)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: '#10b981',
+                              flexShrink: 0
+                            }}>
+                              <ShieldCheck size={20} />
+                            </div>
+                            <div>
+                              <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                                Auditoría Rápida Portable (.BAT)
+                              </div>
+                              <div style={{ fontSize: '0.73rem', color: '#10b981', fontWeight: 700 }}>
+                                100% Portable • Sin Instalación • Registro en 2s
+                              </div>
+                            </div>
+                          </div>
+                          <span style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: 'rgba(16, 185, 129, 0.12)',
+                            color: '#10b981',
+                            border: '1px solid rgba(16, 185, 129, 0.3)'
+                          }}>
+                            USB / PORTABLE
+                          </span>
+                        </div>
+
+                        <p style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                          Ideal para auditorías rápidas por USB. Extrae CPU, RAM, placa, serie, IP y SO hacia el panel central y finaliza sin dejar archivos instalados.
+                        </p>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                          {['Sin Instalación', 'Ejecución por USB', 'Hardware + Red', 'Cierre Automático'].map((tag) => (
+                            <span key={tag} style={{
+                              fontSize: '0.70rem',
+                              fontWeight: 600,
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              background: 'rgba(148, 163, 184, 0.1)',
+                              color: 'var(--text-secondary)',
+                              border: '1px solid var(--border-acrylic)'
+                            }}>
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
+                        <button
+                          type="button"
+                          onClick={handleDownloadBatch}
+                          className="btn-flat"
+                          style={{
+                            width: '100%',
+                            justifyContent: 'center',
+                            padding: '9px 16px',
+                            fontWeight: 700,
+                            borderColor: 'rgba(16, 185, 129, 0.45)',
+                            background: 'rgba(16, 185, 129, 0.08)'
+                          }}
+                        >
+                          <Download size={15} color="#10b981" />
+                          <span>Descargar tay-audit-agent.bat</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Tarjeta 3: Comando Rápido PowerShell */}
+                    <div className="acrylic-card" style={{
+                      padding: '20px 22px',
+                      border: '1px solid var(--border-acrylic)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '14px'
+                    }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <div style={{
+                              width: '38px',
+                              height: '38px',
+                              borderRadius: '10px',
+                              background: 'rgba(255, 184, 0, 0.14)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: 'var(--accent-primary)',
+                              flexShrink: 0
+                            }}>
+                              <Terminal size={20} />
+                            </div>
+                            <div>
+                              <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                                Comando Directo PowerShell
+                              </div>
+                              <div style={{ fontSize: '0.73rem', color: 'var(--accent-primary)', fontWeight: 700 }}>
+                                Ejecución en Consola • Sin Descargar Archivos
+                              </div>
+                            </div>
+                          </div>
+                          <span style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: 'rgba(148, 163, 184, 0.14)',
+                            color: 'var(--text-secondary)',
+                            border: '1px solid var(--border-acrylic)'
+                          }}>
+                            ONE-LINER
+                          </span>
+                        </div>
+
+                        <p style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                          Pega este comando en PowerShell o CMD de cualquier PC para auditar y subir su inventario al instante:
+                        </p>
+
+                        <pre style={{
+                          backgroundColor: 'var(--input-bg)',
+                          padding: '10px 12px',
+                          borderRadius: '8px',
+                          fontSize: '0.76rem',
+                          fontWeight: 700,
+                          color: 'var(--accent-primary)',
+                          overflowX: 'auto',
+                          border: '1px solid var(--border-acrylic)',
+                          whiteSpace: 'nowrap',
+                          fontFamily: 'monospace',
+                          margin: 0
+                        }}>
+                          {psOneLiner}
+                        </pre>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
+                        <button
+                          type="button"
+                          onClick={() => copyToClipboard(psOneLiner)}
+                          className="btn-flat btn-primary"
+                          style={{ width: '100%', justifyContent: 'center', padding: '9px 16px', fontWeight: 800 }}
+                        >
+                          {copiedPs ? <Check size={15} /> : <Copy size={15} />}
+                          <span>{copiedPs ? '¡Comando Copiado!' : 'Copiar Comando PowerShell'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Tarjeta 4: App Nativa Móvil Android (.APK) */}
+                    <div className="acrylic-card" style={{
+                      padding: '20px 22px',
+                      border: '1px solid var(--border-acrylic)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '14px'
+                    }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <div style={{
+                              width: '38px',
+                              height: '38px',
+                              borderRadius: '10px',
+                              background: 'rgba(56, 189, 248, 0.15)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: '#38bdf8',
+                              flexShrink: 0
+                            }}>
+                              <Smartphone size={20} />
+                            </div>
+                            <div>
+                              <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                                App Móvil Android (.APK)
+                              </div>
+                              <div style={{ fontSize: '0.73rem', color: '#38bdf8', fontWeight: 700 }}>
+                                Aplicación Nativa • Escáner QR y Alertas Push
+                              </div>
+                            </div>
+                          </div>
+                          <span style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            color: '#38bdf8',
+                            border: '1px solid rgba(56, 189, 248, 0.3)'
+                          }}>
+                            ANDROID
+                          </span>
+                        </div>
+
+                        <p style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                          Gestiona el inventario desde teléfonos o tablets con acceso directo a la cámara para lectura de códigos QR y notificaciones sonoras en vivo.
+                        </p>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                          {['Escáner QR Cámara', 'Alertas en Tiempo Real', 'Actualización OTA'].map((tag) => (
+                            <span key={tag} style={{
+                              fontSize: '0.70rem',
+                              fontWeight: 600,
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              background: 'rgba(148, 163, 184, 0.1)',
+                              color: 'var(--text-secondary)',
+                              border: '1px solid var(--border-acrylic)'
+                            }}>
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
+                        <a
+                          href="/TayAudit.apk"
+                          download="TayAudit.apk"
+                          className="btn-flat"
+                          style={{
+                            width: '100%',
+                            justifyContent: 'center',
+                            padding: '9px 16px',
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            borderColor: 'rgba(56, 189, 248, 0.45)',
+                            background: 'rgba(56, 189, 248, 0.08)'
+                          }}
+                        >
+                          <Download size={15} color="#38bdf8" />
+                          <span>Descargar TayAudit.apk (5.1 MB)</span>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* Firma del Desarrollador (Exclusivamente en el apartado de STIVIE) */}
+              {displayedTab === 'agent' && (
+                <DeveloperFooter />
+              )}
             </div>
-          </div>
-        )}
-
-        {/* Firma del Desarrollador (Exclusivamente en el apartado de STIVIE) */}
-        {displayedTab === 'agent' && (
-          <DeveloperFooter />
-        )}
+          </main>
         </div>
-      </main>
+
+        {/* Modals */}
+        <DeviceModal
+          device={selectedDevice}
+          initialEditMode={deviceModalInitialEdit}
+          currentUserRole={currentUser?.role}
+          onClose={handleCloseDeviceModal}
+          onDeviceUpdated={(updated) => {
+            if (updated) setSelectedDevice(updated);
+            setDeviceModalInitialEdit(false);
+            loadData();
+          }}
+          onDeviceDeleted={(deletedId) => {
+            setDevices(prev => prev.filter(d => d.id !== deletedId));
+            setSelectedDevice(null);
+            setDeviceModalInitialEdit(false);
+            loadData();
+          }}
+          onOpenSupportForDevice={() => {
+            handleCloseDeviceModal();
+            setActiveTab('support');
+          }}
+        />
+
+        <AuditFormModal
+          isOpen={isAuditModalOpen}
+          onClose={handleCloseAuditModal}
+          onDeviceSaved={loadData}
+          prefillCode={scannedCodePrefill}
+          fieldPrefill={scannerFieldPrefill}
+          onOpenFieldScanner={handleOpenFieldScanner}
+        />
+
+        {/* Escáner de Códigos/QR (Antepuesto sobre formularios y modales con z-index superior) */}
+        <QRScannerModal
+          isOpen={isScannerOpen}
+          onClose={handleCloseScannerModal}
+          devices={devices}
+          onDeviceFound={(d) => {
+            handleOpenDeviceModal(d);
+          }}
+          onNewCodeScanned={(code) => {
+            handleOpenAuditModal(code);
+          }}
+          customTitle={scannerCustomTitle}
+          onCustomScan={scannerCustomCallback}
+        />
+
+        {/* Alerta Notificación Flotante en Tiempo Real con Sonido y Barra de Progreso */}
+        <LiveNotificationToast
+          notification={activeToastNotification}
+          onClose={() => setActiveToastNotification(null)}
+          onAtender={handleSelectNotification}
+        />
+
+        {/* Pantalla de Carga y Bienvenida Institucional (Splash Screen - Control Docente steel-pro1) */}
+        <SplashScreen minDuration={2200} />
       </div>
-
-      {/* Modals */}
-      <DeviceModal
-        device={selectedDevice}
-        initialEditMode={deviceModalInitialEdit}
-        currentUserRole={currentUser?.role}
-        onClose={handleCloseDeviceModal}
-        onDeviceUpdated={(updated) => {
-          if (updated) setSelectedDevice(updated);
-          setDeviceModalInitialEdit(false);
-          loadData();
-        }}
-        onDeviceDeleted={(deletedId) => {
-          setDevices(prev => prev.filter(d => d.id !== deletedId));
-          setSelectedDevice(null);
-          setDeviceModalInitialEdit(false);
-          loadData();
-        }}
-        onOpenSupportForDevice={() => {
-          handleCloseDeviceModal();
-          setActiveTab('support');
-        }}
-      />
-
-      <AuditFormModal
-        isOpen={isAuditModalOpen}
-        onClose={handleCloseAuditModal}
-        onDeviceSaved={loadData}
-        prefillCode={scannedCodePrefill}
-        fieldPrefill={scannerFieldPrefill}
-        onOpenFieldScanner={handleOpenFieldScanner}
-      />
-
-      {/* Escáner de Códigos/QR (Antepuesto sobre formularios y modales con z-index superior) */}
-      <QRScannerModal
-        isOpen={isScannerOpen}
-        onClose={handleCloseScannerModal}
-        devices={devices}
-        onDeviceFound={(d) => {
-          handleOpenDeviceModal(d);
-        }}
-        onNewCodeScanned={(code) => {
-          handleOpenAuditModal(code);
-        }}
-        customTitle={scannerCustomTitle}
-        onCustomScan={scannerCustomCallback}
-      />
-
-      {/* Alerta Notificación Flotante en Tiempo Real con Sonido y Barra de Progreso */}
-      <LiveNotificationToast
-        notification={activeToastNotification}
-        onClose={() => setActiveToastNotification(null)}
-        onAtender={handleSelectNotification}
-      />
-
-      {/* Pantalla de Carga y Bienvenida Institucional (Splash Screen - Control Docente steel-pro1) */}
-      <SplashScreen minDuration={2200} />
-    </div>
-  </ErrorBoundary>
-);
+    </ErrorBoundary>
+  );
 };
 
 export const App: React.FC = () => {
-  const isStivieClientView = 
-    window.location.pathname.startsWith('/stivie') || 
+  const isStivieClientView =
+    window.location.pathname.startsWith('/stivie') ||
     window.location.search.includes('view=stivie') ||
     window.location.hash.startsWith('#/stivie');
 
