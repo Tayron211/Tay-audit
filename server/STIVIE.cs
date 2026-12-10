@@ -85,6 +85,9 @@ namespace StivieDesktop {
         private string lastPromptedSessionId = null;
 
         [DllImport("user32.dll")]
+        internal static extern bool SetProcessDPIAware();
+
+        [DllImport("user32.dll")]
         private static extern bool SetCursorPos(int X, int Y);
 
         [DllImport("user32.dll")]
@@ -2070,7 +2073,7 @@ namespace StivieDesktop {
                 if (targetW < bounds.Width) {
                     scaledBmp = new GdiBitmap(targetW, targetH, GdiPixelFormat.Format24bppRgb);
                     scaledGraphics = GdiGraphics.FromImage(scaledBmp);
-                    scaledGraphics.InterpolationMode = GdiInterpolation.Bilinear;
+                    scaledGraphics.InterpolationMode = GdiInterpolation.HighQualityBicubic;
                 } else {
                     scaledBmp = null;
                     scaledGraphics = null;
@@ -2112,9 +2115,9 @@ namespace StivieDesktop {
             Thread t = new Thread(() => {
                 GdiImageCodecInfo jpgCodec = GetJpegEncoder();
                 GdiEncoderParameters encFast = new GdiEncoderParameters(1);
-                encFast.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 62L);
+                encFast.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 76L);
                 GdiEncoderParameters encCrisp = new GdiEncoderParameters(1);
-                encCrisp.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 88L);
+                encCrisp.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 95L);
 
                 long lastHash = 0;
                 DateTime lastFrameSentAt = DateTime.MinValue;
@@ -2192,11 +2195,11 @@ namespace StivieDesktop {
                                     try {
                                         GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
                                         double idleMs = (DateTime.UtcNow - lastMotionAt).TotalMilliseconds;
-                                        bool needCrispRefine = !crispSentForCurrentIdle && idleMs >= 120;
+                                        bool needCrispRefine = !crispSentForCurrentIdle && idleMs >= 100;
                                         bool forceKeepalive = (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 220;
                                         bool force = forceNextFrame || needCrispRefine || forceKeepalive;
 
-                                        GdiEncoderParameters activeEnc = (needCrispRefine || idleMs >= 120) ? encCrisp : encFast;
+                                        GdiEncoderParameters activeEnc = (needCrispRefine || idleMs >= 100) ? encCrisp : encFast;
                                         long prevHash = lastHash;
                                         byte[] jpgBytes = CaptureScreenJpegBytes(
                                             bounds, 1920, jpgCodec, activeEnc,
@@ -2625,6 +2628,7 @@ namespace StivieDesktop {
 
         [STAThread]
         public static void Main(string[] args) {
+            try { StivieWindow.SetProcessDPIAware(); } catch { }
             try {
                 string curExe = Process.GetCurrentProcess().MainModule.FileName;
                 string oldExe = Path.Combine(Path.GetDirectoryName(curExe), "STIVIE.exe.old");
