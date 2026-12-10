@@ -575,20 +575,7 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
                   <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Registrado por:</span>
                   <strong style={{ color: 'var(--text-primary)', fontWeight: 800 }}>{registeredByName}</strong>
                 </div>
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  color: 'var(--accent-primary)',
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  background: 'rgba(245, 158, 11, 0.12)'
-                }}>
-                  <Lock size={11} />
-                  <span>Bloqueado • Inmutable</span>
-                </span>
+                <Lock size={13} color="var(--accent-primary)" style={{ opacity: 0.75 }} />
               </div>
             )}
 

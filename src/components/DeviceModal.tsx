@@ -908,7 +908,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                   <div>
                     <label className="device-modal-label" style={{ color: 'var(--accent-primary)' }}>
                       <Lock size={12} color="var(--accent-primary)" />
-                      Registrado por (Inmutable)
+                      Registrado por
                     </label>
                     <input
                       type="text"
