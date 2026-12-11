@@ -429,7 +429,6 @@ export const WeeklyActivityCard: React.FC<WeeklyActivityCardProps> = ({
               key={d.day}
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
-              title={d.detail || `${d.day}: ${d.count}`}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
