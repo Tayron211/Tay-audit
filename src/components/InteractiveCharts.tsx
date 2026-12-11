@@ -265,35 +265,41 @@ export const InteractiveDonutCard: React.FC<InteractiveDonutCardProps> = ({
               strokeWidth={activeSeg && activeSeg.count === 0 ? 14 : 12}
               style={{ transition: 'stroke 0.22s ease, stroke-width 0.22s ease' }}
             />
-            {total > 0 && computed.map(seg => {
-              if (seg.count <= 0) return null;
-              const dashLen = (seg.rawPct / 100) * circumference;
-              const gapOffset = -((seg.startPct / 100) * circumference);
-              const isHov = hoveredId === seg.id;
-              return (
-                <circle
-                  key={seg.id}
-                  cx="58"
-                  cy="58"
-                  r={radius}
-                  fill="none"
-                  stroke={seg.color}
-                  strokeWidth={isHov ? 16 : 12}
-                  strokeDasharray={mounted ? `${Math.max(2, dashLen - 1.5)} ${circumference}` : `0 ${circumference}`}
-                  strokeDashoffset={gapOffset}
-                  strokeLinecap="round"
-                  style={{
-                    cursor: onSelectSegment ? 'pointer' : 'default',
-                    opacity: hoveredId && !isHov ? 0.38 : 1,
-                    filter: isHov ? `drop-shadow(0 0 7px ${seg.color}88)` : 'none',
-                    transition: 'stroke-dasharray 0.75s cubic-bezier(0.16, 1, 0.3, 1), stroke-width 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, filter 0.22s ease'
-                  }}
-                  onMouseEnter={() => setHoveredId(seg.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  onClick={() => onSelectSegment?.(seg.id)}
-                />
-              );
-            })}
+            {total > 0 && (() => {
+              const nonZeroCount = computed.filter(s => s.count > 0).length;
+              return computed.map(seg => {
+                if (seg.count <= 0) return null;
+                const rawLen = (seg.rawPct / 100) * circumference;
+                const visibleLen = nonZeroCount === 1
+                  ? Math.max(4, circumference - 16)
+                  : Math.max(1, rawLen - 16);
+                const gapOffset = -((seg.startPct / 100) * circumference + 8);
+                const isHov = hoveredId === seg.id;
+                return (
+                  <circle
+                    key={seg.id}
+                    cx="58"
+                    cy="58"
+                    r={radius}
+                    fill="none"
+                    stroke={seg.color}
+                    strokeWidth={isHov ? 15 : 12}
+                    strokeDasharray={mounted ? `${visibleLen} ${circumference}` : `0 ${circumference}`}
+                    strokeDashoffset={gapOffset}
+                    strokeLinecap="round"
+                    style={{
+                      cursor: onSelectSegment ? 'pointer' : 'default',
+                      opacity: hoveredId && !isHov ? 0.38 : 1,
+                      filter: isHov ? `drop-shadow(0 0 7px ${seg.color}88)` : 'none',
+                      transition: 'stroke-dasharray 0.75s cubic-bezier(0.16, 1, 0.3, 1), stroke-width 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, filter 0.22s ease'
+                    }}
+                    onMouseEnter={() => setHoveredId(seg.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onClick={() => onSelectSegment?.(seg.id)}
+                  />
+                );
+              });
+            })()}
           </svg>
           <div style={{
             position: 'absolute',
