@@ -451,6 +451,28 @@ export const WeeklyActivityCard: React.FC<WeeklyActivityCardProps> = ({
                 {d.count}
               </span>
 
+              {isHov && d.detail && (
+                <div style={{
+                  position: 'absolute',
+                  bottom: 'calc(100% + 4px)',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  backgroundColor: 'var(--bg-canvas)',
+                  border: `1px solid ${barColor}`,
+                  borderRadius: '8px',
+                  padding: '4px 8px',
+                  fontSize: '0.65rem',
+                  fontWeight: 700,
+                  color: 'var(--text-primary)',
+                  whiteSpace: 'nowrap',
+                  zIndex: 30,
+                  boxShadow: '0 6px 16px rgba(0,0,0,0.3)',
+                  pointerEvents: 'none'
+                }}>
+                  {d.detail}
+                </div>
+              )}
+
               <div style={{
                 flex: 1,
                 width: '100%',

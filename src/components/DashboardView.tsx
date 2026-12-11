@@ -6,18 +6,14 @@ import {
   Printer, 
   Network, 
   FileSpreadsheet,
-  CheckCircle2,
   Clock,
-  ArrowRight,
-  Zap,
-  LifeBuoy,
   User,
   AlertTriangle,
   BarChart3,
-  ShieldCheck,
   Layers,
+  HardDrive,
   Sparkles,
-  HardDrive
+  CheckCircle2
 } from 'lucide-react';
 import type { Device, SystemStats, AuditLog, SupportTicket } from '../types';
 import {
@@ -355,262 +351,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         />
       </div>
 
-      {/* 1. EXECUTIVE COMMAND HERO (Zero Empty Space on Tablet) */}
-      <div className="dashboard-hero-grid">
-        {/* CARD 1: Disponibilidad y Estado de Red */}
-        <div className="acrylic-card" style={{
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          border: '1px solid var(--border-acrylic)',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
-        }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-secondary)', letterSpacing: '0.04em' }}>
-                DISPONIBILIDAD DE PARQUE CORPORATIVO
-              </span>
-              <span 
-                className={`status-pill ${uptimeRate >= 80 ? 'status-online' : 'status-audited'}`}
-                style={{ whiteSpace: 'nowrap', textAlign: 'center', justifyContent: 'center' }}
-              >
-                {uptimeRate >= 80 ? 'FLOTA ACTIVA' : 'REVISIÓN REQUERIDA'}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '14px' }}>
-              <div style={{
-                position: 'relative',
-                width: '74px',
-                height: '74px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}>
-                <svg viewBox="0 0 36 36" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
-                  <path
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    fill="none"
-                    stroke="var(--border-acrylic)"
-                    strokeWidth="3.4"
-                  />
-                  <path
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    fill="none"
-                    stroke="var(--accent-primary)"
-                    strokeWidth="3.4"
-                    strokeDasharray={`${uptimeRate}, 100`}
-                    strokeLinecap="round"
-                  />
-                </svg>
-
-                {/* Texto y número perfectamente centrados en ambos ejes */}
-                <div style={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  textAlign: 'center',
-                  pointerEvents: 'none',
-                  lineHeight: 1
-                }}>
-                  <div style={{
-                    display: 'inline-flex',
-                    alignItems: 'baseline',
-                    justifyContent: 'center',
-                    lineHeight: 1
-                  }}>
-                    <span style={{
-                      fontSize: '1.2rem',
-                      fontWeight: 800,
-                      color: 'var(--text-primary)',
-                      fontFamily: 'JetBrains Mono, monospace',
-                      lineHeight: 1
-                    }}>
-                      {uptimeRate}
-                    </span>
-                    <span style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                      color: 'var(--accent-primary)',
-                      fontFamily: 'JetBrains Mono, monospace',
-                      lineHeight: 1,
-                      marginLeft: '1px'
-                    }}>
-                      %
-                    </span>
-                  </div>
-                  <span style={{
-                    fontSize: '0.52rem',
-                    fontWeight: 800,
-                    color: 'var(--text-muted)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    lineHeight: 1,
-                    marginTop: '3px'
-                  }}>
-                    ONLINE
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <div style={{ fontSize: '2.1rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
-                  {stats.onlineCount} <span style={{ fontSize: '1rem', color: 'var(--text-secondary)', fontWeight: 500 }}>/ {stats.totalDevices}</span>
-                </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
-                  Equipos en línea y respondiendo consultas
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div style={{
-            display: 'flex',
-            gap: '8px',
-            paddingTop: '12px',
-            borderTop: '1px solid var(--border-acrylic)'
-          }}>
-            <div style={{ flex: 1, padding: '6px 10px', borderRadius: '8px', background: 'var(--bg-canvas-subtle)' }}>
-              <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>ONLINE</div>
-              <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--accent-emerald)' }}>{stats.onlineCount}</div>
-            </div>
-            <div style={{ flex: 1, padding: '6px 10px', borderRadius: '8px', background: 'var(--bg-canvas-subtle)' }}>
-              <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>OFFLINE</div>
-              <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{stats.totalDevices - stats.onlineCount}</div>
-            </div>
-            <div style={{ flex: 1, padding: '6px 10px', borderRadius: '8px', background: 'var(--bg-canvas-subtle)' }}>
-              <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>TOTAL</div>
-              <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--accent-secondary)' }}>{stats.totalDevices}</div>
-            </div>
-          </div>
-        </div>
-
-        {/* CARD 2: CANTIDAD DE EQUIPOS AUDITADOS */}
-        <div className="acrylic-card" style={{
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          border: '1px solid var(--border-acrylic)',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
-        }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-secondary)', letterSpacing: '0.04em' }}>
-                COBERTURA Y CANTIDAD DE EQUIPOS AUDITADOS
-              </span>
-              <ShieldCheck size={18} color="#10b981" />
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '8px' }}>
-              <span style={{ fontSize: '2.5rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'JetBrains Mono, monospace' }}>
-                {auditMetrics.audited}
-              </span>
-              <span style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--accent-emerald)' }}>
-                / {auditMetrics.total} AUDITADOS
-              </span>
-            </div>
-
-            {/* Audit Progress Bar */}
-            <div style={{ marginTop: '10px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                <span>Cumplimiento de Auditoría (30 días):</span>
-                <strong style={{ color: auditMetrics.percent >= 80 ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}>
-                  {auditMetrics.percent}%
-                </strong>
-              </div>
-              <div style={{ width: '100%', height: '8px', borderRadius: '4px', backgroundColor: 'var(--border-acrylic)', overflow: 'hidden' }}>
-                <div style={{
-                  width: `${auditMetrics.percent}%`,
-                  height: '100%',
-                  backgroundColor: auditMetrics.percent >= 80 ? 'var(--accent-emerald)' : 'var(--accent-amber)',
-                  borderRadius: '4px',
-                  transition: 'width 0.4s ease'
-                }} />
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '14px', fontSize: '0.74rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--accent-emerald)' }}>
-                <CheckCircle2 size={14} />
-                <span><strong>{auditMetrics.audited}</strong> al día</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--accent-amber)' }}>
-                <AlertTriangle size={14} />
-                <span><strong>{auditMetrics.pending}</strong> pendientes</span>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', paddingTop: '10px', borderTop: '1px solid var(--border-acrylic)' }}>
-            Auditoría en tiempo real con Agente STIVIE y levantamiento automático
-          </div>
-        </div>
-
-        {/* CARD 3: CENTRO DE ACCIONES Y SOPORTE RÁPIDO */}
-        <div className="acrylic-card" style={{
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          border: '1px solid var(--border-acrylic)',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
-        }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-secondary)', letterSpacing: '0.04em' }}>
-                CENTRO DE ACCIONES Y SOPORTE
-              </span>
-              <Zap size={18} color="var(--accent-secondary)" />
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={onExportExcel}
-                className="btn-flat btn-excel"
-                style={{
-                  width: '100%',
-                  justifyContent: 'space-between',
-                  padding: '10px 14px',
-                  borderRadius: '10px'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <FileSpreadsheet size={16} />
-                  <span style={{ fontWeight: 700 }}>Descargar Base Completa (Excel)</span>
-                </div>
-                <ArrowRight size={14} />
-              </button>
-
-              <div style={{
-                padding: '12px',
-                borderRadius: '10px',
-                background: 'var(--bg-canvas-subtle)',
-                border: '1px solid var(--border-acrylic)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
-                  <LifeBuoy size={14} color="var(--accent-rose)" />
-                  <span>Estado de Soporte TI: <strong>{openTickets} abiertas</strong></span>
-                </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  Tasa de resolución: <strong>{resolutionRate}%</strong> ({resolvedTickets} de {totalTickets} tickets resueltos por STIVIE y técnicos).
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            <CheckCircle2 size={13} color="var(--accent-emerald)" />
-            <span>Base sincronizada • Agente STIVIE Activo</span>
-          </div>
-        </div>
-      </div>
 
       {/* 2. NUEVA SECCIÓN CLAVE: RELACIÓN DE REPORTES SEGÚN HOSTNAME Y USUARIO */}
       <div className="acrylic-panel" style={{ padding: '22px 24px' }}>
@@ -627,8 +367,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
           </div>
 
-          {/* Sub-tabs selector: Hostname, Usuario, Categoría */}
-          <div className="report-subtabs-container">
+          {/* Sub-tabs selector: Hostname, Usuario, Categoría + Exportar Excel */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={onExportExcel}
+              className="btn-flat btn-excel"
+              style={{ padding: '6px 12px', fontSize: '0.76rem', fontWeight: 700, borderRadius: '8px' }}
+              title="Descargar Base Completa (Excel)"
+            >
+              <FileSpreadsheet size={14} />
+              <span>Exportar Excel</span>
+            </button>
+            <div className="report-subtabs-container">
             <button
               type="button"
               onClick={() => setActiveReportTab('hostname')}
@@ -661,6 +412,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="report-tab-desktop-text">Por Categoría ({categoryStats.length})</span>
               <span className="report-tab-mobile-text">Categoría ({categoryStats.length})</span>
             </button>
+            </div>
           </div>
         </div>
 

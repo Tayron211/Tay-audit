@@ -7,12 +7,6 @@ import {
   Network,
   Tv,
   Box,
-  CheckCircle2,
-  Archive,
-  Wrench,
-  XCircle,
-  MapPin,
-  Building,
   Layers,
   ArrowRight,
   HardDrive,
@@ -936,274 +930,34 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
         </div>
       </div>
 
-      {/* 3. RESUMEN DE GOBERNANZA OPERATIVA & DISPONIBILIDAD */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-        gap: '12px'
-      }}>
-        {/* KPI: Instalados */}
-        <div 
-          className="acrylic-card"
-          style={{
-            padding: '14px 16px',
-            borderRadius: '12px',
-            border: '1px solid var(--border-acrylic)',
-            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-secondary)' }}>
-              INSTALADOS / EN PRODUCCIÓN
-            </span>
-            <CheckCircle2 size={16} color="#10b981" />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-            <span style={{ fontSize: '1.8rem', fontWeight: 800, fontFamily: 'monospace', color: '#10b981' }}>
-              {statusOverview.installed}
-            </span>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-              ({statusOverview.installedPct}% de la flota)
-            </span>
-          </div>
-          <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
-            Asignados a puestos de trabajo y operativos
-          </p>
-        </div>
-
-        {/* KPI: En Custodia / Stock */}
-        <div 
-          className="acrylic-card"
-          style={{
-            padding: '14px 16px',
-            borderRadius: '12px',
-            border: '1px solid var(--border-acrylic)',
-            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-secondary)' }}>
-              EN CUSTODIA / STOCK TI
-            </span>
-            <Archive size={16} color="#f59e0b" />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-            <span style={{ fontSize: '1.8rem', fontWeight: 800, fontFamily: 'monospace', color: '#f59e0b' }}>
-              {statusOverview.custody}
-            </span>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-              ({statusOverview.custodyPct}% de la flota)
-            </span>
-          </div>
-          <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
-            En almacén listos para entrega o rotación
-          </p>
-        </div>
-
-        {/* KPI: En Mantenimiento */}
-        <div 
-          className="acrylic-card"
-          style={{
-            padding: '14px 16px',
-            borderRadius: '12px',
-            border: '1px solid var(--border-acrylic)',
-            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-secondary)' }}>
-              EN MANTENIMIENTO TÉCNICO
-            </span>
-            <Wrench size={16} color="var(--accent-cyan)" />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-            <span style={{ fontSize: '1.8rem', fontWeight: 800, fontFamily: 'monospace', color: 'var(--accent-cyan)' }}>
-              {statusOverview.maintenance}
-            </span>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-              ({statusOverview.maintenancePct}%)
-            </span>
-          </div>
-          <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
-            En diagnóstico o cambio de repuestos
-          </p>
-        </div>
-
-        {/* KPI: De Baja */}
-        <div 
-          className="acrylic-card"
-          style={{
-            padding: '14px 16px',
-            borderRadius: '12px',
-            border: '1px solid var(--border-acrylic)',
-            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-secondary)' }}>
-              DADOS DE BAJA / OBSOLETOS
-            </span>
-            <XCircle size={16} color="#ef4444" />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-            <span style={{ fontSize: '1.8rem', fontWeight: 800, fontFamily: 'monospace', color: '#ef4444' }}>
-              {statusOverview.baja}
-            </span>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-              ({statusOverview.bajaPct}%)
-            </span>
-          </div>
-          <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
-            Desactivados por fin de ciclo de vida
-          </p>
-        </div>
-      </div>
-
-      {/* 4. CONCENTRACIÓN POR UBICACIÓN & DEPARTAMENTOS */}
+      {/* 3. DISTRIBUCIÓN POR DEPARTAMENTO Y SISTEMAS OPERATIVOS (SIN REDUNDANCIA) */}
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-        gap: '16px'
+        gap: '14px'
       }}>
-        {/* Ubicación Física */}
-        <div 
-          className="acrylic-card"
-          style={{
-            padding: '18px 20px',
-            borderRadius: '14px',
-            border: '1px solid var(--border-acrylic)',
-            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <MapPin size={17} color="var(--accent-cyan)" />
-            <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-              Equipos por Ubicación Física (Sedes & Pisos)
-            </h4>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {locationBreakdown.length === 0 ? (
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Sin ubicaciones registradas</div>
-            ) : (
-              locationBreakdown.map((loc) => (
-                <div key={loc.name}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{loc.name}</span>
-                    <span style={{ fontFamily: 'monospace', color: 'var(--accent-cyan)', fontWeight: 700 }}>
-                      {loc.count} equipos ({loc.pct}%)
-                    </span>
-                  </div>
-                  <div style={{ width: '100%', height: '6px', borderRadius: '3px', backgroundColor: 'rgba(148, 163, 184, 0.12)', overflow: 'hidden' }}>
-                    <div style={{ width: `${loc.pct}%`, height: '100%', backgroundColor: 'var(--accent-cyan)', borderRadius: '3px' }} />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Departamentos */}
-        <div 
-          className="acrylic-card"
-          style={{
-            padding: '18px 20px',
-            borderRadius: '14px',
-            border: '1px solid var(--border-acrylic)',
-            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <Building size={17} color="var(--accent-primary)" />
-            <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-              Equipos por Departamento & Área
-            </h4>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {departmentBreakdown.length === 0 ? (
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Sin departamentos asignados</div>
-            ) : (
-              departmentBreakdown.map((dept) => (
-                <div key={dept.name}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{dept.name}</span>
-                    <span style={{ fontFamily: 'monospace', color: 'var(--accent-primary)', fontWeight: 700 }}>
-                      {dept.count} equipos ({dept.pct}%)
-                    </span>
-                  </div>
-                  <div style={{ width: '100%', height: '6px', borderRadius: '3px', backgroundColor: 'rgba(148, 163, 184, 0.12)', overflow: 'hidden' }}>
-                    <div style={{ width: `${dept.pct}%`, height: '100%', backgroundColor: 'var(--accent-primary)', borderRadius: '3px' }} />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 5. TELEMETRÍA DE HARDWARE Y SISTEMAS OPERATIVOS */}
-      <div 
-        className="acrylic-card"
-        style={{
-          padding: '18px 20px',
-          borderRadius: '14px',
-          border: '1px solid var(--border-acrylic)',
-          boxShadow: '0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <HardDrive size={17} color="var(--accent-secondary)" />
-            <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-              Distribución de Plataformas y Sistemas Operativos
-            </h4>
-          </div>
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            Detección automática por telemetría
-          </span>
-        </div>
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: '10px'
-        }}>
-          {osBreakdown.map((os) => (
-            <div
-              key={os.name}
-              style={{
-                padding: '10px 14px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-canvas-subtle)',
-                border: '1px solid var(--border-acrylic)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between'
-              }}
-            >
-              <div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                  {os.name}
-                </div>
-                <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
-                  {os.pct}% de la flota
-                </div>
-              </div>
-              <span style={{
-                fontSize: '1.05rem',
-                fontWeight: 800,
-                fontFamily: 'monospace',
-                color: 'var(--accent-secondary)'
-              }}>
-                {os.count}
-              </span>
-            </div>
-          ))}
-        </div>
+        <TopBarsCard
+          title="Equipos por Departamento & Área"
+          rightLabel={`${departmentBreakdown.length} áreas`}
+          items={departmentBreakdown.map(d => ({
+            id: d.name,
+            label: d.name,
+            count: d.count,
+            color: '#8b5cf6'
+          }))}
+          onSelectItem={() => onFilterByType('all')}
+        />
+        <TopBarsCard
+          title="Sistemas Operativos Detectados"
+          rightLabel={`${osBreakdown.length} plataformas`}
+          items={osBreakdown.map(os => ({
+            id: os.name,
+            label: os.name,
+            count: os.count,
+            color: '#38bdf8'
+          }))}
+          onSelectItem={() => onFilterByType('all')}
+        />
       </div>
 
     </div>
