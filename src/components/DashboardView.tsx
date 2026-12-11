@@ -20,6 +20,12 @@ import {
   HardDrive
 } from 'lucide-react';
 import type { Device, SystemStats, AuditLog, SupportTicket } from '../types';
+import {
+  KpiMiniCard,
+  InteractiveDonutCard,
+  WeeklyActivityCard,
+  TopBarsCard
+} from './InteractiveCharts';
 
 interface DashboardViewProps {
   stats: SystemStats;
@@ -165,6 +171,88 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }).length;
   }, [devices]);
 
+  const fleetStateSegments = useMemo(() => {
+    let onlineOrInstalled = 0;
+    let custody = 0;
+    let maintenance = 0;
+    let baja = 0;
+    devices.forEach(d => {
+      const st = (d.status || '').toLowerCase();
+      if (st === 'custodia') custody += 1;
+      else if (st === 'maintenance' || st === 'mantenimiento') maintenance += 1;
+      else if (st === 'baja') baja += 1;
+      else onlineOrInstalled += 1;
+    });
+    return [
+      { id: 'all', label: 'Operativos / Instalados', count: onlineOrInstalled, color: '#10b981' },
+      { id: 'custodia', label: 'Custodia / Stock TI', count: custody, color: '#f59e0b' },
+      { id: 'maintenance', label: 'En Mantenimiento', count: maintenance, color: '#38bdf8' },
+      { id: 'baja', label: 'Dados de Baja', count: baja, color: '#ef4444' }
+    ];
+  }, [devices]);
+
+  const weeklyActivity = useMemo(() => {
+    const dayLabels = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
+    const orderedDays = [1, 2, 3, 4, 5, 6, 0]; // LUN..DOM
+    const todayDow = new Date().getDay();
+    const counts: Record<number, { logs: number; tickets: number; audits: number }> = {
+      0: { logs: 0, tickets: 0, audits: 0 },
+      1: { logs: 0, tickets: 0, audits: 0 },
+      2: { logs: 0, tickets: 0, audits: 0 },
+      3: { logs: 0, tickets: 0, audits: 0 },
+      4: { logs: 0, tickets: 0, audits: 0 },
+      5: { logs: 0, tickets: 0, audits: 0 },
+      6: { logs: 0, tickets: 0, audits: 0 }
+    };
+    logs.forEach(l => {
+      const dt = new Date(l.timestamp);
+      if (!isNaN(dt.getTime())) counts[dt.getDay()].logs += 1;
+    });
+    tickets.forEach(t => {
+      const dt = new Date(t.createdAt);
+      if (!isNaN(dt.getTime())) counts[dt.getDay()].tickets += 1;
+    });
+    devices.forEach(d => {
+      if (!d.lastAuditDate) return;
+      const dt = new Date(d.lastAuditDate);
+      if (!isNaN(dt.getTime())) counts[dt.getDay()].audits += 1;
+    });
+    return orderedDays.map(dow => {
+      const c = counts[dow];
+      const totalDay = c.logs + c.tickets + c.audits;
+      return {
+        day: dayLabels[dow],
+        count: totalDay,
+        isToday: dow === todayDow,
+        detail: `${dayLabels[dow]}: ${c.audits} auditorías • ${c.tickets} tickets • ${c.logs} eventos`
+      };
+    });
+  }, [logs, tickets, devices]);
+
+  const weeklyTotalEvents = useMemo(
+    () => weeklyActivity.reduce((acc, d) => acc + d.count, 0),
+    [weeklyActivity]
+  );
+
+  const topRequirementBars = useMemo(() => {
+    if (categoryStats.length > 0) {
+      return categoryStats.slice(0, 6).map(c => ({
+        id: c.category,
+        label: c.category,
+        count: c.count,
+        color: '#f59e0b'
+      }));
+    }
+    return [
+      { id: 'pc', label: 'PCs Escritorio', count: stats.pcCount, color: '#f59e0b' },
+      { id: 'laptop', label: 'Laptops', count: stats.laptopCount, color: '#f59e0b' },
+      { id: 'component', label: 'Componentes PC', count: componentCount, color: '#f59e0b' },
+      { id: 'server', label: 'Servidores', count: stats.serverCount, color: '#f59e0b' },
+      { id: 'printer', label: 'Impresoras', count: stats.printerCount, color: '#f59e0b' },
+      { id: 'network', label: 'Red & Telecom', count: stats.networkCount, color: '#f59e0b' }
+    ];
+  }, [categoryStats, stats, componentCount]);
+
   const categories = [
     { id: 'pc', label: 'Computadoras PC', count: stats.pcCount, icon: Monitor, color: 'var(--accent-primary)' },
     { id: 'laptop', label: 'Laptops Móviles', count: stats.laptopCount, icon: Laptop, color: 'var(--accent-cyan)' },
@@ -175,8 +263,98 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-      
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+
+      {/* 0. BARRA DE KPIs COMPACTOS ANIMADOS */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+        gap: '12px'
+      }}>
+        <KpiMiniCard
+          label="Disponibilidad"
+          value={`${uptimeRate}%`}
+          subLabel={`${stats.onlineCount}/${stats.totalDevices}`}
+          accentColor="#f59e0b"
+          progress={uptimeRate}
+          onClick={() => onNavigateToCategory('all')}
+          delayMs={0}
+        />
+        <KpiMiniCard
+          label="En Línea"
+          value={stats.onlineCount}
+          subLabel={`${uptimeRate}% del total`}
+          accentColor="#10b981"
+          progress={uptimeRate}
+          onClick={() => onNavigateToCategory('all')}
+          delayMs={45}
+        />
+        <KpiMiniCard
+          label="Tickets Activos"
+          value={`${openTickets} / ${totalTickets}`}
+          subLabel={`${resolvedTickets} resueltos`}
+          accentColor="#f97316"
+          progress={resolutionRate}
+          delayMs={90}
+        />
+        <KpiMiniCard
+          label="Auditorías 30D"
+          value={auditMetrics.audited}
+          subLabel={`${auditMetrics.percent}% al día`}
+          accentColor="#0ea5e9"
+          progress={auditMetrics.percent}
+          onClick={() => onNavigateToCategory('all')}
+          delayMs={135}
+        />
+        <KpiMiniCard
+          label="Componentes PC"
+          value={componentCount}
+          subLabel="Hardware inventariado"
+          accentColor="#a855f7"
+          progress={stats.totalDevices > 0 ? Math.min(100, Math.round((componentCount / stats.totalDevices) * 100)) : 0}
+          onClick={() => onNavigateToCategory('component')}
+          delayMs={180}
+        />
+        <KpiMiniCard
+          label="Parque Total"
+          value={stats.totalDevices}
+          subLabel={`${stats.pcCount} PCs • ${stats.laptopCount} Laptops`}
+          accentColor="#64748b"
+          progress={100}
+          onClick={() => onNavigateToCategory('all')}
+          delayMs={225}
+        />
+      </div>
+
+      {/* 0.5 FILA ANALÍTICA INTERACTIVA (DONUT + ACTIVIDAD SEMANAL + TOP) */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+        gap: '14px'
+      }}>
+        <InteractiveDonutCard
+          title="Estados de Flota"
+          rightLabel={`${devices.length} activos`}
+          centerLabel="Operativos"
+          centerPct={devices.length > 0 ? Math.round(((fleetStateSegments[0]?.count || 0) / devices.length) * 100) : 100}
+          segments={fleetStateSegments}
+          onSelectSegment={(id) => onNavigateToCategory(id === 'all' ? 'all' : 'all')}
+        />
+        <WeeklyActivityCard
+          title="Actividad Semanal"
+          rightLabel={`${weeklyTotalEvents} eventos`}
+          days={weeklyActivity}
+        />
+        <TopBarsCard
+          title={categoryStats.length > 0 ? 'Top Requerimientos' : 'Top Categorías'}
+          rightLabel={`${topRequirementBars.length} categorías`}
+          items={topRequirementBars}
+          onSelectItem={(id) => {
+            if (!categoryStats.length) onNavigateToCategory(id);
+          }}
+        />
+      </div>
+
       {/* 1. EXECUTIVE COMMAND HERO (Zero Empty Space on Tablet) */}
       <div className="dashboard-hero-grid">
         {/* CARD 1: Disponibilidad y Estado de Red */}

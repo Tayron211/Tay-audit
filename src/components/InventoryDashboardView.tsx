@@ -20,6 +20,12 @@ import {
   Projector
 } from 'lucide-react';
 import type { Device, DeviceType, SystemStats } from '../types';
+import {
+  KpiMiniCard,
+  InteractiveDonutCard,
+  WeeklyActivityCard,
+  TopBarsCard
+} from './InteractiveCharts';
 
 interface InventoryDashboardViewProps {
   devices: Device[];
@@ -393,9 +399,131 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
     typeMetrics.other
   ];
 
+  const weeklyInventoryDays = useMemo(() => {
+    const dayLabels = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
+    const ordered = [1, 2, 3, 4, 5, 6, 0];
+    const todayDow = new Date().getDay();
+    const counts = [0, 0, 0, 0, 0, 0, 0];
+    devices.forEach(d => {
+      if (!d.lastAuditDate) return;
+      const dt = new Date(d.lastAuditDate);
+      if (!isNaN(dt.getTime())) counts[dt.getDay()] += 1;
+    });
+    return ordered.map(dow => ({
+      day: dayLabels[dow],
+      count: counts[dow],
+      isToday: dow === todayDow,
+      detail: `${dayLabels[dow]}: ${counts[dow]} equipos inventariados`
+    }));
+  }, [devices]);
+
+  const weeklyInventoryTotal = useMemo(
+    () => weeklyInventoryDays.reduce((acc, d) => acc + d.count, 0),
+    [weeklyInventoryDays]
+  );
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-      
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+
+      {/* 0. BARRA DE KPIs COMPACTOS ANIMADOS */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+        gap: '12px'
+      }}>
+        <KpiMiniCard
+          label="Instalados"
+          value={`${statusOverview.installedPct}%`}
+          subLabel={`${statusOverview.installed}/${total}`}
+          accentColor="#10b981"
+          progress={statusOverview.installedPct}
+          onClick={() => onFilterByType('all')}
+          delayMs={0}
+        />
+        <KpiMiniCard
+          label="PCs Escritorio"
+          value={typeMetrics.pc.count}
+          subLabel={`${typeMetrics.pc.pct}% flota`}
+          accentColor="#8b5cf6"
+          progress={typeMetrics.pc.pct}
+          onClick={() => onFilterByType('pc')}
+          delayMs={45}
+        />
+        <KpiMiniCard
+          label="Laptops"
+          value={typeMetrics.laptop.count}
+          subLabel={`${typeMetrics.laptop.pct}% flota`}
+          accentColor="#0ea5e9"
+          progress={typeMetrics.laptop.pct}
+          onClick={() => onFilterByType('laptop')}
+          delayMs={90}
+        />
+        <KpiMiniCard
+          label="Componentes PC"
+          value={typeMetrics.component.count}
+          subLabel={`${typeMetrics.component.pct}% hardware`}
+          accentColor="#eab308"
+          progress={typeMetrics.component.pct}
+          onClick={() => onFilterByType('component')}
+          delayMs={135}
+        />
+        <KpiMiniCard
+          label="Custodia / Mant."
+          value={`${statusOverview.custody} / ${statusOverview.maintenance}`}
+          subLabel={`${statusOverview.baja} de baja`}
+          accentColor="#f59e0b"
+          progress={total > 0 ? Math.min(100, Math.round(((statusOverview.custody + statusOverview.maintenance) / total) * 100)) : 0}
+          onClick={() => onFilterByType('all')}
+          delayMs={180}
+        />
+        <KpiMiniCard
+          label="Activos Totales"
+          value={total}
+          subLabel={`${locationBreakdown.length} ubicaciones`}
+          accentColor="#64748b"
+          progress={100}
+          onClick={() => onFilterByType('all')}
+          delayMs={225}
+        />
+      </div>
+
+      {/* 0.5 FILA ANALÍTICA INTERACTIVA */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+        gap: '14px'
+      }}>
+        <InteractiveDonutCard
+          title="Estados de Inventario"
+          rightLabel={`${total} activos`}
+          centerLabel="Instalados"
+          centerPct={statusOverview.installedPct}
+          segments={[
+            { id: 'all', label: 'Instalados / En Uso', count: statusOverview.installed, color: '#10b981' },
+            { id: 'custodia', label: 'En Custodia / Stock', count: statusOverview.custody, color: '#f59e0b' },
+            { id: 'maintenance', label: 'Mantenimiento', count: statusOverview.maintenance, color: '#38bdf8' },
+            { id: 'baja', label: 'Dados de Baja', count: statusOverview.baja, color: '#ef4444' }
+          ]}
+          onSelectSegment={() => onFilterByType('all')}
+        />
+        <WeeklyActivityCard
+          title="Levantamientos Semanales"
+          rightLabel={`${weeklyInventoryTotal} equipos`}
+          days={weeklyInventoryDays}
+        />
+        <TopBarsCard
+          title="Top Ubicaciones"
+          rightLabel={`${locationBreakdown.length} sedes`}
+          items={locationBreakdown.slice(0, 6).map(loc => ({
+            id: loc.name,
+            label: loc.name,
+            count: loc.count,
+            color: '#f59e0b'
+          }))}
+          onSelectItem={() => onFilterByType('all')}
+        />
+      </div>
+
       {/* 1. SECCIÓN DE CABECERA: RESUMEN EJECUTIVO DE ACTIVOS */}
       <div 
         className="acrylic-card"

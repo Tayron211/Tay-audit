@@ -1,0 +1,628 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+
+export interface KpiMiniCardProps {
+  label: string;
+  value: string | number;
+  subLabel?: string;
+  accentColor: string;
+  progress?: number; // 0..100
+  onClick?: () => void;
+  delayMs?: number;
+}
+
+export const KpiMiniCard: React.FC<KpiMiniCardProps> = ({
+  label,
+  value,
+  subLabel,
+  accentColor,
+  progress = 100,
+  onClick,
+  delayMs = 0
+}) => {
+  const [mounted, setMounted] = useState(false);
+  const [hovered, setHovered] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setMounted(true), 20 + delayMs);
+    return () => clearTimeout(t);
+  }, [delayMs]);
+
+  const pct = Math.max(0, Math.min(100, progress));
+
+  return (
+    <div
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        padding: '13px 15px 11px',
+        borderRadius: '13px',
+        background: `linear-gradient(145deg, ${accentColor}12 0%, var(--bg-acrylic-card) 78%)`,
+        border: `1.25px solid ${hovered ? accentColor : `${accentColor}42`}`,
+        boxShadow: hovered
+          ? `0 10px 24px -8px ${accentColor}40, inset 0 1px 0 rgba(255,255,255,0.08)`
+          : '0 2px 10px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.05)',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        gap: '8px',
+        cursor: onClick ? 'pointer' : 'default',
+        transform: mounted
+          ? hovered
+            ? 'translateY(-3px)'
+            : 'translateY(0)'
+          : 'translateY(8px)',
+        opacity: mounted ? 1 : 0,
+        transition: 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease, border-color 0.2s ease, box-shadow 0.2s ease',
+        minWidth: 0
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+        <span style={{
+          fontSize: '0.67rem',
+          fontWeight: 800,
+          letterSpacing: '0.05em',
+          textTransform: 'uppercase',
+          color: accentColor,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis'
+        }}>
+          {label}
+        </span>
+        {onClick && (
+          <ArrowUpRight
+            size={13}
+            color={accentColor}
+            style={{
+              flexShrink: 0,
+              opacity: hovered ? 1 : 0.7,
+              transform: hovered ? 'translate(1px, -1px)' : 'none',
+              transition: 'transform 0.2s ease, opacity 0.2s ease'
+            }}
+          />
+        )}
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+        <span style={{
+          fontSize: '1.48rem',
+          fontWeight: 900,
+          lineHeight: 1,
+          color: 'var(--text-primary)',
+          fontFamily: "'Space Grotesk', 'JetBrains Mono', sans-serif"
+        }}>
+          {value}
+        </span>
+        {subLabel && (
+          <span style={{
+            fontSize: '0.70rem',
+            fontWeight: 600,
+            color: 'var(--text-secondary)',
+            whiteSpace: 'nowrap'
+          }}>
+            {subLabel}
+          </span>
+        )}
+      </div>
+
+      <div style={{
+        width: '100%',
+        height: '3.5px',
+        borderRadius: '999px',
+        backgroundColor: `${accentColor}1f`,
+        overflow: 'hidden'
+      }}>
+        <div style={{
+          height: '100%',
+          width: mounted ? `${pct}%` : '0%',
+          backgroundColor: accentColor,
+          borderRadius: '999px',
+          transition: 'width 0.75s cubic-bezier(0.16, 1, 0.3, 1)'
+        }} />
+      </div>
+    </div>
+  );
+};
+
+export interface DonutSegment {
+  id: string;
+  label: string;
+  count: number;
+  color: string;
+}
+
+interface InteractiveDonutCardProps {
+  title: string;
+  rightLabel: string;
+  centerLabel: string;
+  centerPct: number;
+  segments: DonutSegment[];
+  onSelectSegment?: (id: string) => void;
+}
+
+export const InteractiveDonutCard: React.FC<InteractiveDonutCardProps> = ({
+  title,
+  rightLabel,
+  centerLabel,
+  centerPct,
+  segments,
+  onSelectSegment
+}) => {
+  const [mounted, setMounted] = useState(false);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const total = segments.reduce((acc, s) => acc + s.count, 0);
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+
+  let cumulativePct = 0;
+  const computed = segments.map(seg => {
+    const pct = total > 0 ? (seg.count / total) * 100 : 0;
+    const startPct = cumulativePct;
+    cumulativePct += pct;
+    return {
+      ...seg,
+      pct: Math.round(pct),
+      rawPct: pct,
+      startPct
+    };
+  });
+
+  const activeSeg = hoveredId ? computed.find(s => s.id === hoveredId) : null;
+  const displayPct = activeSeg ? activeSeg.pct : centerPct;
+  const displayLabel = activeSeg ? activeSeg.label : centerLabel;
+
+  return (
+    <div
+      className="acrylic-card"
+      style={{
+        padding: '18px 20px',
+        borderRadius: '14px',
+        border: '1px solid var(--border-acrylic)',
+        boxShadow: '0 4px 18px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '14px'
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <span style={{
+          fontSize: '0.73rem',
+          fontWeight: 800,
+          letterSpacing: '0.05em',
+          color: 'var(--text-primary)',
+          textTransform: 'uppercase'
+        }}>
+          {title}
+        </span>
+        <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+          {rightLabel}
+        </span>
+      </div>
+
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '18px',
+        flexWrap: 'wrap'
+      }}>
+        {/* SVG Donut Ring */}
+        <div style={{ position: 'relative', width: '116px', height: '116px', flexShrink: 0 }}>
+          <svg viewBox="0 0 116 116" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
+            <circle
+              cx="58"
+              cy="58"
+              r={radius}
+              fill="none"
+              stroke="var(--border-acrylic)"
+              strokeWidth="12"
+            />
+            {total > 0 && computed.map(seg => {
+              if (seg.count <= 0) return null;
+              const dashLen = (seg.rawPct / 100) * circumference;
+              const gapOffset = -((seg.startPct / 100) * circumference);
+              const isHov = hoveredId === seg.id;
+              return (
+                <circle
+                  key={seg.id}
+                  cx="58"
+                  cy="58"
+                  r={radius}
+                  fill="none"
+                  stroke={seg.color}
+                  strokeWidth={isHov ? 15 : 12}
+                  strokeDasharray={mounted ? `${Math.max(2, dashLen - 1.5)} ${circumference}` : `0 ${circumference}`}
+                  strokeDashoffset={gapOffset}
+                  strokeLinecap="round"
+                  style={{
+                    cursor: onSelectSegment ? 'pointer' : 'default',
+                    opacity: hoveredId && !isHov ? 0.45 : 1,
+                    transition: 'stroke-dasharray 0.75s cubic-bezier(0.16, 1, 0.3, 1), stroke-width 0.2s ease, opacity 0.2s ease'
+                  }}
+                  onMouseEnter={() => setHoveredId(seg.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  onClick={() => onSelectSegment?.(seg.id)}
+                />
+              );
+            })}
+          </svg>
+          <div style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+            textAlign: 'center',
+            padding: '0 10px'
+          }}>
+            <span style={{
+              fontSize: '1.25rem',
+              fontWeight: 900,
+              color: activeSeg ? activeSeg.color : 'var(--text-primary)',
+              fontFamily: "'Space Grotesk', 'JetBrains Mono', sans-serif",
+              lineHeight: 1.05
+            }}>
+              {displayPct}%
+            </span>
+            <span style={{
+              fontSize: '0.56rem',
+              fontWeight: 800,
+              color: 'var(--text-muted)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              marginTop: '3px',
+              maxWidth: '72px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap'
+            }}>
+              {displayLabel}
+            </span>
+          </div>
+        </div>
+
+        {/* Interactive Legend */}
+        <div style={{ flex: 1, minWidth: '160px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          {computed.map(seg => {
+            const isHov = hoveredId === seg.id;
+            return (
+              <div
+                key={seg.id}
+                onMouseEnter={() => setHoveredId(seg.id)}
+                onMouseLeave={() => setHoveredId(null)}
+                onClick={() => onSelectSegment?.(seg.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '5px 8px',
+                  borderRadius: '8px',
+                  backgroundColor: isHov ? `${seg.color}16` : 'transparent',
+                  borderBottom: '1px solid var(--border-acrylic)',
+                  cursor: onSelectSegment ? 'pointer' : 'default',
+                  transition: 'background-color 0.18s ease, transform 0.18s ease',
+                  transform: isHov ? 'translateX(3px)' : 'none'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <span style={{
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: '50%',
+                    backgroundColor: seg.color,
+                    boxShadow: isHov ? `0 0 8px ${seg.color}` : 'none',
+                    flexShrink: 0
+                  }} />
+                  <span style={{
+                    fontSize: '0.76rem',
+                    fontWeight: isHov ? 700 : 600,
+                    color: 'var(--text-primary)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}>
+                    {seg.label}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0, fontFamily: 'JetBrains Mono, monospace' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {seg.count}
+                  </span>
+                  <span style={{ fontSize: '0.71rem', color: 'var(--text-muted)', minWidth: '30px', textAlign: 'right' }}>
+                    {seg.pct}%
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export interface WeeklyBarItem {
+  day: string;
+  count: number;
+  isToday?: boolean;
+  detail?: string;
+}
+
+interface WeeklyActivityCardProps {
+  title: string;
+  rightLabel: string;
+  days: WeeklyBarItem[];
+}
+
+export const WeeklyActivityCard: React.FC<WeeklyActivityCardProps> = ({
+  title,
+  rightLabel,
+  days
+}) => {
+  const [mounted, setMounted] = useState(false);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const maxVal = Math.max(1, ...days.map(d => d.count));
+
+  return (
+    <div
+      className="acrylic-card"
+      style={{
+        padding: '18px 20px',
+        borderRadius: '14px',
+        border: '1px solid var(--border-acrylic)',
+        boxShadow: '0 4px 18px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        gap: '14px'
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <span style={{
+          fontSize: '0.73rem',
+          fontWeight: 800,
+          letterSpacing: '0.05em',
+          color: 'var(--text-primary)',
+          textTransform: 'uppercase'
+        }}>
+          {title}
+        </span>
+        <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+          {rightLabel}
+        </span>
+      </div>
+
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
+        gap: '10px',
+        alignItems: 'end',
+        height: '132px',
+        paddingTop: '14px'
+      }}>
+        {days.map((d, idx) => {
+          const pct = d.count > 0 ? Math.max(12, Math.round((d.count / maxVal) * 100)) : 8;
+          const isHov = hoveredIdx === idx;
+          const barColor = d.isToday
+            ? '#f59e0b'
+            : d.count > 0
+              ? '#10b981'
+              : 'rgba(148, 163, 184, 0.25)';
+
+          return (
+            <div
+              key={d.day}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              title={d.detail || `${d.day}: ${d.count}`}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '6px',
+                height: '100%',
+                position: 'relative',
+                cursor: 'default'
+              }}
+            >
+              <span style={{
+                fontSize: '0.69rem',
+                fontWeight: d.isToday || isHov ? 800 : 600,
+                color: d.isToday ? '#f59e0b' : isHov ? 'var(--text-primary)' : 'var(--text-muted)',
+                fontFamily: 'JetBrains Mono, monospace',
+                transition: 'color 0.2s ease, transform 0.2s ease',
+                transform: isHov ? 'translateY(-2px)' : 'none'
+              }}>
+                {d.count}
+              </span>
+
+              <div style={{
+                flex: 1,
+                width: '100%',
+                maxWidth: '30px',
+                borderRadius: '8px',
+                backgroundColor: 'var(--bg-canvas-subtle)',
+                border: '1px solid var(--border-acrylic)',
+                display: 'flex',
+                alignItems: 'flex-end',
+                overflow: 'hidden',
+                padding: '2px',
+                boxSizing: 'border-box'
+              }}>
+                <div style={{
+                  width: '100%',
+                  height: mounted ? `${pct}%` : '0%',
+                  borderRadius: '6px',
+                  backgroundColor: barColor,
+                  boxShadow: isHov ? `0 0 12px ${barColor}66` : 'none',
+                  filter: isHov ? 'brightness(1.12)' : 'none',
+                  transition: `height 0.65s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 45}ms, filter 0.2s ease, box-shadow 0.2s ease`
+                }} />
+              </div>
+
+              <span style={{
+                fontSize: '0.66rem',
+                fontWeight: d.isToday ? 800 : 700,
+                color: d.isToday ? '#f59e0b' : 'var(--text-muted)',
+                letterSpacing: '0.03em'
+              }}>
+                {d.day}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+export interface TopBarItem {
+  id: string;
+  label: string;
+  count: number;
+  color?: string;
+}
+
+interface TopBarsCardProps {
+  title: string;
+  rightLabel: string;
+  items: TopBarItem[];
+  defaultColor?: string;
+  onSelectItem?: (id: string) => void;
+}
+
+export const TopBarsCard: React.FC<TopBarsCardProps> = ({
+  title,
+  rightLabel,
+  items,
+  defaultColor = '#f59e0b',
+  onSelectItem
+}) => {
+  const [mounted, setMounted] = useState(false);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const maxCount = Math.max(1, ...items.map(i => i.count));
+
+  return (
+    <div
+      className="acrylic-card"
+      style={{
+        padding: '18px 20px',
+        borderRadius: '14px',
+        border: '1px solid var(--border-acrylic)',
+        boxShadow: '0 4px 18px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '14px'
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <span style={{
+          fontSize: '0.73rem',
+          fontWeight: 800,
+          letterSpacing: '0.05em',
+          color: 'var(--text-primary)',
+          textTransform: 'uppercase'
+        }}>
+          {title}
+        </span>
+        <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+          {rightLabel}
+        </span>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+        {items.length === 0 ? (
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '20px 0', textAlign: 'center' }}>
+            Sin registros disponibles todavía
+          </div>
+        ) : (
+          items.map((item, idx) => {
+            const pct = item.count > 0 ? Math.max(8, Math.round((item.count / maxCount) * 100)) : 4;
+            const barColor = item.color || defaultColor;
+            const isHov = hoveredId === item.id;
+
+            return (
+              <div
+                key={item.id}
+                onMouseEnter={() => setHoveredId(item.id)}
+                onMouseLeave={() => setHoveredId(null)}
+                onClick={() => onSelectItem?.(item.id)}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(95px, 1.2fr) 1.5fr auto',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '2px 4px',
+                  borderRadius: '6px',
+                  cursor: onSelectItem ? 'pointer' : 'default',
+                  backgroundColor: isHov ? 'var(--bg-canvas-subtle)' : 'transparent',
+                  transition: 'background-color 0.15s ease'
+                }}
+              >
+                <span style={{
+                  fontSize: '0.75rem',
+                  fontWeight: isHov ? 700 : 600,
+                  color: 'var(--text-primary)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis'
+                }}>
+                  {item.label}
+                </span>
+
+                <div style={{
+                  width: '100%',
+                  height: '7px',
+                  borderRadius: '999px',
+                  backgroundColor: 'var(--bg-canvas-subtle)',
+                  overflow: 'hidden'
+                }}>
+                  <div style={{
+                    height: '100%',
+                    width: mounted ? `${pct}%` : '0%',
+                    borderRadius: '999px',
+                    backgroundColor: barColor,
+                    filter: isHov ? 'brightness(1.15)' : 'none',
+                    transition: `width 0.7s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 55}ms, filter 0.2s ease`
+                  }} />
+                </div>
+
+                <span style={{
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  color: isHov ? barColor : 'var(--text-secondary)',
+                  fontFamily: 'JetBrains Mono, monospace',
+                  minWidth: '24px',
+                  textAlign: 'right'
+                }}>
+                  {item.count}
+                </span>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+};
