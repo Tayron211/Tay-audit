@@ -179,6 +179,34 @@ export const InteractiveDonutCard: React.FC<InteractiveDonutCardProps> = ({
   const displayPct = activeSeg ? activeSeg.pct : centerPct;
   const displayLabel = activeSeg ? activeSeg.label : centerLabel;
 
+  const [animatedPct, setAnimatedPct] = useState<number>(centerPct);
+  const animatedPctRef = React.useRef<number>(centerPct);
+
+  useEffect(() => {
+    const from = animatedPctRef.current;
+    const to = displayPct;
+    if (from === to) return;
+    const duration = 260;
+    const start = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const next = Math.round(from + (to - from) * eased);
+      animatedPctRef.current = next;
+      setAnimatedPct(next);
+      if (t < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        animatedPctRef.current = to;
+        setAnimatedPct(to);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [displayPct]);
+
   return (
     <div
       className="acrylic-card"
@@ -214,15 +242,23 @@ export const InteractiveDonutCard: React.FC<InteractiveDonutCardProps> = ({
         flexWrap: 'wrap'
       }}>
         {/* SVG Donut Ring */}
-        <div style={{ position: 'relative', width: '116px', height: '116px', flexShrink: 0 }}>
-          <svg viewBox="0 0 116 116" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
+        <div style={{
+          position: 'relative',
+          width: '116px',
+          height: '116px',
+          flexShrink: 0,
+          transform: hoveredId ? 'scale(1.05)' : 'scale(1)',
+          transition: 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
+        }}>
+          <svg viewBox="0 0 116 116" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)', overflow: 'visible' }}>
             <circle
               cx="58"
               cy="58"
               r={radius}
               fill="none"
-              stroke="var(--border-acrylic)"
-              strokeWidth="12"
+              stroke={activeSeg && activeSeg.count === 0 ? `${activeSeg.color}44` : 'var(--border-acrylic)'}
+              strokeWidth={activeSeg && activeSeg.count === 0 ? 14 : 12}
+              style={{ transition: 'stroke 0.22s ease, stroke-width 0.22s ease' }}
             />
             {total > 0 && computed.map(seg => {
               if (seg.count <= 0) return null;
@@ -237,14 +273,15 @@ export const InteractiveDonutCard: React.FC<InteractiveDonutCardProps> = ({
                   r={radius}
                   fill="none"
                   stroke={seg.color}
-                  strokeWidth={isHov ? 15 : 12}
+                  strokeWidth={isHov ? 16 : 12}
                   strokeDasharray={mounted ? `${Math.max(2, dashLen - 1.5)} ${circumference}` : `0 ${circumference}`}
                   strokeDashoffset={gapOffset}
                   strokeLinecap="round"
                   style={{
                     cursor: onSelectSegment ? 'pointer' : 'default',
-                    opacity: hoveredId && !isHov ? 0.45 : 1,
-                    transition: 'stroke-dasharray 0.75s cubic-bezier(0.16, 1, 0.3, 1), stroke-width 0.2s ease, opacity 0.2s ease'
+                    opacity: hoveredId && !isHov ? 0.38 : 1,
+                    filter: isHov ? `drop-shadow(0 0 7px ${seg.color}88)` : 'none',
+                    transition: 'stroke-dasharray 0.75s cubic-bezier(0.16, 1, 0.3, 1), stroke-width 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, filter 0.22s ease'
                   }}
                   onMouseEnter={() => setHoveredId(seg.id)}
                   onMouseLeave={() => setHoveredId(null)}
@@ -262,28 +299,32 @@ export const InteractiveDonutCard: React.FC<InteractiveDonutCardProps> = ({
             justifyContent: 'center',
             pointerEvents: 'none',
             textAlign: 'center',
-            padding: '0 10px'
+            padding: '0 10px',
+            transform: hoveredId ? 'scale(1.06)' : 'scale(1)',
+            transition: 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)'
           }}>
             <span style={{
               fontSize: '1.25rem',
               fontWeight: 900,
               color: activeSeg ? activeSeg.color : 'var(--text-primary)',
               fontFamily: "'Space Grotesk', 'JetBrains Mono', sans-serif",
-              lineHeight: 1.05
+              lineHeight: 1.05,
+              transition: 'color 0.2s ease'
             }}>
-              {displayPct}%
+              {animatedPct}%
             </span>
             <span style={{
               fontSize: '0.56rem',
               fontWeight: 800,
-              color: 'var(--text-muted)',
+              color: activeSeg ? activeSeg.color : 'var(--text-muted)',
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
               marginTop: '3px',
               maxWidth: '72px',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap'
+              whiteSpace: 'nowrap',
+              transition: 'color 0.2s ease'
             }}>
               {displayLabel}
             </span>
