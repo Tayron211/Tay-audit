@@ -1,17 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { 
   Monitor, 
-  Laptop, 
-  Server, 
-  Printer, 
-  Network, 
   FileSpreadsheet,
   Clock,
   User,
   AlertTriangle,
   BarChart3,
   Layers,
-  HardDrive,
   Sparkles,
   CheckCircle2
 } from 'lucide-react';
@@ -257,15 +252,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       { id: 'network', label: 'Red & Telecom', count: stats.networkCount, color: '#f59e0b' }
     ];
   }, [categoryStats, stats, componentCount]);
-
-  const categories = [
-    { id: 'pc', label: 'Computadoras PC', count: stats.pcCount, icon: Monitor, color: 'var(--accent-primary)' },
-    { id: 'laptop', label: 'Laptops Móviles', count: stats.laptopCount, icon: Laptop, color: 'var(--accent-cyan)' },
-    { id: 'server', label: 'Servidores & Datos', count: stats.serverCount, icon: Server, color: 'var(--accent-amber)' },
-    { id: 'printer', label: 'Impresoras Red', count: stats.printerCount, icon: Printer, color: 'var(--accent-secondary)' },
-    { id: 'network', label: 'Switches & Routers', count: stats.networkCount, icon: Network, color: 'var(--accent-rose)' },
-    { id: 'component', label: 'Componentes PC', count: componentCount, icon: HardDrive, color: '#eab308' },
-  ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -664,59 +650,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
       </div>
 
-      {/* 3. PARQUE POR CATEGORÍA DE EQUIPO (CLICK PARA FILTRAR) */}
-      <div>
-        <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-secondary)', marginBottom: '12px', letterSpacing: '0.03em' }}>
-          PARQUE POR CATEGORÍA DE EQUIPO (CLICK PARA FILTRAR)
-        </div>
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-          gap: '12px'
-        }}>
-          {categories.map((cat) => {
-            const Icon = cat.icon;
-            return (
-              <div
-                key={cat.id}
-                onClick={() => onNavigateToCategory(cat.id)}
-                className="acrylic-card"
-                style={{
-                  padding: '16px 18px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
-                  cursor: 'pointer',
-                  borderBottom: `2px solid ${cat.color}`
-                }}
-              >
-                <div style={{
-                  width: '42px',
-                  height: '42px',
-                  borderRadius: '10px',
-                  backgroundColor: 'var(--bg-canvas-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0
-                }}>
-                  <Icon size={20} color={cat.color} />
-                </div>
-
-                <div>
-                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'JetBrains Mono, monospace' }}>
-                    {cat.count}
-                  </div>
-                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                    {cat.label}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
 
       {/* 4. BITÁCORA DE ACTIVIDAD Y AUDITORÍA EN TIEMPO REAL */}
       <div className="acrylic-panel" style={{ padding: '20px 24px' }}>

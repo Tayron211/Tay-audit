@@ -8,7 +8,6 @@ import {
   Tv,
   Box,
   Layers,
-  ArrowRight,
   HardDrive,
   Volume2,
   Projector
@@ -778,13 +777,20 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
             {cardsList.map((item) => (
               <div
                 key={item.id}
+                onClick={() => onFilterByType(item.id)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  cursor: 'default',
-                  opacity: item.count > 0 ? 1 : 0.45
+                  cursor: 'pointer',
+                  padding: '3px 7px',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--bg-canvas-subtle)',
+                  border: '1px solid var(--border-acrylic)',
+                  opacity: item.count > 0 ? 1 : 0.5,
+                  transition: 'transform 0.15s ease, opacity 0.15s ease'
                 }}
+                title={`Filtrar lista por ${item.name}`}
               >
                 <span style={{
                   width: '8px',
@@ -805,175 +811,24 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
         </div>
       </div>
 
-      {/* 2. RECUADROS POR TIPO DE EQUIPO (Muestra Cuántos Equipos de Cada Tipo Hay) */}
-      <div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-          <h4 style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.01em' }}>
-            Desglose Específico por Tipo de Activo
-          </h4>
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            Haz clic en "Ver lista" para filtrar la tabla de equipos
-          </span>
-        </div>
 
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
-          gap: '14px'
-        }}>
-          {cardsList.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.id}
-                className="acrylic-card"
-                style={{
-                  padding: '16px 18px',
-                  borderRadius: '12px',
-                  border: '1px solid var(--border-acrylic)',
-                  boxShadow: '0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '12px',
-                  transition: 'transform 0.2s ease, box-shadow 0.2s ease'
-                }}
-              >
-                <div>
-                  {/* Encabezado del Tipo */}
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{
-                        width: '36px',
-                        height: '36px',
-                        borderRadius: '9px',
-                        backgroundColor: item.bgLight,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: item.color,
-                        flexShrink: 0
-                      }}>
-                        <Icon size={19} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2 }}>
-                          {item.name}
-                        </div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                          {item.desc}
-                        </div>
-                      </div>
-                    </div>
-
-                    <span style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                      padding: '2px 8px',
-                      borderRadius: '9999px',
-                      backgroundColor: item.bgLight,
-                      color: item.color,
-                      border: `1px solid ${item.borderLight}`,
-                      fontFamily: 'JetBrains Mono, monospace',
-                      whiteSpace: 'nowrap'
-                    }}>
-                      {item.pct}%
-                    </span>
-                  </div>
-
-                  {/* Conteo Grande y Destacado */}
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '8px' }}>
-                    <span style={{
-                      fontSize: '2.1rem',
-                      fontWeight: 800,
-                      fontFamily: 'JetBrains Mono, monospace',
-                      color: 'var(--text-primary)',
-                      lineHeight: 1
-                    }}>
-                      {item.count}
-                    </span>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                      equipos inventariados
-                    </span>
-                  </div>
-
-                  {/* Mini barra de porcentaje respecto a la flota total */}
-                  <div style={{
-                    width: '100%',
-                    height: '5px',
-                    borderRadius: '2.5px',
-                    backgroundColor: 'rgba(148, 163, 184, 0.12)',
-                    overflow: 'hidden',
-                    marginBottom: '10px'
-                  }}>
-                    <div style={{
-                      width: `${item.pct}%`,
-                      height: '100%',
-                      backgroundColor: item.color,
-                      borderRadius: '2.5px'
-                    }} />
-                  </div>
-
-                  {/* Resumen Limpio y Compacto de Disponibilidad */}
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    fontSize: '0.72rem',
-                    color: 'var(--text-secondary)',
-                    padding: '3px 0'
-                  }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-                      <span>{item.installed} operativos</span>
-                    </span>
-                    {item.custody > 0 && (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#f59e0b' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f59e0b' }} />
-                        <span>{item.custody} custodia</span>
-                      </span>
-                    )}
-                    {item.baja > 0 && (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#ef4444' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
-                        <span>{item.baja} baja</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Botón de Enlace Rápido al Listado con Alto Contraste */}
-                <button
-                  type="button"
-                  onClick={() => onFilterByType(item.id)}
-                  className="btn-flat"
-                  style={{
-                    width: '100%',
-                    justifyContent: 'center',
-                    padding: '7px 12px',
-                    fontSize: '0.74rem',
-                    fontWeight: 800,
-                    color: 'var(--text-primary)',
-                    borderColor: 'var(--border-acrylic)',
-                    backgroundColor: 'var(--bg-canvas-subtle)',
-                    marginTop: '4px'
-                  }}
-                >
-                  <span>Ver {item.count} en la lista</span>
-                  <ArrowRight size={13} color={item.color} />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 3. DISTRIBUCIÓN POR DEPARTAMENTO Y SISTEMAS OPERATIVOS (SIN REDUNDANCIA) */}
+      {/* 3. DISTRIBUCIÓN POR TIPO, DEPARTAMENTO Y SISTEMAS OPERATIVOS */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
         gap: '14px'
       }}>
+        <TopBarsCard
+          title="Desglose por Tipo de Activo"
+          rightLabel={`${cardsList.filter(c => c.count > 0).length} activos`}
+          items={cardsList.map(c => ({
+            id: c.id,
+            label: c.name.split('/')[0].trim(),
+            count: c.count,
+            color: c.color
+          }))}
+          onSelectItem={(id) => onFilterByType(id)}
+        />
         <TopBarsCard
           title="Equipos por Departamento & Área"
           rightLabel={`${departmentBreakdown.length} áreas`}
