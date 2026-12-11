@@ -20,7 +20,9 @@ import {
   KpiMiniCard,
   InteractiveDonutCard,
   WeeklyActivityCard,
-  TopBarsCard
+  TopBarsCard,
+  DayFilterBar,
+  matchesDayOfWeek
 } from './InteractiveCharts';
 
 interface DashboardViewProps {
@@ -43,6 +45,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSelectDevice
 }) => {
   const [activeReportTab, setActiveReportTab] = useState<'hostname' | 'user' | 'category'>('hostname');
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
   // 1. Audit Compliance Metrics (Replaces Total RAM)
   const auditMetrics = useMemo(() => {
@@ -167,12 +170,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }).length;
   }, [devices]);
 
+  const dayFilteredDevices = useMemo(
+    () => (selectedDay ? devices.filter(d => matchesDayOfWeek(d.lastAuditDate, selectedDay)) : devices),
+    [devices, selectedDay]
+  );
+
   const fleetStateSegments = useMemo(() => {
     let onlineOrInstalled = 0;
     let custody = 0;
     let maintenance = 0;
     let baja = 0;
-    devices.forEach(d => {
+    dayFilteredDevices.forEach(d => {
       const st = (d.status || '').toLowerCase();
       if (st === 'custodia') custody += 1;
       else if (st === 'maintenance' || st === 'mantenimiento') maintenance += 1;
@@ -185,7 +193,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       { id: 'maintenance', label: 'En Mantenimiento', count: maintenance, color: '#38bdf8' },
       { id: 'baja', label: 'Dados de Baja', count: baja, color: '#ef4444' }
     ];
-  }, [devices]);
+  }, [dayFilteredDevices]);
 
   const weeklyActivity = useMemo(() => {
     const dayLabels = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
@@ -219,8 +227,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return {
         day: dayLabels[dow],
         count: totalDay,
+        activeCount: c.audits + c.tickets,
         isToday: dow === todayDow,
-        detail: `${dayLabels[dow]}: ${c.audits} auditorías • ${c.tickets} tickets • ${c.logs} eventos`
+        detail: `${dayLabels[dow]} · ${totalDay} · ${c.audits} aud / ${c.tickets} tick`
       };
     });
   }, [logs, tickets, devices]);
@@ -259,7 +268,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+      {/* FILTRO INTERACTIVO POR DÍA DE LA SEMANA */}
+      <DayFilterBar selectedDay={selectedDay} onSelectDay={setSelectedDay} />
 
       {/* 0. BARRA DE KPIs COMPACTOS ANIMADOS */}
       <div style={{
@@ -329,10 +341,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         gap: '14px'
       }}>
         <InteractiveDonutCard
-          title="Estados de Flota"
-          rightLabel={`${devices.length} activos`}
+          title={selectedDay ? `Estados · ${selectedDay}` : 'Estados de Flota'}
+          rightLabel={`${dayFilteredDevices.length} activos`}
           centerLabel="Operativos"
-          centerPct={devices.length > 0 ? Math.round(((fleetStateSegments[0]?.count || 0) / devices.length) * 100) : 100}
+          centerPct={dayFilteredDevices.length > 0 ? Math.round(((fleetStateSegments[0]?.count || 0) / dayFilteredDevices.length) * 100) : 0}
           segments={fleetStateSegments}
           onSelectSegment={(id) => onNavigateToCategory(id === 'all' ? 'all' : 'all')}
         />
@@ -340,6 +352,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           title="Actividad Semanal"
           rightLabel={`${weeklyTotalEvents} eventos`}
           days={weeklyActivity}
+          selectedDay={selectedDay}
+          onSelectDay={(day) => setSelectedDay(prev => (prev === day ? null : day))}
         />
         <TopBarsCard
           title={categoryStats.length > 0 ? 'Top Requerimientos' : 'Top Categorías'}

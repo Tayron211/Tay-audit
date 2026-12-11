@@ -38,7 +38,9 @@ import {
   KpiMiniCard,
   InteractiveDonutCard,
   WeeklyActivityCard,
-  TopBarsCard
+  TopBarsCard,
+  DayFilterBar,
+  matchesDayOfWeek
 } from './InteractiveCharts';
 
 const TICKET_CATEGORY_OPTIONS: SelectOption[] = [
@@ -411,20 +413,42 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
     }
   }, [isTeaching]);
 
+  const [supportSelectedDay, setSupportSelectedDay] = useState<string | null>(null);
+
+  const dayFilteredTickets = useMemo(
+    () => (supportSelectedDay ? tickets.filter(t => matchesDayOfWeek(t.createdAt, supportSelectedDay)) : tickets),
+    [tickets, supportSelectedDay]
+  );
+
+  const dayTicketStates = useMemo(() => {
+    const total = dayFilteredTickets.length;
+    const abiertos = dayFilteredTickets.filter(t => t.status === 'abierto').length;
+    const enProgreso = dayFilteredTickets.filter(t => t.status === 'en_progreso').length;
+    const resueltos = dayFilteredTickets.filter(t => t.status === 'resuelto').length;
+    const pct = total > 0 ? Math.round((resueltos / total) * 100) : 0;
+    return { total, abiertos, enProgreso, resueltos, pct };
+  }, [dayFilteredTickets]);
+
   const weeklySupportDays = useMemo(() => {
     const dayLabels = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
     const ordered = [1, 2, 3, 4, 5, 6, 0];
     const todayDow = new Date().getDay();
     const counts = [0, 0, 0, 0, 0, 0, 0];
+    const resolved = [0, 0, 0, 0, 0, 0, 0];
     tickets.forEach(t => {
       const dt = new Date(t.createdAt);
-      if (!isNaN(dt.getTime())) counts[dt.getDay()] += 1;
+      if (!isNaN(dt.getTime())) {
+        const dow = dt.getDay();
+        counts[dow] += 1;
+        if (t.status === 'resuelto') resolved[dow] += 1;
+      }
     });
     return ordered.map(dow => ({
       day: dayLabels[dow],
       count: counts[dow],
+      activeCount: resolved[dow],
       isToday: dow === todayDow,
-      detail: `${dayLabels[dow]}: ${counts[dow]} tickets reportados`
+      detail: `${dayLabels[dow]} · ${counts[dow]} · ${resolved[dow]} resueltos`
     }));
   }, [tickets]);
 
@@ -975,7 +999,10 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
       >
         {/* VIEW 1: DEDICATED SUPPORT TI DASHBOARD */}
         {displayedSubTab === 'dashboard' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+            {/* FILTRO INTERACTIVO POR DÍA DE LA SEMANA */}
+            <DayFilterBar selectedDay={supportSelectedDay} onSelectDay={setSupportSelectedDay} />
 
             {/* BARRA DE KPIs COMPACTOS ANIMADOS */}
             <div style={{
@@ -1046,14 +1073,14 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
               gap: '14px'
             }}>
               <InteractiveDonutCard
-                title="Estados de Tickets"
-                rightLabel={`${supportMetrics.total} tickets`}
+                title={supportSelectedDay ? `Estados · ${supportSelectedDay}` : 'Estados de Tickets'}
+                rightLabel={`${dayTicketStates.total} tickets`}
                 centerLabel="Resueltos"
-                centerPct={supportMetrics.resolucionPct}
+                centerPct={dayTicketStates.pct}
                 segments={[
-                  { id: 'resuelto', label: 'Solucionados', count: supportMetrics.resueltos, color: '#10b981' },
-                  { id: 'en_progreso', label: 'En Proceso', count: supportMetrics.enProgreso, color: '#f59e0b' },
-                  { id: 'abierto', label: 'Abiertos', count: supportMetrics.abiertos, color: '#ef4444' }
+                  { id: 'resuelto', label: 'Solucionados', count: dayTicketStates.resueltos, color: '#10b981' },
+                  { id: 'en_progreso', label: 'En Proceso', count: dayTicketStates.enProgreso, color: '#f59e0b' },
+                  { id: 'abierto', label: 'Abiertos', count: dayTicketStates.abiertos, color: '#ef4444' }
                 ]}
                 onSelectSegment={() => selectSupportSubTab('tickets')}
               />
@@ -1061,6 +1088,8 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                 title="Incidencias Semanales"
                 rightLabel={`${supportMetrics.total} reportes`}
                 days={weeklySupportDays}
+                selectedDay={supportSelectedDay}
+                onSelectDay={(day) => setSupportSelectedDay(prev => (prev === day ? null : day))}
               />
               <TopBarsCard
                 title="Top Categorías de Falla"

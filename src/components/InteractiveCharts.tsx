@@ -230,8 +230,13 @@ export const InteractiveDonutCard: React.FC<InteractiveDonutCardProps> = ({
         }}>
           {title}
         </span>
-        <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-          {rightLabel}
+        <span style={{
+          fontSize: '0.72rem',
+          fontWeight: activeSeg ? 700 : 600,
+          color: activeSeg ? activeSeg.color : 'var(--text-muted)',
+          transition: 'color 0.18s ease'
+        }}>
+          {activeSeg ? `${activeSeg.label} · ${activeSeg.count}` : rightLabel}
         </span>
       </div>
 
@@ -394,6 +399,7 @@ export const InteractiveDonutCard: React.FC<InteractiveDonutCardProps> = ({
 export interface WeeklyBarItem {
   day: string;
   count: number;
+  activeCount?: number;
   isToday?: boolean;
   detail?: string;
 }
@@ -402,12 +408,16 @@ interface WeeklyActivityCardProps {
   title: string;
   rightLabel: string;
   days: WeeklyBarItem[];
+  selectedDay?: string | null;
+  onSelectDay?: (day: string) => void;
 }
 
 export const WeeklyActivityCard: React.FC<WeeklyActivityCardProps> = ({
   title,
   rightLabel,
-  days
+  days,
+  selectedDay,
+  onSelectDay
 }) => {
   const [mounted, setMounted] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -418,6 +428,7 @@ export const WeeklyActivityCard: React.FC<WeeklyActivityCardProps> = ({
   }, []);
 
   const maxVal = Math.max(1, ...days.map(d => d.count));
+  const hoveredDay = hoveredIdx !== null ? days[hoveredIdx] : null;
 
   return (
     <div
@@ -443,8 +454,13 @@ export const WeeklyActivityCard: React.FC<WeeklyActivityCardProps> = ({
         }}>
           {title}
         </span>
-        <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-          {rightLabel}
+        <span style={{
+          fontSize: '0.72rem',
+          fontWeight: hoveredDay ? 700 : 600,
+          color: hoveredDay ? (hoveredDay.isToday || selectedDay === hoveredDay.day ? '#f59e0b' : 'var(--text-primary)') : 'var(--text-muted)',
+          transition: 'color 0.18s ease'
+        }}>
+          {hoveredDay ? (hoveredDay.detail || `${hoveredDay.day} · ${hoveredDay.count}`) : rightLabel}
         </span>
       </div>
 
@@ -454,22 +470,24 @@ export const WeeklyActivityCard: React.FC<WeeklyActivityCardProps> = ({
         gap: '10px',
         alignItems: 'end',
         height: '132px',
-        paddingTop: '14px'
+        paddingTop: '10px'
       }}>
         {days.map((d, idx) => {
-          const pct = d.count > 0 ? Math.max(12, Math.round((d.count / maxVal) * 100)) : 8;
+          const trackPct = d.count > 0 ? Math.max(16, Math.round((d.count / maxVal) * 100)) : 10;
+          const fillRatio = d.activeCount !== undefined && d.count > 0
+            ? Math.max(d.activeCount > 0 ? 12 : 0, Math.round((d.activeCount / d.count) * 100))
+            : (d.count > 0 ? 100 : 0);
           const isHov = hoveredIdx === idx;
-          const barColor = d.isToday
-            ? '#f59e0b'
-            : d.count > 0
-              ? '#10b981'
-              : 'rgba(148, 163, 184, 0.25)';
+          const isSelected = selectedDay ? selectedDay === d.day : Boolean(d.isToday);
+          const barColor = isSelected ? '#f59e0b' : '#10b981';
 
           return (
-            <div
+            <button
+              type="button"
               key={d.day}
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
+              onClick={() => onSelectDay?.(d.day)}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -477,75 +495,68 @@ export const WeeklyActivityCard: React.FC<WeeklyActivityCardProps> = ({
                 gap: '6px',
                 height: '100%',
                 position: 'relative',
-                cursor: 'default'
+                cursor: onSelectDay ? 'pointer' : 'default',
+                background: 'none',
+                border: 'none',
+                padding: 0
               }}
             >
               <span style={{
                 fontSize: '0.69rem',
-                fontWeight: d.isToday || isHov ? 800 : 600,
-                color: d.isToday ? '#f59e0b' : isHov ? 'var(--text-primary)' : 'var(--text-muted)',
+                fontWeight: isSelected || isHov ? 800 : 600,
+                color: isSelected ? '#f59e0b' : isHov ? 'var(--text-primary)' : 'var(--text-muted)',
                 fontFamily: 'JetBrains Mono, monospace',
-                transition: 'color 0.2s ease, transform 0.2s ease',
+                transition: 'color 0.18s ease, transform 0.18s ease',
                 transform: isHov ? 'translateY(-2px)' : 'none'
               }}>
                 {d.count}
               </span>
 
-              {isHov && d.detail && (
-                <div style={{
-                  position: 'absolute',
-                  bottom: 'calc(100% + 4px)',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  backgroundColor: 'var(--bg-canvas)',
-                  border: `1px solid ${barColor}`,
-                  borderRadius: '8px',
-                  padding: '4px 8px',
-                  fontSize: '0.65rem',
-                  fontWeight: 700,
-                  color: 'var(--text-primary)',
-                  whiteSpace: 'nowrap',
-                  zIndex: 30,
-                  boxShadow: '0 6px 16px rgba(0,0,0,0.3)',
-                  pointerEvents: 'none'
-                }}>
-                  {d.detail}
-                </div>
-              )}
-
               <div style={{
                 flex: 1,
                 width: '100%',
-                maxWidth: '30px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-canvas-subtle)',
-                border: '1px solid var(--border-acrylic)',
                 display: 'flex',
                 alignItems: 'flex-end',
-                overflow: 'hidden',
-                padding: '2px',
-                boxSizing: 'border-box'
+                justifyContent: 'center'
               }}>
                 <div style={{
                   width: '100%',
-                  height: mounted ? `${pct}%` : '0%',
-                  borderRadius: '6px',
-                  backgroundColor: barColor,
-                  boxShadow: isHov ? `0 0 12px ${barColor}66` : 'none',
-                  filter: isHov ? 'brightness(1.12)' : 'none',
-                  transition: `height 0.65s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 45}ms, filter 0.2s ease, box-shadow 0.2s ease`
-                }} />
+                  maxWidth: '30px',
+                  height: mounted ? `${trackPct}%` : '0%',
+                  borderRadius: '8px',
+                  backgroundColor: isSelected ? 'rgba(245, 158, 11, 0.22)' : 'var(--bg-canvas-subtle)',
+                  border: isSelected ? '1px solid rgba(245, 158, 11, 0.45)' : '1px solid var(--border-acrylic)',
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  overflow: 'hidden',
+                  boxSizing: 'border-box',
+                  transform: isHov ? 'scaleY(1.04)' : 'scaleY(1)',
+                  transformOrigin: 'bottom',
+                  transition: `height 0.65s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 45}ms, transform 0.18s ease, border-color 0.18s ease`
+                }}>
+                  {fillRatio > 0 && (
+                    <div style={{
+                      width: '100%',
+                      height: mounted ? `${fillRatio}%` : '0%',
+                      borderRadius: '6px',
+                      backgroundColor: barColor,
+                      filter: isHov ? 'brightness(1.12)' : 'none',
+                      transition: `height 0.7s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 55}ms, filter 0.18s ease`
+                    }} />
+                  )}
+                </div>
               </div>
 
               <span style={{
                 fontSize: '0.66rem',
-                fontWeight: d.isToday ? 800 : 700,
-                color: d.isToday ? '#f59e0b' : 'var(--text-muted)',
-                letterSpacing: '0.03em'
+                fontWeight: isSelected || isHov ? 800 : 700,
+                color: isSelected ? '#f59e0b' : isHov ? 'var(--text-primary)' : 'var(--text-muted)',
+                letterSpacing: '0.03em',
+                transition: 'color 0.18s ease'
               }}>
                 {d.day}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -584,6 +595,7 @@ export const TopBarsCard: React.FC<TopBarsCardProps> = ({
   }, []);
 
   const maxCount = Math.max(1, ...items.map(i => i.count));
+  const hoveredItem = hoveredId ? items.find(i => i.id === hoveredId) : null;
 
   return (
     <div
@@ -608,8 +620,13 @@ export const TopBarsCard: React.FC<TopBarsCardProps> = ({
         }}>
           {title}
         </span>
-        <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-          {rightLabel}
+        <span style={{
+          fontSize: '0.72rem',
+          fontWeight: hoveredItem ? 700 : 600,
+          color: hoveredItem ? (hoveredItem.color || defaultColor) : 'var(--text-muted)',
+          transition: 'color 0.18s ease'
+        }}>
+          {hoveredItem ? `${hoveredItem.label} · ${hoveredItem.count}` : rightLabel}
         </span>
       </div>
 
@@ -685,6 +702,90 @@ export const TopBarsCard: React.FC<TopBarsCardProps> = ({
           })
         )}
       </div>
+    </div>
+  );
+};
+
+interface DayFilterBarProps {
+  selectedDay: string | null;
+  onSelectDay: (day: string | null) => void;
+}
+
+const WEEK_DAYS = ['LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB', 'DOM'];
+const DAY_INDEX_MAP: Record<string, number> = {
+  DOM: 0,
+  LUN: 1,
+  MAR: 2,
+  MIE: 3,
+  JUE: 4,
+  VIE: 5,
+  SAB: 6
+};
+
+export function matchesDayOfWeek(isoDate: string | undefined, selectedDay: string | null): boolean {
+  if (!selectedDay) return true;
+  if (!isoDate) return false;
+  const dt = new Date(isoDate);
+  if (isNaN(dt.getTime())) return false;
+  return dt.getDay() === DAY_INDEX_MAP[selectedDay];
+}
+
+export const DayFilterBar: React.FC<DayFilterBarProps> = ({ selectedDay, onSelectDay }) => {
+  return (
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: 'repeat(8, minmax(0, 1fr))',
+      gap: '6px',
+      padding: '5px',
+      borderRadius: '14px',
+      backgroundColor: 'var(--bg-acrylic-card)',
+      border: '1px solid var(--border-acrylic)',
+      boxShadow: '0 2px 10px rgba(0, 0, 0, 0.05)'
+    }}>
+      <button
+        type="button"
+        onClick={() => onSelectDay(null)}
+        style={{
+          padding: '7px 4px',
+          borderRadius: '10px',
+          border: 'none',
+          cursor: 'pointer',
+          fontSize: '0.70rem',
+          fontWeight: 800,
+          letterSpacing: '0.04em',
+          backgroundColor: selectedDay === null ? '#f59e0b' : 'transparent',
+          color: selectedDay === null ? '#09090b' : 'var(--text-muted)',
+          boxShadow: selectedDay === null ? '0 2px 8px rgba(245, 158, 11, 0.35)' : 'none',
+          transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+        }}
+      >
+        TODOS
+      </button>
+      {WEEK_DAYS.map(day => {
+        const active = selectedDay === day;
+        return (
+          <button
+            type="button"
+            key={day}
+            onClick={() => onSelectDay(active ? null : day)}
+            style={{
+              padding: '7px 4px',
+              borderRadius: '10px',
+              border: 'none',
+              cursor: 'pointer',
+              fontSize: '0.70rem',
+              fontWeight: 800,
+              letterSpacing: '0.04em',
+              backgroundColor: active ? '#f59e0b' : 'transparent',
+              color: active ? '#09090b' : 'var(--text-muted)',
+              boxShadow: active ? '0 2px 8px rgba(245, 158, 11, 0.35)' : 'none',
+              transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+            }}
+          >
+            {day}
+          </button>
+        );
+      })}
     </div>
   );
 };

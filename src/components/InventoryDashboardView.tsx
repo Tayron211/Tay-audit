@@ -18,7 +18,9 @@ import {
   KpiMiniCard,
   InteractiveDonutCard,
   WeeklyActivityCard,
-  TopBarsCard
+  TopBarsCard,
+  DayFilterBar,
+  matchesDayOfWeek
 } from './InteractiveCharts';
 
 interface InventoryDashboardViewProps {
@@ -33,6 +35,7 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
   onFilterByType
 }) => {
   const total = devices.length;
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
   const fleetBarRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -270,7 +273,7 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
       const t = normalizeType(d.deviceType);
       const target = map[t] || map.other;
       target.count += 1;
-      
+
       const st = (d.status || '').toLowerCase();
       if (st === 'instalado' || st === 'online' || st === 'audited') {
         target.installed += 1;
@@ -393,6 +396,35 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
     typeMetrics.other
   ];
 
+  const dayFilteredInventory = useMemo(
+    () => (selectedDay ? devices.filter(d => matchesDayOfWeek(d.lastAuditDate, selectedDay)) : devices),
+    [devices, selectedDay]
+  );
+
+  const dayStatusOverview = useMemo(() => {
+    let installed = 0;
+    let custody = 0;
+    let maintenance = 0;
+    let baja = 0;
+    dayFilteredInventory.forEach(d => {
+      const s = (d.status || '').toLowerCase();
+      if (s === 'instalado' || s === 'online' || s === 'audited') installed++;
+      else if (s === 'custodia') custody++;
+      else if (s === 'maintenance' || s === 'mantenimiento') maintenance++;
+      else if (s === 'baja') baja++;
+      else installed++;
+    });
+    const dTotal = dayFilteredInventory.length;
+    return {
+      total: dTotal,
+      installed,
+      installedPct: dTotal > 0 ? Math.round((installed / dTotal) * 100) : 0,
+      custody,
+      maintenance,
+      baja
+    };
+  }, [dayFilteredInventory]);
+
   const weeklyInventoryDays = useMemo(() => {
     const dayLabels = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
     const ordered = [1, 2, 3, 4, 5, 6, 0];
@@ -406,8 +438,9 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
     return ordered.map(dow => ({
       day: dayLabels[dow],
       count: counts[dow],
+      activeCount: counts[dow],
       isToday: dow === todayDow,
-      detail: `${dayLabels[dow]}: ${counts[dow]} equipos inventariados`
+      detail: `${dayLabels[dow]} · ${counts[dow]} inventariados`
     }));
   }, [devices]);
 
@@ -417,7 +450,10 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+      {/* FILTRO INTERACTIVO POR DÍA DE LA SEMANA */}
+      <DayFilterBar selectedDay={selectedDay} onSelectDay={setSelectedDay} />
 
       {/* 0. BARRA DE KPIs COMPACTOS ANIMADOS */}
       <div style={{
@@ -488,15 +524,15 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
         gap: '14px'
       }}>
         <InteractiveDonutCard
-          title="Estados de Inventario"
-          rightLabel={`${total} activos`}
+          title={selectedDay ? `Estados · ${selectedDay}` : 'Estados de Inventario'}
+          rightLabel={`${dayStatusOverview.total} activos`}
           centerLabel="Instalados"
-          centerPct={statusOverview.installedPct}
+          centerPct={dayStatusOverview.installedPct}
           segments={[
-            { id: 'all', label: 'Instalados / En Uso', count: statusOverview.installed, color: '#10b981' },
-            { id: 'custodia', label: 'En Custodia / Stock', count: statusOverview.custody, color: '#f59e0b' },
-            { id: 'maintenance', label: 'Mantenimiento', count: statusOverview.maintenance, color: '#38bdf8' },
-            { id: 'baja', label: 'Dados de Baja', count: statusOverview.baja, color: '#ef4444' }
+            { id: 'all', label: 'Instalados / En Uso', count: dayStatusOverview.installed, color: '#10b981' },
+            { id: 'custodia', label: 'En Custodia / Stock', count: dayStatusOverview.custody, color: '#f59e0b' },
+            { id: 'maintenance', label: 'Mantenimiento', count: dayStatusOverview.maintenance, color: '#38bdf8' },
+            { id: 'baja', label: 'Dados de Baja', count: dayStatusOverview.baja, color: '#ef4444' }
           ]}
           onSelectSegment={() => onFilterByType('all')}
         />
@@ -504,6 +540,8 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
           title="Levantamientos Semanales"
           rightLabel={`${weeklyInventoryTotal} equipos`}
           days={weeklyInventoryDays}
+          selectedDay={selectedDay}
+          onSelectDay={(day) => setSelectedDay(prev => (prev === day ? null : day))}
         />
         <TopBarsCard
           title="Top Ubicaciones"
@@ -519,7 +557,7 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
       </div>
 
       {/* 1. SECCIÓN DE CABECERA: RESUMEN EJECUTIVO DE ACTIVOS */}
-      <div 
+      <div
         className="acrylic-card"
         style={{
           padding: '20px 24px',
@@ -738,12 +776,12 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
             userSelect: 'none'
           }}>
             {cardsList.map((item) => (
-              <div 
-                key={item.id} 
-                style={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: '6px', 
+              <div
+                key={item.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
                   cursor: 'default',
                   opacity: item.count > 0 ? 1 : 0.45
                 }}
