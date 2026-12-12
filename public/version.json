@@ -1,22 +1,22 @@
 {
-  "version": "1.0.58",
-  "versionCode": 59,
+  "version": "1.0.59",
+  "versionCode": 60,
   "releaseDate": "2026-12-12",
-  "notes": "Control remoto más inmediato: un solo cuadro en vuelo con ACK, descarte de cuadros viejos, dibujo por frame de pantalla, clics por HTTP inmediatos y botón flotante discreto con doble toque.",
+  "notes": "Latencia en vivo (ping/pong), cursor local instantáneo al arrastrar, control de flujo ACK y botón flotante discreto con doble toque confiable.",
   "features": [
     {
-      "title": "Respuesta casi instantánea",
-      "desc": "STIVIE espera la confirmación del visor antes de enviar el siguiente cuadro y descarta los atrasados: el cursor y los clics se sienten inmediatos sin bajar la calidad de imagen."
+      "title": "Latencia en vivo",
+      "desc": "El visor mide el RTT real con ping/pong y lo muestra en el panel táctil y en el indicador en vivo (verde <120 ms, ámbar <220 ms, rojo >220 ms)."
     },
     {
-      "title": "Dibujo optimizado",
-      "desc": "El visor decodifica solo el cuadro más reciente y lo pinta una vez por frame de pantalla (requestAnimationFrame), evitando trabajo duplicado en el celular."
+      "title": "Cursor local instantáneo",
+      "desc": "En modo Touchpad aparece un anillo en la posición estimada del cursor mientras arrastras, para sentir la respuesta al instante sin esperar el cuadro del equipo remoto."
     },
     {
-      "title": "Doble toque y botón discreto",
-      "desc": "Doble toque confiable para abrir iconos/carpetas, botón circular que se colapsa solo a los 8 s y teclado con modificadores que se reinician tras cada tecla."
+      "title": "Respuesta y doble toque",
+      "desc": "Un cuadro en vuelo con ACK, descarte de cuadros atrasados, dibujo por frame de pantalla y doble toque fijado al mismo punto para abrir iconos y carpetas."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.58",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.59",
   "forceUpdate": true
 }

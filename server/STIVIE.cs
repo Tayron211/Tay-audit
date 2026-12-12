@@ -2261,6 +2261,14 @@ namespace StivieDesktop {
                                             }
                                             continue;
                                         }
+                                        // Ping de latencia: el visor mide el RTT real de ida y vuelta
+                                        if (msg.Contains("\"type\":\"ping\"")) {
+                                            double pingTs = ExtractJsonDouble(msg, "t");
+                                            try {
+                                                ws.SendText("{\"type\":\"pong\",\"t\":" + ((long)pingTs).ToString(CultureInfo.InvariantCulture) + "}");
+                                            } catch { }
+                                            continue;
+                                        }
                                         if (msg.Contains("\"inputs\":[{")) {
                                             ExecuteRemoteInputBatch(msg, WinFormsScreen.PrimaryScreen.Bounds);
                                         }

@@ -182,6 +182,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [nativeScale, setNativeScale] = useState<boolean>(false);
   const [fps, setFps] = useState<number>(0);
+  const [latencyMs, setLatencyMs] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [waitSeconds, setWaitSeconds] = useState<number>(0);
   const [actionInfo, setActionInfo] = useState<string | null>(null);
@@ -219,6 +220,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const transportReportedRef = useRef<boolean>(false);
   const pendingBitmapRef = useRef<ImageBitmap | null>(null);
   const rafDrawRef = useRef<number | null>(null);
+  const latencyRef = useRef<number>(0);
+  const cursorFxRef = useRef<HTMLDivElement | null>(null);
   const cursorRef = useRef<{ x: number; y: number }>({ x: 0.5, y: 0.5 });
   const touchModeRef = useRef<TouchMode>('touchpad');
   const scrollLockRef = useRef<boolean>(false);
@@ -344,11 +347,12 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     }
   }, [scheduleBitmapDraw]);
 
-  // Medidor de FPS cada segundo + contador de espera
+  // Medidor de FPS y latencia cada segundo + contador de espera
   useEffect(() => {
     const t = setInterval(() => {
       setFps(frameCounterRef.current);
       frameCounterRef.current = 0;
+      if (latencyRef.current > 0) setLatencyMs(Math.round(latencyRef.current));
       setWaitSeconds(prev => prev + 1);
     }, 1000);
     return () => clearInterval(t);
@@ -392,6 +396,20 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   useEffect(() => {
     if (showKeyboard) setToolbarOpen(false);
   }, [showKeyboard]);
+
+  // Ping periódico para medir la latencia real (requiere STIVIE con soporte de pong)
+  useEffect(() => {
+    if (status !== 'authorized') return;
+    const ping = () => {
+      const ws = wsRef.current;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try { ws.send(JSON.stringify({ type: 'ping', t: Date.now() })); } catch {}
+      }
+    };
+    ping();
+    const t = setInterval(ping, 2500);
+    return () => clearInterval(t);
+  }, [status]);
 
   // Evitar el "pull to refresh" y el scroll de la página durante el control táctil
   useEffect(() => {
@@ -477,6 +495,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
 
         ws.onopen = () => {
           wsConnectedRef.current = true;
+          try { ws.send(JSON.stringify({ type: 'ping', t: Date.now() })); } catch {}
         };
 
         ws.onmessage = (event) => {
@@ -501,6 +520,11 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               sendFrameAck();
               drawDataUrlToCanvas(event.data);
               frameCounterRef.current += 1;
+            } else if (event.data.includes('"type":"pong"')) {
+              try {
+                const pong = JSON.parse(event.data);
+                if (pong.t > 0) latencyRef.current = Date.now() - pong.t;
+              } catch {}
             } else if (event.data.includes('"host_ready"')) {
               try {
                 const parsed = JSON.parse(event.data);
@@ -523,6 +547,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           wsConnectedRef.current = false;
           wsActiveFramesRef.current = false;
           transportReportedRef.current = false;
+          latencyRef.current = 0;
+          setLatencyMs(0);
           setTransportMode('HTTP');
           if (wsRef.current === ws) wsRef.current = null;
           if (!closed) {
@@ -534,6 +560,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           wsConnectedRef.current = false;
           wsActiveFramesRef.current = false;
           transportReportedRef.current = false;
+          latencyRef.current = 0;
+          setLatencyMs(0);
           setTransportMode('HTTP');
         };
       } catch {
@@ -739,6 +767,13 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         x: Math.max(0, Math.min(1, cursorRef.current.x + (dx / rr.width) * sensitivity)),
         y: Math.max(0, Math.min(1, cursorRef.current.y + (dy / rr.height) * sensitivity))
       };
+      const fx = cursorFxRef.current;
+      if (fx) {
+        const px = rr.left + cursorRef.current.x * rr.width;
+        const py = rr.top + cursorRef.current.y * rr.height;
+        fx.style.transform = `translate3d(${px}px, ${py}px, 0)`;
+        fx.style.opacity = '1';
+      }
     };
 
     const sendThrottledMove = () => {
@@ -869,6 +904,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       e.preventDefault();
       suppressMouseUntilRef.current = Date.now() + 900;
       clearLongPress();
+      if (cursorFxRef.current) cursorFxRef.current.style.opacity = '0';
       if (e.touches.length > 0) return;
 
       const duration = Date.now() - state.startedAt;
@@ -1141,7 +1177,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               </span>
               {status === 'authorized' && (
                 <span
-                  title={`En vivo • ${screenSize.w}×${screenSize.h} • ${fps} FPS • ${transportMode}`}
+                  title={`En vivo • ${screenSize.w}×${screenSize.h} • ${fps} FPS • ${transportMode}${latencyMs > 0 ? ` • ~${latencyMs} ms` : ''}`}
                   style={{
                     width: '9px',
                     height: '9px',
@@ -1428,6 +1464,33 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         )}
       </main>
 
+      {/* Indicador local del cursor (feedback instantáneo en modo Touchpad) */}
+      {status === 'authorized' && isTouchDevice && touchMode === 'touchpad' && (
+        <div
+          ref={cursorFxRef}
+          className="remote-cursor-fx"
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            left: 0,
+            top: 0,
+            width: '22px',
+            height: '22px',
+            marginLeft: '-11px',
+            marginTop: '-11px',
+            borderRadius: '50%',
+            border: '2px solid rgba(253, 186, 48, 0.95)',
+            boxShadow: '0 0 10px rgba(253, 186, 48, 0.55)',
+            backgroundColor: 'rgba(253, 186, 48, 0.08)',
+            pointerEvents: 'none',
+            zIndex: 60,
+            opacity: 0,
+            transition: 'opacity 0.25s ease',
+            willChange: 'transform'
+          }}
+        />
+      )}
+
       {/* Aviso de gestos táctiles (compacto, arriba y autodisolvente) */}
       {status === 'authorized' && isTouchDevice && showTouchHint && !showKeyboard && (
         <div
@@ -1492,6 +1555,17 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                 WebkitBackdropFilter: 'blur(18px)'
               }}
             >
+              <div
+                title="Latencia estimada de ida y vuelta"
+                style={{
+                  fontSize: '0.5rem',
+                  fontWeight: 800,
+                  lineHeight: 1.2,
+                  color: latencyMs === 0 ? '#94a3b8' : (latencyMs < 120 ? '#34d399' : latencyMs < 220 ? '#fbbf24' : '#f87171')
+                }}
+              >
+                {latencyMs > 0 ? `${latencyMs} ms` : '— ms'}
+              </div>
               <TouchBarButton
                 icon={Hand}
                 label={touchMode === 'touchpad' ? 'Touchpad' : 'Directo'}
