@@ -1,14 +1,18 @@
 {
-  "version": "1.0.54",
-  "versionCode": 55,
-  "releaseDate": "2026-11-21",
-  "notes": "Las ventanas modales ahora solo se cierran mediante su botón de cerrar para evitar cierres accidentales al tocar fuera.",
+  "version": "1.0.55",
+  "versionCode": 56,
+  "releaseDate": "2026-12-12",
+  "notes": "Nueva categoría Proyector: formulario con óptica, lúmenes, lámpara y sala asignada; ficha técnica, filtros y hoja PROYECTORES en el Excel.",
   "features": [
     {
-      "title": "Cierre Seguro de Ventanas",
-      "desc": "Ninguna ventana modal (registro, detalle de equipo, escáner QR, tickets, enseñanza a STIVIE o avisos) se cierra al tocar el fondo oscuro; solo con su botón de cerrar."
+      "title": "Proyectores en Inventario",
+      "desc": "Registra videoproyectores con tecnología (3LCD/DLP/Láser/LED), resolución, brillo ANSI, relación de tiro, lámpara de repuesto e IP opcional."
+    },
+    {
+      "title": "Excel con hoja PROYECTORES",
+      "desc": "La exportación ahora incluye una hoja dedicada con óptica, lámpara, sala y estado de cada proyector."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.54",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.55",
   "forceUpdate": true
 }

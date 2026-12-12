@@ -49,30 +49,51 @@ execSync('npm run build', { stdio: 'inherit', cwd: rootDir, shell: 'cmd.exe' });
 
 // 3. Sincronizar y compilar App Nativa Android (TayAudit.apk)
 console.log('\n[3/5] Sincronizando y compilando APK nativo de Android...');
-execSync('npx cap sync android', { stdio: 'inherit', cwd: rootDir, shell: 'cmd.exe' });
 
-// Eliminar APK anidado si Capacitor lo copió a assets para evitar sobrepeso
-const nestedApk = path.join(rootDir, 'android', 'app', 'src', 'main', 'assets', 'public', 'TayAudit.apk');
-if (fs.existsSync(nestedApk)) {
-  fs.unlinkSync(nestedApk);
-}
-
-// Compilar APK con Gradle usando JDK configurado
-const javaHome = process.env.JAVA_HOME || 'C:\\Program Files\\Microsoft\\jdk-21.0.13.21-hotspot';
-const gradleEnv = { ...process.env, JAVA_HOME: javaHome };
-execSync('gradlew.bat assembleDebug', {
-  stdio: 'inherit',
-  cwd: path.join(rootDir, 'android'),
-  env: gradleEnv,
-  shell: 'cmd.exe'
+// Localizar un JDK 17/21 válido para Gradle (Gradle 8 + AGP 8 no soportan JDK 11)
+const javaHomeCandidates = [
+  process.env.JAVA_HOME,
+  'C:\\Users\\Arianny\\jdk-21\\jdk-21.0.13.1+2',
+  'C:\\Users\\Arianny\\jdk-17\\jdk-17.0.21.1+2',
+  'C:\\Program Files\\Microsoft\\jdk-21.0.13.21-hotspot',
+  'C:\\Program Files\\Android\\Android Studio\\jbr'
+].filter(Boolean);
+const javaHome = javaHomeCandidates.find(p => {
+  try {
+    return fs.existsSync(p) && fs.existsSync(path.join(p, 'bin', 'java.exe'));
+  } catch {
+    return false;
+  }
 });
 
-const builtApk = path.join(rootDir, 'android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
-if (fs.existsSync(builtApk)) {
-  fs.copyFileSync(builtApk, path.join(rootDir, 'public', 'TayAudit.apk'));
-  fs.copyFileSync(builtApk, path.join(rootDir, 'dist', 'TayAudit.apk'));
-  fs.copyFileSync(builtApk, path.join(rootDir, 'TayAudit.apk'));
-  console.log('      TayAudit.apk nativo compilado y sincronizado con éxito.');
+if (!javaHome) {
+  console.warn('\n[AVISO] No se encontró un JDK 17/21 para Gradle.');
+  console.warn('        Se omite la compilación del APK y se publicará solo la web.');
+  console.warn('        Define JAVA_HOME o instala JDK 21 para actualizar el APK.');
+} else {
+  console.log(`      JDK para Gradle: ${javaHome}`);
+  execSync('npx cap sync android', { stdio: 'inherit', cwd: rootDir, shell: 'cmd.exe' });
+
+  // Eliminar APK anidado si Capacitor lo copió a assets para evitar sobrepeso
+  const nestedApk = path.join(rootDir, 'android', 'app', 'src', 'main', 'assets', 'public', 'TayAudit.apk');
+  if (fs.existsSync(nestedApk)) {
+    fs.unlinkSync(nestedApk);
+  }
+
+  execSync('gradlew.bat assembleDebug', {
+    stdio: 'inherit',
+    cwd: path.join(rootDir, 'android'),
+    env: { ...process.env, JAVA_HOME: javaHome },
+    shell: 'cmd.exe'
+  });
+
+  const builtApk = path.join(rootDir, 'android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
+  if (fs.existsSync(builtApk)) {
+    fs.copyFileSync(builtApk, path.join(rootDir, 'public', 'TayAudit.apk'));
+    fs.copyFileSync(builtApk, path.join(rootDir, 'dist', 'TayAudit.apk'));
+    fs.copyFileSync(builtApk, path.join(rootDir, 'TayAudit.apk'));
+    console.log('      TayAudit.apk nativo compilado y sincronizado con éxito.');
+  }
 }
 
 // 4. Publicar Frontend + Funciones Edge + APK en Cloudflare Pages
