@@ -7113,3 +7113,67 @@ html.dark .user-dropdown-window,
   pointer-events: none !important;
   animation: none !important;
 }
+/* ============================================================
+   VISOR DE ASISTENCIA REMOTA TÁCTIL (MÓVILES / TABLETS)
+   ============================================================ */
+.remote-viewer-header {
+  box-sizing: border-box;
+}
+
+.remote-touch-bar button:active,
+.remote-keyboard-sheet button:active {
+  transform: scale(0.96);
+}
+
+@media (max-width: 760px) {
+  .remote-viewer-header {
+    height: auto !important;
+    padding: 7px 10px !important;
+    flex-wrap: wrap;
+    gap: 8px !important;
+  }
+  .remote-viewer-title {
+    font-size: 0.78rem !important;
+    max-width: 54vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .remote-viewer-subtitle {
+    display: none !important;
+  }
+  .remote-viewer-header-actions {
+    gap: 4px !important;
+    margin-left: auto;
+  }
+  .remote-viewer-header-actions .btn-flat {
+    padding: 6px 9px !important;
+    font-size: 0.70rem !important;
+  }
+  .remote-touch-bar {
+    gap: 3px !important;
+    padding: 5px !important;
+  }
+  .remote-keyboard-sheet {
+    padding: 10px !important;
+  }
+}
+
+@media (max-width: 390px) {
+  .remote-touch-bar button {
+    min-width: 41px !important;
+    height: 42px !important;
+    padding: 0 4px !important;
+  }
+  .remote-touch-bar button span {
+    font-size: 0.49rem !important;
+  }
+}
+@media (max-width: 760px) {
+  .remote-brand-badge {
+    display: none !important;
+  }
+  .remote-viewer-header-actions .btn-flat span {
+    display: none !important;
+  }
+}

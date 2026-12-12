@@ -94,6 +94,17 @@ El selector **"¿Qué tipo de bien vas a inventariar?"** incluye la categoría *
 
 ---
 
+## 📱 4.2 Control Remoto Táctil (Móviles / Tablets)
+Al abrir `?view=remote&session=<id>` desde un teléfono o tablet, el visor detecta la pantalla táctil y muestra una barra flotante estilo RustDesk/AnyDesk:
+- **Touchpad (predeterminado)**: arrastra para mover el cursor remoto de forma relativa, toca para clic izquierdo, dos dedos para scroll, toque con dos dedos para clic derecho y **pulsación larga** para mantener pulsado y arrastrar ventanas.
+- **Directo**: toca exactamente la posición del escritorio remoto y arrastra para seleccionar o mover.
+- **Teclado**: escribe con el teclado del celular (incluye ñ, tildes y símbolos) y usa atajos como Alt+Tab, Ctrl+C/V/Z/A, Win+D, Alt+F4, F5, Esc, Tab, flechas, etc.
+- **Barra flotante**: clic derecho, bloqueo de scroll, teclado y pantalla completa; se bloquea el zoom/scroll del navegador y se mantiene la pantalla encendida durante la sesión.
+
+El envío de acentos y caracteres especiales requiere **STIVIE actualizado** en el equipo remoto (botón *Actualizar STIVIE Remoto* en la ficha del equipo). Con versiones antiguas el teclado funciona en modo ASCII.
+
+---
+
 ## 🌐 5. Acceso Seguro Externo 24/7 (Sin Servicios de Pago ni Abrir Puertos)
 Consulta la guía completa en [EXTERNAL_ACCESS.md](file:///c:/Users/Arianny/Downloads/PROYECTOS/DEV/docs/EXTERNAL_ACCESS.md):
 - **Cloudflare Tunnel (`cloudflared`)**: Ejecuta `scripts\start-external-tunnel.bat` para obtener un enlace HTTPS mundial cifrado y seguro.

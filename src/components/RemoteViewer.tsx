@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   Monitor,
   MousePointer2,
+  MousePointerClick,
   Eye,
   Maximize2,
   Minimize2,
@@ -10,7 +11,17 @@ import {
   ShieldCheck,
   Loader2,
   XCircle,
-  RefreshCw
+  RefreshCw,
+  Hand,
+  Keyboard,
+  ArrowUpDown,
+  X,
+  CornerDownLeft,
+  Delete,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight
 } from 'lucide-react';
 import { api } from '../services/api';
 import { UpnBrandLogo } from './Navbar';
@@ -20,6 +31,143 @@ interface RemoteViewerProps {
 }
 
 const RELAY_WS_URL = 'wss://tay-audit-relay.slipknot211.workers.dev';
+
+type TouchMode = 'touchpad' | 'direct';
+
+const VK = {
+  SHIFT: 16,
+  CTRL: 17,
+  ALT: 18,
+  WIN: 91,
+  ESC: 27,
+  TAB: 9,
+  ENTER: 13,
+  BACK: 8,
+  DEL: 46,
+  LEFT: 37,
+  UP: 38,
+  RIGHT: 39,
+  DOWN: 40,
+  F4: 115,
+  F5: 116,
+  D: 68,
+  A: 65,
+  C: 67,
+  V: 86,
+  X: 88,
+  Z: 90
+} as const;
+
+// Mapa de carácter -> código de tecla virtual de Windows (respaldo para agentes antiguos)
+const CHAR_VK: Record<string, [number, boolean]> = {
+  ' ': [32, false], '\n': [VK.ENTER, false], '\r': [VK.ENTER, false], '\t': [VK.TAB, false],
+  '!': [49, true], '"': [222, true], '#': [51, true], '$': [52, true], '%': [53, true], '&': [55, true], "'": [222, false],
+  '(': [57, true], ')': [48, true], '*': [56, true], '+': [187, true], ',': [188, false], '-': [189, false], '.': [190, false], '/': [191, false],
+  ':': [186, true], ';': [186, false], '<': [188, true], '=': [187, false], '>': [190, true], '?': [191, true], '@': [50, true],
+  '[': [219, false], '\\': [220, false], ']': [221, false], '^': [54, true], '_': [189, true], '`': [192, false],
+  '{': [219, true], '|': [220, true], '}': [221, true], '~': [192, true]
+};
+
+const resolveCharVk = (ch: string): [number, boolean] | null => {
+  if (/^[a-z]$/.test(ch)) return [ch.toUpperCase().charCodeAt(0), false];
+  if (/^[A-Z]$/.test(ch)) return [ch.toUpperCase().charCodeAt(0), true];
+  if (/^[0-9]$/.test(ch)) return [ch.charCodeAt(0), false];
+  return CHAR_VK[ch] || null;
+};
+
+const utf8ToBase64 = (text: string): string => {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+};
+
+const isCoarsePointerDevice = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return (
+      window.matchMedia?.('(pointer: coarse)').matches === true ||
+      'ontouchstart' in window ||
+      (navigator.maxTouchPoints || 0) > 0
+    );
+  } catch {
+    return false;
+  }
+};
+
+const vibrate = (ms: number) => {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {}
+};
+
+const TouchBarButton: React.FC<{
+  icon: React.ComponentType<{ size?: number }>;
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+}> = ({ icon: Icon, label, onClick, active }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label={label}
+    style={{
+      minWidth: '46px',
+      height: '44px',
+      padding: '0 6px',
+      borderRadius: '11px',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '2px',
+      backgroundColor: active ? 'rgba(253, 186, 48, 0.24)' : 'rgba(255, 255, 255, 0.06)',
+      border: active ? '1px solid #FDBA30' : '1px solid rgba(255, 255, 255, 0.09)',
+      color: active ? '#FDBA30' : '#e2e8f0',
+      fontSize: '0.54rem',
+      fontWeight: 800,
+      lineHeight: 1,
+      cursor: 'pointer',
+      WebkitTapHighlightColor: 'transparent',
+      touchAction: 'manipulation'
+    }}
+  >
+    <Icon size={17} />
+    <span>{label}</span>
+  </button>
+);
+
+const KeyboardKey: React.FC<{
+  label: React.ReactNode;
+  onPress: () => void;
+  wide?: boolean;
+  active?: boolean;
+}> = ({ label, onPress, wide, active }) => (
+  <button
+    type="button"
+    onClick={onPress}
+    style={{
+      minWidth: wide ? '72px' : '44px',
+      height: '38px',
+      padding: '0 10px',
+      borderRadius: '9px',
+      backgroundColor: active ? 'rgba(253, 186, 48, 0.24)' : 'rgba(255, 255, 255, 0.07)',
+      border: active ? '1px solid #FDBA30' : '1px solid rgba(255, 255, 255, 0.1)',
+      color: active ? '#FDBA30' : '#e2e8f0',
+      fontSize: '0.72rem',
+      fontWeight: 800,
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '4px',
+      cursor: 'pointer',
+      WebkitTapHighlightColor: 'transparent',
+      touchAction: 'manipulation'
+    }}
+  >
+    {label}
+  </button>
+);
 
 export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const [activeSessionId, setActiveSessionId] = useState<string>(sessionId);
@@ -37,6 +185,16 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const [actionInfo, setActionInfo] = useState<string | null>(null);
   const [updatingRemoteAgent, setUpdatingRemoteAgent] = useState<boolean>(false);
 
+  // Experiencia táctil (móviles / tablets): touchpad relativo tipo RustDesk/AnyDesk
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
+  const [touchMode, setTouchMode] = useState<TouchMode>('touchpad');
+  const [scrollLock, setScrollLock] = useState<boolean>(false);
+  const [showKeyboard, setShowKeyboard] = useState<boolean>(false);
+  const [showTouchHint, setShowTouchHint] = useState<boolean>(true);
+  const [modifiers, setModifiers] = useState({ ctrl: false, alt: false, shift: false, win: false });
+  const [kbNotice, setKbNotice] = useState<string | null>(null);
+  const [hasTextCapability, setHasTextCapability] = useState<boolean>(false);
+
   const lastSeqRef = useRef<number>(-1);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -50,6 +208,50 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const decodingRef = useRef<boolean>(false);
   const [hasFirstFrame, setHasFirstFrame] = useState<boolean>(false);
   const [transportMode, setTransportMode] = useState<'WS' | 'HTTP'>('HTTP');
+
+  const hostCapsRef = useRef<Set<string>>(new Set());
+  const screenSizeRef = useRef<{ w: number; h: number }>({ w: 1920, h: 1080 });
+  const cursorRef = useRef<{ x: number; y: number }>({ x: 0.5, y: 0.5 });
+  const touchModeRef = useRef<TouchMode>('touchpad');
+  const scrollLockRef = useRef<boolean>(false);
+  const controlEnabledRef = useRef<boolean>(true);
+  const statusRef = useRef<string>('pending');
+  const suppressMouseUntilRef = useRef<number>(0);
+  const lastTapRef = useRef<{ t: number; x: number; y: number } | null>(null);
+  const keyboardInputRef = useRef<HTMLInputElement>(null);
+  const touchStateRef = useRef({
+    mode: 'idle' as 'idle' | 'pending' | 'move' | 'drag' | 'scroll' | 'scroll-single',
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    endX: 0,
+    endY: 0,
+    moved: 0,
+    startedAt: 0,
+    longPressTimer: null as ReturnType<typeof setTimeout> | null,
+    leftDown: false,
+    scrollLastY: 0,
+    scrollLastSent: 0,
+    twoFingerStart: 0,
+    twoFingerMoved: 0
+  });
+
+  useEffect(() => {
+    screenSizeRef.current = screenSize;
+  }, [screenSize]);
+  useEffect(() => {
+    touchModeRef.current = touchMode;
+  }, [touchMode]);
+  useEffect(() => {
+    scrollLockRef.current = scrollLock;
+  }, [scrollLock]);
+  useEffect(() => {
+    controlEnabledRef.current = controlEnabled;
+  }, [controlEnabled]);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   const drawDataUrlToCanvas = useCallback((dataUrl: string) => {
     const img = new Image();
@@ -111,6 +313,49 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     }, 1000);
     return () => clearInterval(t);
   }, []);
+
+  // Detección de pantalla táctil (móvil / tablet) y wake-lock durante la sesión
+  useEffect(() => {
+    setIsTouchDevice(isCoarsePointerDevice());
+  }, []);
+
+  useEffect(() => {
+    if (status !== 'authorized') return;
+    let wakeLock: any = null;
+    const nav = navigator as any;
+    if (nav?.wakeLock?.request) {
+      nav.wakeLock.request('screen').then((lock: any) => { wakeLock = lock; }).catch(() => {});
+    }
+    return () => {
+      try { wakeLock?.release?.(); } catch {}
+    };
+  }, [status]);
+
+  // El aviso de gestos se oculta solo a los pocos segundos
+  useEffect(() => {
+    if (!isTouchDevice || status !== 'authorized' || !showTouchHint) return;
+    const t = setTimeout(() => setShowTouchHint(false), 9000);
+    return () => clearTimeout(t);
+  }, [isTouchDevice, status, showTouchHint]);
+
+  // Evitar el "pull to refresh" y el scroll de la página durante el control táctil
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    const prevOverscroll = document.body.style.overscrollBehavior;
+    document.body.style.overscrollBehavior = 'none';
+    if (isTouchDevice) document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [isTouchDevice]);
+
+  // Mantener visible el campo del teclado mientras se escribe en el equipo remoto
+  useEffect(() => {
+    if (!showKeyboard) return;
+    const t = setTimeout(() => keyboardInputRef.current?.focus(), 120);
+    return () => clearTimeout(t);
+  }, [showKeyboard]);
 
   // Bucle de polling de estado y frames en vivo
   useEffect(() => {
@@ -197,6 +442,10 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               try {
                 const parsed = JSON.parse(event.data);
                 if (parsed.w > 0 && parsed.h > 0) setScreenSize({ w: parsed.w, h: parsed.h });
+                if (Array.isArray(parsed.caps)) {
+                  hostCapsRef.current = new Set(parsed.caps);
+                  setHasTextCapability(parsed.caps.includes('kt'));
+                }
               } catch {}
             } else if (event.data.includes('"host_disconnected"')) {
               wsConnectedRef.current = false;
@@ -261,14 +510,14 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     return () => clearInterval(t);
   }, [activeSessionId, status]);
 
-  const getNormalizedCoords = useCallback((e: React.MouseEvent<HTMLElement>) => {
+  const getRenderRect = useCallback(() => {
     const el = canvasRef.current;
     if (!el) return null;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
 
-    const natW = el.width || screenSize.w;
-    const natH = el.height || screenSize.h;
+    const natW = el.width || screenSizeRef.current.w;
+    const natH = el.height || screenSizeRef.current.h;
     let renderLeft = rect.left;
     let renderTop = rect.top;
     let renderWidth = rect.width;
@@ -285,13 +534,21 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         renderTop = rect.top + (rect.height - renderHeight) / 2;
       }
     }
+    return { left: renderLeft, top: renderTop, width: renderWidth, height: renderHeight };
+  }, []);
 
-    const x = Math.max(0, Math.min(1, (e.clientX - renderLeft) / renderWidth));
-    const y = Math.max(0, Math.min(1, (e.clientY - renderTop) / renderHeight));
+  const getNormalizedPoint = useCallback((clientX: number, clientY: number) => {
+    const rr = getRenderRect();
+    if (!rr) return null;
+    const x = Math.max(0, Math.min(1, (clientX - rr.left) / rr.width));
+    const y = Math.max(0, Math.min(1, (clientY - rr.top) / rr.height));
     return { x: Number(x.toFixed(4)), y: Number(y.toFixed(4)) };
-  }, [screenSize.w, screenSize.h]);
+  }, [getRenderRect]);
+
+  const getNormalizedCoords = (e: React.MouseEvent<HTMLElement>) => getNormalizedPoint(e.clientX, e.clientY);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    if (Date.now() < suppressMouseUntilRef.current) return;
     if (!controlEnabled || status !== 'authorized') return;
     const now = Date.now();
     const minInterval = wsConnectedRef.current ? 16 : 45;
@@ -299,33 +556,300 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     lastMoveSentRef.current = now;
     const coords = getNormalizedCoords(e);
     if (coords) {
+      cursorRef.current = coords;
       sendInputEvent({ t: 'mm', x: coords.x, y: coords.y });
     }
   };
 
   const handleMouseDown = (e: React.MouseEvent<HTMLElement>) => {
+    if (Date.now() < suppressMouseUntilRef.current) return;
     if (!controlEnabled || status !== 'authorized') return;
     e.preventDefault();
     const coords = getNormalizedCoords(e);
     if (!coords) return;
+    cursorRef.current = coords;
     const btn = e.button === 2 ? 'r' : e.button === 1 ? 'm' : 'l';
     sendInputEvent({ t: 'md', x: coords.x, y: coords.y, b: btn });
   };
 
   const handleMouseUp = (e: React.MouseEvent<HTMLElement>) => {
+    if (Date.now() < suppressMouseUntilRef.current) return;
     if (!controlEnabled || status !== 'authorized') return;
     e.preventDefault();
     const coords = getNormalizedCoords(e);
     if (!coords) return;
+    cursorRef.current = coords;
     const btn = e.button === 2 ? 'r' : e.button === 1 ? 'm' : 'l';
     sendInputEvent({ t: 'mu', x: coords.x, y: coords.y, b: btn });
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLElement>) => {
+    if (Date.now() < suppressMouseUntilRef.current) return;
     if (!controlEnabled || status !== 'authorized') return;
     const delta = e.deltaY < 0 ? 120 : -120;
     sendInputEvent({ t: 'wh', d: delta });
   };
+
+  // ============================================================
+  // GESTOS TÁCTILES (RustDesk/AnyDesk style)
+  // ============================================================
+  const sendClickAt = useCallback((point: { x: number; y: number }, button: 'l' | 'r' = 'l') => {
+    sendInputEvent({ t: 'md', x: point.x, y: point.y, b: button });
+    sendInputEvent({ t: 'mu', x: point.x, y: point.y, b: button });
+    vibrate(8);
+  }, [sendInputEvent]);
+
+  const sendKeyTap = useCallback((vk: number, withModifiers = true) => {
+    const active: number[] = withModifiers
+      ? ([
+          modifiers.ctrl ? VK.CTRL : null,
+          modifiers.alt ? VK.ALT : null,
+          modifiers.shift ? VK.SHIFT : null,
+          modifiers.win ? VK.WIN : null
+        ].filter(v => v !== null) as number[])
+      : [];
+    active.forEach(m => sendInputEvent({ t: 'kd', vk: m }));
+    sendInputEvent({ t: 'kd', vk });
+    sendInputEvent({ t: 'ku', vk });
+    [...active].reverse().forEach(m => sendInputEvent({ t: 'ku', vk: m }));
+  }, [modifiers, sendInputEvent]);
+
+  const sendTextToRemote = useCallback((text: string) => {
+    if (!text) return;
+    if (hostCapsRef.current.has('kt')) {
+      sendInputEvent({ t: 'kt', b: utf8ToBase64(text) });
+      return;
+    }
+    // Compatibilidad con agentes STIVIE antiguos: caracteres ASCII vía códigos de tecla
+    let unmapped = false;
+    for (const ch of text) {
+      const hit = resolveCharVk(ch);
+      if (!hit) { unmapped = true; continue; }
+      const [vk, needsShift] = hit;
+      if (needsShift) sendInputEvent({ t: 'kd', vk: VK.SHIFT });
+      sendInputEvent({ t: 'kd', vk });
+      sendInputEvent({ t: 'ku', vk });
+      if (needsShift) sendInputEvent({ t: 'ku', vk: VK.SHIFT });
+    }
+    if (unmapped) {
+      setKbNotice('El equipo remoto tiene STIVIE desactualizado: actualízalo para enviar acentos y ñ.');
+    }
+  }, [sendInputEvent]);
+
+  // Gestos táctiles nativos (passive:false para bloquear scroll/zoom del navegador)
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el || !isTouchDevice) return;
+    const state = touchStateRef.current;
+
+    const clearLongPress = () => {
+      if (state.longPressTimer) {
+        clearTimeout(state.longPressTimer);
+        state.longPressTimer = null;
+      }
+    };
+
+    const moveCursorBy = (dx: number, dy: number) => {
+      const rr = getRenderRect();
+      if (!rr || rr.width <= 0 || rr.height <= 0) return;
+      const sensitivity = 1.35;
+      cursorRef.current = {
+        x: Math.max(0, Math.min(1, cursorRef.current.x + (dx / rr.width) * sensitivity)),
+        y: Math.max(0, Math.min(1, cursorRef.current.y + (dy / rr.height) * sensitivity))
+      };
+    };
+
+    const sendThrottledMove = () => {
+      const t = Date.now();
+      if (t - lastMoveSentRef.current < 16) return;
+      lastMoveSentRef.current = t;
+      sendInputEvent({ t: 'mm', x: cursorRef.current.x, y: cursorRef.current.y });
+    };
+
+    const scrollFromDelta = (dy: number, pixelsPerNotch = 9) => {
+      const t = Date.now();
+      if (t - state.scrollLastSent < 28) return;
+      const notches = Math.max(-3, Math.min(3, Math.round(dy / pixelsPerNotch)));
+      if (notches === 0) return;
+      state.scrollLastSent = t;
+      sendInputEvent({ t: 'wh', d: notches * 120 });
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      e.preventDefault();
+      suppressMouseUntilRef.current = Date.now() + 900;
+      setShowTouchHint(false);
+      if (!controlEnabledRef.current || statusRef.current !== 'authorized') return;
+
+      if (e.touches.length >= 2) {
+        clearLongPress();
+        if (state.leftDown) {
+          sendInputEvent({ t: 'mu', x: cursorRef.current.x, y: cursorRef.current.y, b: 'l' });
+          state.leftDown = false;
+        }
+        state.mode = 'scroll';
+        state.twoFingerStart = Date.now();
+        state.startedAt = Date.now();
+        state.twoFingerMoved = 0;
+        state.scrollLastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        state.scrollLastSent = 0;
+        return;
+      }
+
+      const t0 = e.touches[0];
+      state.mode = 'pending';
+      state.startX = state.lastX = state.endX = t0.clientX;
+      state.startY = state.lastY = state.endY = t0.clientY;
+      state.startedAt = Date.now();
+      state.moved = 0;
+      state.leftDown = false;
+      clearLongPress();
+
+      // Pulsación larga = mantener pulsado el botón izquierdo para arrastrar ventanas
+      state.longPressTimer = setTimeout(() => {
+        if (state.mode === 'pending' && state.moved < 12 && touchModeRef.current === 'touchpad') {
+          state.mode = 'drag';
+          state.leftDown = true;
+          sendInputEvent({ t: 'md', x: cursorRef.current.x, y: cursorRef.current.y, b: 'l' });
+          vibrate(18);
+        }
+      }, 520);
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      e.preventDefault();
+      suppressMouseUntilRef.current = Date.now() + 900;
+      if (!controlEnabledRef.current || statusRef.current !== 'authorized') return;
+
+      if (e.touches.length >= 2) {
+        if (state.mode !== 'scroll') {
+          clearLongPress();
+          state.mode = 'scroll';
+          state.twoFingerStart = Date.now();
+          state.startedAt = Date.now();
+          state.twoFingerMoved = 0;
+          state.scrollLastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        }
+        const avgY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const dy = avgY - state.scrollLastY;
+        state.scrollLastY = avgY;
+        state.twoFingerMoved += Math.abs(dy);
+        if (Math.abs(dy) >= 3) scrollFromDelta(dy, 12);
+        return;
+      }
+
+      if (e.touches.length !== 1) return;
+      const t1 = e.touches[0];
+      const dx = t1.clientX - state.lastX;
+      const dy = t1.clientY - state.lastY;
+      state.lastX = t1.clientX;
+      state.lastY = t1.clientY;
+      state.endX = t1.clientX;
+      state.endY = t1.clientY;
+      state.moved += Math.hypot(dx, dy);
+
+      if (state.mode === 'pending') {
+        if (state.moved <= 8) return;
+        clearLongPress();
+        if (touchModeRef.current === 'direct') {
+          state.mode = 'drag';
+          const p = getNormalizedPoint(state.startX, state.startY);
+          if (p) {
+            sendInputEvent({ t: 'md', x: p.x, y: p.y, b: 'l' });
+            state.leftDown = true;
+          }
+        } else {
+          state.mode = 'move';
+        }
+      }
+
+      if (touchModeRef.current === 'touchpad') {
+        if (scrollLockRef.current) {
+          state.mode = 'scroll-single';
+          if (Math.abs(dy) >= 3) scrollFromDelta(dy, 16);
+          return;
+        }
+        if (state.mode === 'move' || state.mode === 'drag') {
+          moveCursorBy(dx, dy);
+          sendThrottledMove();
+        }
+        return;
+      }
+
+      if (state.mode === 'drag') {
+        const p = getNormalizedPoint(t1.clientX, t1.clientY);
+        if (p) sendInputEvent({ t: 'mm', x: p.x, y: p.y });
+      }
+    };
+
+    const finishTouch = (e: TouchEvent) => {
+      e.preventDefault();
+      suppressMouseUntilRef.current = Date.now() + 900;
+      clearLongPress();
+      if (e.touches.length > 0) return;
+
+      const duration = Date.now() - state.startedAt;
+
+      if (state.mode === 'scroll') {
+        if (state.twoFingerMoved < 14 && duration < 460) {
+          if (touchModeRef.current === 'touchpad') {
+            sendClickAt({ ...cursorRef.current }, 'r');
+          } else {
+            const p = getNormalizedPoint(state.startX, state.startY);
+            if (p) sendClickAt(p, 'r');
+          }
+          vibrate(12);
+        }
+      } else if (state.leftDown) {
+        if (touchModeRef.current === 'direct') {
+          const p = getNormalizedPoint(state.endX, state.endY);
+          sendInputEvent({ t: 'mu', x: p?.x ?? cursorRef.current.x, y: p?.y ?? cursorRef.current.y, b: 'l' });
+        } else {
+          sendInputEvent({ t: 'mu', x: cursorRef.current.x, y: cursorRef.current.y, b: 'l' });
+        }
+        state.leftDown = false;
+      } else if (state.mode === 'pending' && state.moved < 12 && duration < 700) {
+        if (touchModeRef.current === 'touchpad') {
+          const last = lastTapRef.current;
+          const isDoubleTap = !!last && Date.now() - last.t < 330 && Math.hypot(state.startX - last.x, state.startY - last.y) < 44;
+          sendClickAt({ ...cursorRef.current }, 'l');
+          lastTapRef.current = isDoubleTap ? null : { t: Date.now(), x: state.startX, y: state.startY };
+          if (isDoubleTap) vibrate(14);
+        } else {
+          const p = getNormalizedPoint(state.endX, state.endY);
+          if (p) sendClickAt(p, 'l');
+        }
+      }
+
+      state.mode = 'idle';
+      state.moved = 0;
+    };
+
+    const onTouchCancel = (e: TouchEvent) => {
+      e.preventDefault();
+      clearLongPress();
+      if (state.leftDown) {
+        sendInputEvent({ t: 'mu', x: cursorRef.current.x, y: cursorRef.current.y, b: 'l' });
+        state.leftDown = false;
+      }
+      state.mode = 'idle';
+      state.moved = 0;
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', finishTouch, { passive: false });
+    el.addEventListener('touchcancel', onTouchCancel, { passive: false });
+    el.style.touchAction = 'none';
+
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', finishTouch);
+      el.removeEventListener('touchcancel', onTouchCancel);
+      clearLongPress();
+    };
+  }, [isTouchDevice, status, getRenderRect, getNormalizedPoint, sendClickAt, sendInputEvent]);
 
   // Captura de teclado cuando el control remoto está activo
   useEffect(() => {
@@ -390,17 +914,75 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     const el = containerRef.current;
     if (!el) return;
     if (!document.fullscreenElement) {
-      el.requestFullscreen?.().then(() => setIsFullscreen(true)).catch(() => {});
+      el.requestFullscreen?.().then(() => {
+        setIsFullscreen(true);
+        // En móviles intentamos aprovechar el modo horizontal (si el navegador lo permite)
+        if (isTouchDevice) {
+          try {
+            (screen.orientation as any)?.lock?.('landscape').catch?.(() => {});
+          } catch {}
+        }
+      }).catch(() => {});
     } else {
       document.exitFullscreen?.().then(() => setIsFullscreen(false)).catch(() => {});
     }
+  };
+
+  const toggleTouchMode = () => {
+    setTouchMode(prev => (prev === 'touchpad' ? 'direct' : 'touchpad'));
+    vibrate(10);
+  };
+
+  const handleRightClick = () => {
+    sendClickAt({ ...cursorRef.current }, 'r');
+  };
+
+  const pressKey = (vk: number) => {
+    sendKeyTap(vk);
+    vibrate(8);
+  };
+
+  const sendCombo = (vks: number[]) => {
+    vks.forEach(v => sendInputEvent({ t: 'kd', vk: v }));
+    [...vks].reverse().forEach(v => sendInputEvent({ t: 'ku', vk: v }));
+    vibrate(10);
+  };
+
+  const handleKeyboardInput = (e: React.FormEvent<HTMLInputElement>) => {
+    const native = e.nativeEvent as InputEvent;
+    if (native && native.isComposing) return;
+    const value = e.currentTarget.value;
+    if (!value) return;
+    e.currentTarget.value = '';
+    setKbNotice(null);
+    sendTextToRemote(value);
+  };
+
+  const handleKeyboardKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      pressKey(VK.ENTER);
+    } else if (e.key === 'Backspace' && !e.currentTarget.value) {
+      e.preventDefault();
+      pressKey(VK.BACK);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setShowKeyboard(false);
+    }
+  };
+
+  const toggleModifier = (key: keyof typeof modifiers) => {
+    setModifiers(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
   return (
     <div
       ref={containerRef}
       style={{
+        height: '100dvh',
         minHeight: '100dvh',
+        maxHeight: '100dvh',
+        overflow: 'hidden',
         width: '100vw',
         backgroundColor: 'var(--bg-canvas)',
         color: 'var(--text-primary)',
@@ -411,7 +993,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       }}
     >
       {/* Barra Superior de Sesión Remota (Respeta Modo Claro / Oscuro) */}
-      <header style={{
+      <header className="remote-viewer-header" style={{
         height: '46px',
         padding: '0 14px',
         backgroundColor: 'var(--bg-acrylic)',
@@ -425,7 +1007,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         flexShrink: 0
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-          <div style={{
+          <div className="remote-brand-badge" style={{
             width: '34px',
             height: '34px',
             borderRadius: '9px',
@@ -439,7 +1021,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
+              <span className="remote-viewer-title" style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
                 Asistencia Remota • {hostname}
               </span>
               {status === 'authorized' && (
@@ -470,7 +1052,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                 </span>
               )}
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+            <div className="remote-viewer-subtitle" style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
               {status === 'authorized'
                 ? (requestedBy && requestedBy !== 'Soporte TI'
                     ? `Asistente de Operaciones / Soporte (${requestedBy}) se ha conectado`
@@ -482,13 +1064,15 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="remote-viewer-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {status === 'authorized' && (
             <>
               <button
                 type="button"
                 onClick={() => setControlEnabled(prev => !prev)}
                 className="btn-flat"
+                title={controlEnabled ? 'Desactivar control remoto' : 'Activar control remoto'}
+                aria-label={controlEnabled ? 'Desactivar control remoto' : 'Activar control remoto'}
                 style={{
                   padding: '6px 12px',
                   fontSize: '0.76rem',
@@ -503,33 +1087,37 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                 <span>{controlEnabled ? 'Control Activo' : 'Solo Ver'}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setNativeScale(prev => !prev)}
-                className="btn-flat"
-                style={{
-                  padding: '6px 10px',
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
-                  borderRadius: '8px',
-                  backgroundColor: nativeScale ? 'rgba(56, 189, 248, 0.16)' : 'var(--bg-canvas-subtle)',
-                  borderColor: nativeScale ? '#38bdf8' : 'var(--border-acrylic)',
-                  color: nativeScale ? '#38bdf8' : 'var(--text-secondary)'
-                }}
-                title={nativeScale ? 'Ajustar a la ventana' : 'Ver en tamaño real 1:1 sin reescalar'}
-              >
-                <span>{nativeScale ? '1:1 Real' : 'Ajustar'}</span>
-              </button>
+              {!isTouchDevice && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setNativeScale(prev => !prev)}
+                    className="btn-flat"
+                    style={{
+                      padding: '6px 10px',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      borderRadius: '8px',
+                      backgroundColor: nativeScale ? 'rgba(56, 189, 248, 0.16)' : 'var(--bg-canvas-subtle)',
+                      borderColor: nativeScale ? '#38bdf8' : 'var(--border-acrylic)',
+                      color: nativeScale ? '#38bdf8' : 'var(--text-secondary)'
+                    }}
+                    title={nativeScale ? 'Ajustar a la ventana' : 'Ver en tamaño real 1:1 sin reescalar'}
+                  >
+                    <span>{nativeScale ? '1:1 Real' : 'Ajustar'}</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className="btn-flat"
-                style={{ padding: '6px 10px', borderRadius: '8px' }}
-                title="Pantalla Completa"
-              >
-                {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              </button>
+                  <button
+                    type="button"
+                    onClick={toggleFullscreen}
+                    className="btn-flat"
+                    style={{ padding: '6px 10px', borderRadius: '8px' }}
+                    title="Pantalla Completa"
+                  >
+                    {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                  </button>
+                </>
+              )}
             </>
           )}
 
@@ -538,6 +1126,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               type="button"
               onClick={handleEndSession}
               className="btn-flat btn-danger"
+              title="Finalizar sesión remota"
+              aria-label="Finalizar sesión remota"
               style={{ padding: '6px 12px', fontSize: '0.76rem', fontWeight: 800, borderRadius: '8px' }}
             >
               <PowerOff size={14} />
@@ -550,11 +1140,12 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       {/* Área Principal del Visor */}
       <main style={{
         flex: 1,
+        minHeight: 0,
         display: 'flex',
         alignItems: nativeScale && status === 'authorized' ? 'flex-start' : 'center',
         justifyContent: nativeScale && status === 'authorized' ? 'flex-start' : 'center',
         padding: status === 'authorized' ? '0px' : '24px',
-        overflow: nativeScale && status === 'authorized' ? 'auto' : 'hidden',
+        overflow: nativeScale && status === 'authorized' ? 'auto' : (status === 'authorized' ? 'hidden' : 'auto'),
         position: 'relative'
       }}>
         {status === 'pending' && (
@@ -696,15 +1287,19 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               style={{
                 display: hasFirstFrame || frameData ? 'block' : 'none',
                 width: nativeScale ? 'auto' : '100%',
-                height: nativeScale ? 'auto' : 'calc(100dvh - 46px)',
+                height: nativeScale ? 'auto' : '100%',
                 maxWidth: nativeScale ? 'none' : '100%',
-                maxHeight: nativeScale ? 'none' : 'calc(100dvh - 46px)',
+                maxHeight: nativeScale ? 'none' : '100%',
                 objectFit: nativeScale ? 'initial' : 'contain',
                 borderRadius: '0px',
                 border: 'none',
                 boxSizing: 'border-box',
-                cursor: 'default'
-              }}
+                cursor: 'default',
+                touchAction: 'none',
+                WebkitUserSelect: 'none',
+                userSelect: 'none',
+                WebkitTouchCallout: 'none'
+              } as React.CSSProperties}
             />
             {!hasFirstFrame && !frameData && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', color: 'var(--text-secondary)' }}>
@@ -717,6 +1312,217 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           </>
         )}
       </main>
+
+      {/* Aviso de gestos táctiles (solo móvil/tablet) */}
+      {status === 'authorized' && isTouchDevice && showTouchHint && !showKeyboard && (
+        <div
+          className="remote-touch-hint"
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: 'calc(78px + env(safe-area-inset-bottom, 0px))',
+            transform: 'translateX(-50%)',
+            zIndex: 65,
+            maxWidth: 'calc(100vw - 20px)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '8px 10px 8px 12px',
+            borderRadius: '12px',
+            backgroundColor: 'rgba(9, 13, 24, 0.9)',
+            border: '1px solid rgba(253, 186, 48, 0.45)',
+            color: '#e2e8f0',
+            fontSize: '0.70rem',
+            fontWeight: 600,
+            lineHeight: 1.35,
+            boxShadow: '0 10px 30px rgba(0,0,0,0.45)'
+          }}
+        >
+          <Hand size={16} color="#FDBA30" style={{ flexShrink: 0 }} />
+          <span>Arrastra para mover • Toca para clic • 2 dedos: scroll • Mantén: arrastrar</span>
+          <button
+            type="button"
+            onClick={() => setShowTouchHint(false)}
+            aria-label="Cerrar aviso"
+            style={{ background: 'transparent', border: 'none', color: '#94a3b8', padding: '2px', display: 'flex', cursor: 'pointer' }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Barra táctil flotante tipo RustDesk / AnyDesk */}
+      {status === 'authorized' && isTouchDevice && (
+        <div
+          className="remote-touch-bar"
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: 'calc(8px + env(safe-area-inset-bottom, 0px))',
+            transform: 'translateX(-50%)',
+            zIndex: 70,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '6px',
+            borderRadius: '16px',
+            backgroundColor: 'rgba(9, 13, 24, 0.92)',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+            boxShadow: '0 12px 36px rgba(0, 0, 0, 0.55)',
+            backdropFilter: 'blur(18px)',
+            WebkitBackdropFilter: 'blur(18px)',
+            maxWidth: 'calc(100vw - 12px)'
+          }}
+        >
+          <TouchBarButton
+            icon={Hand}
+            label={touchMode === 'touchpad' ? 'Touchpad' : 'Directo'}
+            onClick={toggleTouchMode}
+            active
+          />
+          <TouchBarButton icon={MousePointerClick} label="Der." onClick={handleRightClick} />
+          <TouchBarButton
+            icon={ArrowUpDown}
+            label="Scroll"
+            onClick={() => setScrollLock(prev => !prev)}
+            active={scrollLock}
+          />
+          <TouchBarButton
+            icon={Keyboard}
+            label="Teclado"
+            onClick={() => setShowKeyboard(prev => !prev)}
+            active={showKeyboard}
+          />
+          <TouchBarButton
+            icon={isFullscreen ? Minimize2 : Maximize2}
+            label="Pantalla"
+            onClick={toggleFullscreen}
+            active={isFullscreen}
+          />
+        </div>
+      )}
+
+      {/* Teclado en pantalla con atajos y texto Unicode */}
+      {status === 'authorized' && isTouchDevice && showKeyboard && (
+        <div
+          className="remote-keyboard-sheet"
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: 'calc(80px + env(safe-area-inset-bottom, 0px))',
+            transform: 'translateX(-50%)',
+            zIndex: 80,
+            width: 'min(560px, calc(100vw - 12px))',
+            maxHeight: 'calc(100dvh - 150px)',
+            overflowY: 'auto',
+            padding: '12px',
+            borderRadius: '18px',
+            backgroundColor: 'rgba(9, 13, 24, 0.96)',
+            border: '1px solid rgba(255, 255, 255, 0.16)',
+            boxShadow: '0 20px 55px rgba(0, 0, 0, 0.6)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '9px',
+            color: '#e2e8f0'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 800 }}>
+              <Keyboard size={15} color="#FDBA30" />
+              Teclado del equipo remoto
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowKeyboard(false)}
+              aria-label="Cerrar teclado"
+              style={{ background: 'transparent', border: 'none', color: '#94a3b8', display: 'flex', padding: '4px', cursor: 'pointer' }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <input
+            ref={keyboardInputRef}
+            type="text"
+            inputMode="text"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="Escribe aquí para el equipo remoto…"
+            onInput={handleKeyboardInput}
+            onKeyDown={handleKeyboardKeyDown}
+            style={{
+              width: '100%',
+              height: '42px',
+              padding: '0 12px',
+              borderRadius: '10px',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
+              backgroundColor: 'rgba(255, 255, 255, 0.08)',
+              color: '#ffffff',
+              fontSize: '0.86rem',
+              outline: 'none'
+            }}
+          />
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+            {([
+              { key: 'ctrl' as const, label: 'Ctrl' },
+              { key: 'alt' as const, label: 'Alt' },
+              { key: 'shift' as const, label: 'Shift' },
+              { key: 'win' as const, label: 'Win' }
+            ]).map(m => (
+              <KeyboardKey
+                key={m.key}
+                label={m.label}
+                active={modifiers[m.key]}
+                onPress={() => toggleModifier(m.key)}
+              />
+            ))}
+            <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '0.62rem', color: '#94a3b8', marginLeft: '2px' }}>
+              (se aplican al siguiente atajo)
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+            {[
+              { label: 'Esc', vk: VK.ESC },
+              { label: 'Tab', vk: VK.TAB },
+              { label: <CornerDownLeft size={15} />, vk: VK.ENTER },
+              { label: <Delete size={15} />, vk: VK.BACK },
+              { label: 'Supr', vk: VK.DEL },
+              { label: <ArrowLeft size={15} />, vk: VK.LEFT },
+              { label: <ArrowUp size={15} />, vk: VK.UP },
+              { label: <ArrowDown size={15} />, vk: VK.DOWN },
+              { label: <ArrowRight size={15} />, vk: VK.RIGHT }
+            ].map((k, i) => (
+              <KeyboardKey key={i} label={k.label} onPress={() => pressKey(k.vk)} />
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+            {[
+              { label: 'Alt+Tab', vks: [VK.ALT, VK.TAB] },
+              { label: 'Ctrl+C', vks: [VK.CTRL, VK.C] },
+              { label: 'Ctrl+V', vks: [VK.CTRL, VK.V] },
+              { label: 'Ctrl+Z', vks: [VK.CTRL, VK.Z] },
+              { label: 'Ctrl+A', vks: [VK.CTRL, VK.A] },
+              { label: 'Win+D', vks: [VK.WIN, VK.D] },
+              { label: 'Alt+F4', vks: [VK.ALT, VK.F4] },
+              { label: 'F5', vks: [VK.F5] }
+            ].map(c => (
+              <KeyboardKey key={c.label} label={c.label} wide onPress={() => sendCombo(c.vks)} />
+            ))}
+          </div>
+
+          <div style={{ fontSize: '0.66rem', lineHeight: 1.35, color: kbNotice ? '#fbbf24' : (hasTextCapability ? '#34d399' : '#94a3b8') }}>
+            {kbNotice || (hasTextCapability
+              ? 'Teclado directo activo: acentos, ñ y símbolos se envían al equipo remoto.'
+              : 'Consejo: actualiza STIVIE en el equipo remoto para enviar acentos y ñ.')}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

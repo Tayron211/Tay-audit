@@ -106,6 +106,91 @@ namespace StivieDesktop {
         private const uint KEYEVENTF_KEYUP = 0x0002;
 
         // ====================================================================
+        // ENTRADA DE TEXTO UNICODE PARA CONTROL REMOTO TÁCTIL (TECLADO MÓVIL)
+        // ====================================================================
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
+        private const uint INPUT_KEYBOARD = 1;
+        private const uint KEYEVENTF_UNICODE = 0x0004;
+        private const byte VK_TAB = 0x09;
+        private const byte VK_RETURN = 0x0D;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MOUSEINPUT {
+            public int dx;
+            public int dy;
+            public uint mouseData;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct KEYBDINPUT {
+            public ushort wVk;
+            public ushort wScan;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HARDWAREINPUT {
+            public uint uMsg;
+            public ushort wParamL;
+            public ushort wParamH;
+        }
+
+        [StructLayout(LayoutKind.Explicit)]
+        private struct INPUTUNION {
+            [FieldOffset(0)] public MOUSEINPUT mi;
+            [FieldOffset(0)] public KEYBDINPUT ki;
+            [FieldOffset(0)] public HARDWAREINPUT hi;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct INPUT {
+            public uint type;
+            public INPUTUNION u;
+        }
+
+        private static INPUT MakeUnicodeKeyInput(char ch, bool keyUp) {
+            INPUT input = new INPUT();
+            input.type = INPUT_KEYBOARD;
+            input.u.ki.wVk = 0;
+            input.u.ki.wScan = (ushort)ch;
+            input.u.ki.dwFlags = KEYEVENTF_UNICODE | (keyUp ? KEYEVENTF_KEYUP : 0);
+            input.u.ki.time = 0;
+            input.u.ki.dwExtraInfo = IntPtr.Zero;
+            return input;
+        }
+
+        // Inyecta texto con acentos, ñ, ¿, ¡ y cualquier carácter Unicode en el equipo remoto
+        private static void SendUnicodeText(string text) {
+            if (string.IsNullOrEmpty(text)) return;
+            try {
+                foreach (char ch in text) {
+                    if (ch == '\r') continue;
+                    if (ch == '\n') {
+                        keybd_event(VK_RETURN, 0, 0, UIntPtr.Zero);
+                        keybd_event(VK_RETURN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                        continue;
+                    }
+                    if (ch == '\t') {
+                        keybd_event(VK_TAB, 0, 0, UIntPtr.Zero);
+                        keybd_event(VK_TAB, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                        continue;
+                    }
+                    INPUT[] inputs = new INPUT[2];
+                    inputs[0] = MakeUnicodeKeyInput(ch, false);
+                    inputs[1] = MakeUnicodeKeyInput(ch, true);
+                    SendInput(2, inputs, Marshal.SizeOf(typeof(INPUT)));
+                }
+            } catch { }
+        }
+
+        // ====================================================================
         // WIN32: CONFIGURACIÓN DE PANTALLAS (DUPLICACIÓN FORZADA REAL)
         // ====================================================================
         [DllImport("user32.dll")]
@@ -2144,7 +2229,7 @@ namespace StivieDesktop {
                                 crispSentForCurrentIdle = false;
                                 try {
                                     GdiRectangle b0 = WinFormsScreen.PrimaryScreen.Bounds;
-                                    ws.SendText(string.Format("{{\"type\":\"host_ready\",\"w\":{0},\"h\":{1}}}", b0.Width, b0.Height));
+                                    ws.SendText(string.Format("{{\"type\":\"host_ready\",\"w\":{0},\"h\":{1},\"caps\":[\"kt\",\"scroll\"]}}", b0.Width, b0.Height));
                                 } catch { }
 
                                 Thread rxThread = new Thread(() => {
@@ -2156,7 +2241,7 @@ namespace StivieDesktop {
                                             crispSentForCurrentIdle = false;
                                             try {
                                                 GdiRectangle b0 = WinFormsScreen.PrimaryScreen.Bounds;
-                                                ws.SendText(string.Format("{{\"type\":\"host_ready\",\"w\":{0},\"h\":{1}}}", b0.Width, b0.Height));
+                                                ws.SendText(string.Format("{{\"type\":\"host_ready\",\"w\":{0},\"h\":{1},\"caps\":[\"kt\",\"scroll\"]}}", b0.Width, b0.Height));
                                             } catch { }
                                             continue;
                                         }
@@ -2334,6 +2419,14 @@ namespace StivieDesktop {
                     } else if (t == "wh") {
                         int d = (int)ExtractJsonDouble(item, "d");
                         mouse_event(MOUSEEVENTF_WHEEL, 0, 0, unchecked((uint)d), UIntPtr.Zero);
+                    } else if (t == "kt") {
+                        string b64 = ExtractJsonStringField("{" + item + "}", "b");
+                        if (!string.IsNullOrEmpty(b64)) {
+                            try {
+                                byte[] data = Convert.FromBase64String(b64);
+                                SendUnicodeText(Encoding.UTF8.GetString(data));
+                            } catch { }
+                        }
                     } else if (t == "kd" || t == "ku") {
                         int vk = (int)ExtractJsonDouble(item, "vk");
                         if (vk > 0 && vk < 256) {
