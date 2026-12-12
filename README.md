@@ -98,3 +98,18 @@ El selector **"¿Qué tipo de bien vas a inventariar?"** incluye la categoría *
 Consulta la guía completa en [EXTERNAL_ACCESS.md](file:///c:/Users/Arianny/Downloads/PROYECTOS/DEV/docs/EXTERNAL_ACCESS.md):
 - **Cloudflare Tunnel (`cloudflared`)**: Ejecuta `scripts\start-external-tunnel.bat` para obtener un enlace HTTPS mundial cifrado y seguro.
 - **Tailscale**: Crea una red VPN privada P2P para acceder desde cualquier celular en redes 4G/5G.
+
+---
+
+## 🔁 6. Despliegue Automático (CI/CD)
+El proyecto **`tay-audit`** de Cloudflare Pages está enlazado a este repositorio (rama `main`):
+- **Build command**: `npm ci && npm run build`
+- **Output directory**: `dist`
+- **Root directory**: vacío (raíz del repo)
+
+Cada `git push` a `main` dispara una compilación en Cloudflare que instala dependencias, compila la web con Vite, empaqueta las **Pages Functions** (por eso `exceljs` debe estar en `dependencies` y en `package-lock.json`) y publica en https://tay-audit.pages.dev.
+
+Notas de mantenimiento:
+- Si cambias dependencias, ejecuta `npm install` y sube también `package-lock.json`; `npm ci` falla si el lock está desincronizado.
+- Si un build falla, revisa los logs en *Cloudflare Dashboard → Workers & Pages → tay-audit → Deployments* y usa **Retry** tras corregir.
+- El **APK nativo** (Capacitor) no se compila en Pages: se regenera con `npm run deploy` en local (requiere JDK 17/21 y Android SDK) y queda publicado en `/TayAudit.apk` con su `version.json` para el OTA.
