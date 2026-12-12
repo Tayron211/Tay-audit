@@ -230,14 +230,19 @@ app.post('/api/devices', (req, res) => {
     `);
 
     const isComp = deviceType === 'pc' || deviceType === 'laptop' || deviceType === 'server';
-    const isNet = deviceType === 'network' || deviceType === 'printer';
+    const isNet = deviceType === 'network' || deviceType === 'printer' || deviceType === 'proyector';
     const cleanIp = (isComp || isNet) ? (req.body.ipAddress && req.body.ipAddress !== '0.0.0.0' ? req.body.ipAddress : '') : '';
     const cleanMac = (isComp || isNet) ? (req.body.macAddress && req.body.macAddress !== '00:00:00:00:00:00' ? req.body.macAddress : '') : '';
     const cleanRam = isComp ? (req.body.ram || 'No especificado') : (req.body.ram || '');
     const cleanCpu = isComp ? (req.body.cpu || 'No especificado') : (req.body.cpu || '');
     const cleanStorage = isComp ? (req.body.storage || 'No especificado') : (req.body.storage || '');
     const cleanMotherboard = isComp ? (req.body.motherboard || 'Genérica') : (req.body.motherboard || '');
-    const cleanOs = isComp ? (req.body.os || 'Windows') : (req.body.os || (deviceType === 'speaker' ? 'Dispositivo de Audio' : deviceType === 'ecran' ? 'Pantalla de Proyección' : deviceType === 'monitor' ? 'Monitor / Display' : ''));
+    const cleanOs = isComp
+      ? (req.body.os || 'Windows')
+      : (req.body.os || (deviceType === 'speaker' ? 'Dispositivo de Audio'
+        : deviceType === 'ecran' ? 'Pantalla de Proyección'
+          : deviceType === 'proyector' ? 'Firmware Proyector'
+            : deviceType === 'monitor' ? 'Monitor / Display' : ''));
 
     insert.run(
       id,
@@ -306,18 +311,21 @@ app.put('/api/devices/:id', (req, res) => {
     const isComp = dType === 'pc' || dType === 'laptop' || dType === 'server';
     const isNet = dType === 'network';
     const isPrint = dType === 'printer';
+    const isProj = dType === 'proyector';
 
     const rawIp = req.body.ipAddress !== undefined ? req.body.ipAddress : existing.ipAddress;
-    const cleanIp = (isComp || isNet || isPrint) ? (rawIp && rawIp !== '0.0.0.0' ? rawIp : (isComp ? '127.0.0.1' : '')) : '';
+    const cleanIp = (isComp || isNet || isPrint || isProj) ? (rawIp && rawIp !== '0.0.0.0' ? rawIp : (isComp ? '127.0.0.1' : '')) : '';
     
     const rawMac = req.body.macAddress !== undefined ? req.body.macAddress : existing.macAddress;
-    const cleanMac = (isComp || isNet || isPrint) ? (rawMac && rawMac !== '00:00:00:00:00:00' ? rawMac : '') : '';
+    const cleanMac = (isComp || isNet || isPrint || isProj) ? (rawMac && rawMac !== '00:00:00:00:00:00' ? rawMac : '') : '';
 
     const cleanMb = isComp ? (req.body.motherboard !== undefined ? req.body.motherboard : existing.motherboard) : '';
     const cleanCpu = isComp ? (req.body.cpu !== undefined ? req.body.cpu : existing.cpu) : '';
     const cleanRam = isComp ? (req.body.ram !== undefined ? req.body.ram : existing.ram) : '';
     const cleanStorage = isComp ? (req.body.storage !== undefined ? req.body.storage : existing.storage) : (dType === 'component' ? (req.body.storage || existing.storage || '') : '');
-    const cleanOs = isComp ? (req.body.os !== undefined ? req.body.os : existing.os) : (dType === 'component' ? (req.body.os || existing.os || '') : '');
+    const cleanOs = isComp
+      ? (req.body.os !== undefined ? req.body.os : existing.os)
+      : (dType === 'component' || isProj ? (req.body.os || existing.os || '') : '');
 
     const update = db.prepare(`
       UPDATE devices SET
@@ -400,7 +408,7 @@ app.delete('/api/devices/:id', (req, res) => {
     db.prepare(`
       INSERT INTO audit_logs (id, deviceId, hostname, action, details, performedBy, timestamp)
       VALUES (?, ?, ?, 'ELIMINACION_BIEN', ?, 'Administrador Web', ?)
-    `).run(`log-${shortUuid()}`, req.params.id, existing.hostname, `Bien ${existing.hostname} (${existing.brand || ''} ${existing.model || ''}) eliminado definitivamente del inventario`, new Date().toISOString());
+    `).run(`log-${randomUUID().slice(0, 8)}`, req.params.id, existing.hostname, `Bien ${existing.hostname} (${existing.brand || ''} ${existing.model || ''}) eliminado definitivamente del inventario`, new Date().toISOString());
     broadcastEvent('DEVICE_DELETED', { id: req.params.id, hostname: existing.hostname });
 
     res.json({ message: 'Dispositivo eliminado correctamente', id: req.params.id });
@@ -1658,7 +1666,7 @@ app.get('/api/stats', (req, res) => {
       serverCount: devices.filter(d => d.deviceType === 'server').length,
       printerCount: devices.filter(d => d.deviceType === 'printer').length,
       networkCount: devices.filter(d => d.deviceType === 'network').length,
-      otherCount: devices.filter(d => ['monitor', 'other'].includes(d.deviceType)).length,
+      otherCount: devices.filter(d => ['monitor', 'speaker', 'ecran', 'proyector', 'other'].includes(d.deviceType)).length,
       recentlyAudited: devices.filter(d => {
         const diff = (Date.now() - new Date(d.lastAuditDate).getTime()) / (1000 * 60 * 60 * 24);
         return diff <= 7;
@@ -1845,7 +1853,7 @@ app.get(['/api/export/excel', '/api/export/inventory-excel'], async (req, res) =
     });
 
     // 1. SHEET: CASE (Computadoras de escritorio, servidores, torres)
-    const caseDevices = devices.filter(d => !['laptop', 'printer', 'monitor'].includes(d.deviceType?.toLowerCase()));
+    const caseDevices = devices.filter(d => !['laptop', 'printer', 'monitor', 'proyector'].includes(d.deviceType?.toLowerCase()));
     const wsCase = wb.addWorksheet('CASE');
     populateStyledWorksheet(wsCase, pcColumns, caseDevices.map(mapDeviceToPcRow));
 
@@ -2007,6 +2015,36 @@ app.get(['/api/export/excel', '/api/export/inventory-excel'], async (req, res) =
     }));
     const wsImpresoras = wb.addWorksheet('IMPRESORAS');
     populateStyledWorksheet(wsImpresoras, printerColumns, printerRows);
+
+    // 8. SHEET: PROYECTORES (Óptica, lámpara y sala asignada)
+    const projectorColumns = [
+      { header: 'CÓDIGO / HOSTNAME', key: 'hostname', width: 24 },
+      { header: 'USUARIO / CUSTODIO', key: 'usuario', width: 22 },
+      { header: 'BLOQUE', key: 'bloque', width: 14 },
+      { header: 'AULA / AMBIENTE', key: 'ambiente', width: 24 },
+      { header: 'MARCA & MODELO', key: 'modelo', width: 34 },
+      { header: 'NÚMERO DE SERIE', key: 'serie', width: 22 },
+      { header: 'RESOLUCIÓN / BRILLO / ÓPTICA', key: 'optica', width: 60 },
+      { header: 'LÁMPARA / REPUESTO', key: 'lampara', width: 38 },
+      { header: 'RED / IP', key: 'red', width: 20 },
+      { header: 'ESTADO', key: 'estado', width: 16 }
+    ];
+    const projectorRows = devices.filter(d => d.deviceType?.toLowerCase() === 'proyector').map(d => ({
+      hostname: toUpperStr(d.hostname, 'PROY-0001'),
+      usuario: toUpperStr(d.assignedUser, 'COORDINACIÓN DE AULAS'),
+      bloque: extractBloqueStr(d.location),
+      ambiente: extractAmbienteStr(d.department),
+      modelo: toUpperStr(
+        d.brand && d.model ? `${d.brand} ${d.model}` : (d.model || d.brand || 'PROYECTOR MULTIMEDIA')
+      ),
+      serie: toUpperStr(d.serialNumber, 'S/N'),
+      optica: toUpperStr(d.specs, 'RESOLUCIÓN Y LÚMENES POR CONFIRMAR'),
+      lampara: toUpperStr(d.supplies, 'LÁMPARA / LED SEGÚN FABRICANTE'),
+      red: toUpperStr(d.ipAddress, 'HDMI / USB (SIN IP)'),
+      estado: toUpperStr(d.status, 'INSTALADO')
+    }));
+    const wsProyectores = wb.addWorksheet('PROYECTORES');
+    populateStyledWorksheet(wsProyectores, projectorColumns, projectorRows);
 
     const buffer = await wb.xlsx.writeBuffer();
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

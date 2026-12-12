@@ -12,6 +12,7 @@ import {
   Printer,
   Volume2,
   Projector,
+  Presentation,
   Tv,
   Network,
   Sparkles,
@@ -26,7 +27,7 @@ import {
 import type { Device, DeviceType, DeviceStatus } from '../types';
 import { detectSmartCategory } from '../utils/assetCategories';
 import { api } from '../services/api';
-import { PRINTER_CATALOG, SPEAKER_PRESETS, ECRAN_PRESETS, searchPrinterCatalog } from '../data/printerCatalog';
+import { PRINTER_CATALOG, SPEAKER_PRESETS, ECRAN_PRESETS, PROJECTOR_PRESETS, buildProjectorSpecs, searchPrinterCatalog, type ProjectorOptics } from '../data/printerCatalog';
 import {
   HARDWARE_COMPONENTS_CATALOG,
   getHardwareComponentDef,
@@ -39,6 +40,33 @@ const FORM_STATUS_OPTIONS: SelectOption<DeviceStatus>[] = [
   { value: 'custodia', label: 'En Custodia (Almacén TI)', dotColor: 'var(--accent-amber)' },
   { value: 'maintenance', label: 'En Mantenimiento (Taller / Revisión)', dotColor: 'var(--accent-cyan)' },
   { value: 'baja', label: 'Dado de Baja (Obsoleto)', dotColor: 'var(--accent-rose)' }
+];
+
+// Ficha óptica por defecto de un proyector corporativo de sala
+const DEFAULT_PROJECTOR_OPTICS: ProjectorOptics = {
+  tech: '3LCD',
+  resolution: 'WUXGA (1920 x 1200)',
+  brightness: '4200',
+  throwRatio: '1.5 - 1.8 : 1',
+  lightSource: 'Lámpara UHE 230 W',
+  lifeHours: '12,000 h (modo ECO)',
+  connectivity: 'HDMI x2, VGA, USB-A, RJ-45, Wi-Fi opcional'
+};
+
+const PROJECTOR_TECH_OPTIONS: SelectOption<string>[] = [
+  { value: '3LCD', label: '3LCD (Epson / Sony)' },
+  { value: 'DLP', label: 'DLP (BenQ / Optoma / ViewSonic)' },
+  { value: 'Láser', label: 'Láser (fósforo / sin lámpara)' },
+  { value: 'LED', label: 'LED (portátil / bajo consumo)' }
+];
+
+const PROJECTOR_RESOLUTION_OPTIONS: SelectOption<string>[] = [
+  { value: 'SVGA (800 x 600)', label: 'SVGA · 800 x 600' },
+  { value: 'XGA (1024 x 768)', label: 'XGA · 1024 x 768' },
+  { value: 'WXGA (1280 x 800)', label: 'WXGA · 1280 x 800' },
+  { value: 'WUXGA (1920 x 1200)', label: 'WUXGA · 1920 x 1200' },
+  { value: 'Full HD (1920 x 1080)', label: 'Full HD · 1920 x 1080' },
+  { value: '4K UHD (3840 x 2160)', label: '4K UHD · 3840 x 2160' }
 ];
 
 export interface FieldScanResult {
@@ -107,6 +135,36 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Ficha óptica estructurada del proyector (se consolida en formData.specs)
+  const [projectorOptics, setProjectorOptics] = useState<ProjectorOptics>(DEFAULT_PROJECTOR_OPTICS);
+
+  const updateProjectorOptics = (key: keyof ProjectorOptics, value: string) => {
+    const next = { ...projectorOptics, [key]: value };
+    setProjectorOptics(next);
+    setFormData(prev => ({ ...prev, specs: buildProjectorSpecs(next) }));
+  };
+
+  const applyProjectorPreset = (preset: typeof PROJECTOR_PRESETS[0]) => {
+    const next: ProjectorOptics = {
+      tech: preset.tech,
+      resolution: preset.resolution,
+      brightness: preset.brightness,
+      throwRatio: preset.throwRatio,
+      lightSource: preset.lightSource,
+      lifeHours: preset.lifeHours,
+      connectivity: preset.connectivity
+    };
+    setProjectorOptics(next);
+    setFormData(prev => ({
+      ...prev,
+      brand: preset.brand,
+      model: preset.model,
+      supplies: preset.supplies || prev.supplies,
+      os: 'Firmware Proyector',
+      specs: buildProjectorSpecs(next)
+    }));
+  };
+
   // Autocomplete state for Printer catalog
   const [showPrinterSuggestions, setShowPrinterSuggestions] = useState(false);
   const [printerSuggestions, setPrinterSuggestions] = useState(PRINTER_CATALOG.slice(0, 8));
@@ -160,7 +218,9 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
         setFormData(prev => ({ ...prev, deviceType: 'printer', hostname: code, serialNumber: code }));
       } else if (code.startsWith('PAR-') || code.startsWith('SPK-')) {
         setFormData(prev => ({ ...prev, deviceType: 'speaker', hostname: code, serialNumber: code }));
-      } else if (code.startsWith('ECR-') || code.startsWith('PRJ-')) {
+      } else if (code.startsWith('PROY-') || code.startsWith('PRJ-')) {
+        setFormData(prev => ({ ...prev, deviceType: 'proyector', hostname: code, serialNumber: code }));
+      } else if (code.startsWith('ECR-')) {
         setFormData(prev => ({ ...prev, deviceType: 'ecran', hostname: code, serialNumber: code }));
       } else {
         setFormData(prev => ({ ...prev, serialNumber: prefillCode, hostname: `ACTIVO-${prefillCode.slice(-4).toUpperCase()}` }));
@@ -192,7 +252,7 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
     setComponentFields(nextFields);
     setIsHwMenuOpen(false);
 
-    const autoCodePrefixes = ['EQUIPO-', 'PC-', 'IMP-', 'PARLANTE-', 'ECRAN-', 'MON-', ...HARDWARE_COMPONENTS_CATALOG.map(c => `${c.codePrefix}-`)];
+    const autoCodePrefixes = ['EQUIPO-', 'PC-', 'IMP-', 'PARLANTE-', 'ECRAN-', 'PROY-', 'MON-', ...HARDWARE_COMPONENTS_CATALOG.map(c => `${c.codePrefix}-`)];
     setFormData(prev => {
       const shouldGenCode = !prev.hostname || autoCodePrefixes.some(p => prev.hostname?.startsWith(p));
       return {
@@ -200,6 +260,7 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
         deviceType: 'component',
         brand: def.defaultBrand,
         model: def.defaultModel,
+        supplies: '',
         status: prev.status || 'custodia',
         location: prev.location === 'Sede Principal' ? 'Almacén TI / Stock' : (prev.location || 'Almacén TI / Stock'),
         department: prev.department === 'Operaciones' ? 'Soporte TI / Hardware' : (prev.department || 'Soporte TI / Hardware'),
@@ -215,8 +276,15 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
       handleSelectHardwareComponent(selectedComponentKey);
       return;
     }
+    if (newType === 'proyector') {
+      setProjectorOptics(DEFAULT_PROJECTOR_OPTICS);
+    }
     setFormData(prev => {
       const updated = { ...prev, deviceType: newType };
+      // Evita arrastrar suministros de otra categoría (tinta de impresora vs. lámpara de proyector)
+      if (newType !== 'printer' && newType !== 'proyector') {
+        updated.supplies = '';
+      }
       if (newType === 'printer') {
         updated.brand = 'Epson';
         updated.model = 'EcoTank L3250';
@@ -249,6 +317,24 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
         updated.storage = 'N/A';
         if (!prev.hostname || prev.hostname.startsWith('EQUIPO-') || prev.hostname.startsWith('PC-')) {
           updated.hostname = `ECRAN-${Date.now().toString().slice(-4)}`;
+        }
+      } else if (newType === 'proyector') {
+        updated.brand = 'Epson';
+        updated.model = 'EB-2247U';
+        updated.supplies = 'Lámpara de repuesto Epson ELPLP96 (V13H010L96)';
+        updated.specs = buildProjectorSpecs(DEFAULT_PROJECTOR_OPTICS);
+        updated.os = 'Firmware Proyector';
+        updated.cpu = 'N/A';
+        updated.ram = 'N/A';
+        updated.storage = 'N/A';
+        if (!prev.location || prev.location === 'Sede Principal') {
+          updated.location = 'Sala de Proyección / Aula';
+        }
+        if (!prev.department || prev.department === 'Operaciones') {
+          updated.department = 'Soporte TI / Aulas';
+        }
+        if (!prev.hostname || prev.hostname.startsWith('EQUIPO-') || prev.hostname.startsWith('PC-')) {
+          updated.hostname = `PROY-${Date.now().toString().slice(-4)}`;
         }
       } else if (newType === 'monitor') {
         updated.brand = 'Dell';
@@ -412,6 +498,13 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
           payload.ipAddress = '';
           payload.macAddress = '';
         }
+      } else if (formData.deviceType === 'proyector') {
+        payload.cpu = '';
+        payload.ram = '';
+        payload.storage = '';
+        payload.motherboard = '';
+        payload.os = 'Firmware Proyector';
+        payload.specs = payload.specs || buildProjectorSpecs(projectorOptics);
       } else if (formData.deviceType === 'other') {
         payload.ipAddress = '';
         payload.macAddress = '';
@@ -436,6 +529,7 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
   const isPrinter = currentType === 'printer';
   const isSpeaker = currentType === 'speaker';
   const isEcran = currentType === 'ecran';
+  const isProjector = currentType === 'proyector';
   const isMonitor = currentType === 'monitor';
   const isNetwork = currentType === 'network';
   const isComponent = currentType === 'component';
@@ -487,25 +581,28 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
             }}>
               {isPrinter && <Printer size={22} color="var(--accent-secondary)" />}
               {isSpeaker && <Volume2 size={22} color="#f97316" />}
-              {isEcran && <Projector size={22} color="#a855f7" />}
+              {isProjector && <Projector size={22} color="#a855f7" />}
+              {isEcran && <Presentation size={22} color="#c084fc" />}
               {isMonitor && <Tv size={22} color="#06b6d4" />}
               {isNetwork && <Network size={22} color="var(--accent-rose)" />}
               {isComponent && <HardDrive size={22} color={activeComponentDef.dotColor} />}
               {isComputer && <PlusCircle size={22} color="var(--accent-primary)" />}
               <span>
                 {isComponent ? `Registro de Hardware: ${activeComponentDef.label}` :
-                  isEcran ? 'Registro de Ecran / Pantalla de Proyección' :
-                    isSpeaker ? 'Registro de Parlantes / Sistema de Audio' :
-                      isPrinter ? 'Registro de Impresora y Suministros' :
-                        'Registro de Activo en Inventario TI'}
+                  isProjector ? 'Registro de Proyector / Videoproyector' :
+                    isEcran ? 'Registro de Ecran / Pantalla de Proyección' :
+                      isSpeaker ? 'Registro de Parlantes / Sistema de Audio' :
+                        isPrinter ? 'Registro de Impresora y Suministros' :
+                          'Registro de Activo en Inventario TI'}
               </span>
             </h3>
             <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', margin: '3px 0 0 0' }}>
               {isComponent ? `Formulario adaptado para ${activeComponentDef.shortLabel}: ${activeComponentDef.subtitle}` :
-                isEcran ? 'Formulario simplificado: solo modelo, código patrimonial y ubicación' :
-                  isSpeaker ? 'Formulario de audio: código de barras, número de serie y modelo' :
-                    isPrinter ? 'Base de datos inteligente: detección automática de cartuchos de tinta y tóner' :
-                      'Campos dinámicos adaptados según el tipo de bien seleccionado'}
+                isProjector ? 'Óptica, lúmenes, tiro, lámpara, conectividad y ubicación de la sala' :
+                  isEcran ? 'Formulario simplificado: solo modelo, código patrimonial y ubicación' :
+                    isSpeaker ? 'Formulario de audio: código de barras, número de serie y modelo' :
+                      isPrinter ? 'Base de datos inteligente: detección automática de cartuchos de tinta y tóner' :
+                        'Campos dinámicos adaptados según el tipo de bien seleccionado'}
             </p>
           </div>
 
@@ -612,7 +709,8 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
                   { id: 'laptop', label: 'Laptop', icon: Monitor },
                   { id: 'printer', label: 'Impresora', icon: Printer },
                   { id: 'speaker', label: 'Parlantes', icon: Volume2 },
-                  { id: 'ecran', label: 'Ecran', icon: Projector },
+                  { id: 'ecran', label: 'Ecran', icon: Presentation },
+                  { id: 'proyector', label: 'Proyector', icon: Projector },
                   { id: 'monitor', label: 'Monitor', icon: Tv },
                   { id: 'server', label: 'Servidor', icon: Cpu },
                   { id: 'network', label: 'Red / Switch', icon: Network }
@@ -1232,6 +1330,360 @@ export const AuditFormModal: React.FC<AuditFormModalProps> = ({
                         value={formData.location}
                         onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                         style={{ height: '38px' }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* CASO 1-B: PROYECTOR / VIDEOPROYECTOR (Óptica, Lámpara y Sala)  */}
+            {/* ============================================================== */}
+            {isProjector && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {/* Bloque 1: Identificación del Proyector */}
+                <div style={{
+                  backgroundColor: 'var(--bg-modal-card)',
+                  padding: '16px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--border-acrylic)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '14px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      <Projector size={16} color="#a855f7" />
+                      <span>1. Identificación del Proyector (Código, Serie y Modelo)</span>
+                    </div>
+                    <span style={{ fontSize: '0.7rem', color: '#a855f7', fontWeight: 700 }}>
+                      Activo audiovisual activo
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                    {/* Código del Bien / Barras Patrimonial */}
+                    <div className="form-group">
+                      <label className="form-label">Código del Bien / Barras Patrimonial *</label>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <input
+                          type="text"
+                          required
+                          className="form-input"
+                          placeholder="Ej: PROY-SALA-01 o PAT-77310"
+                          value={formData.hostname}
+                          onChange={(e) => setFormData({ ...formData, hostname: e.target.value.toUpperCase() })}
+                          style={{ fontFamily: 'monospace', fontWeight: 700, flex: 1, height: '38px' }}
+                        />
+                        {onOpenFieldScanner && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenFieldScanner('hostname')}
+                            className="btn-flat btn-primary"
+                            style={{ padding: '0 12px', height: '38px', fontSize: '0.74rem', gap: '5px' }}
+                            title="Escanear Código de Barras del Proyector"
+                          >
+                            <Barcode size={15} />
+                            <span>Escanear</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Número de Serie */}
+                    <div className="form-group">
+                      <label className="form-label">Número de Serie (S/N) *</label>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <input
+                          type="text"
+                          required
+                          className="form-input"
+                          placeholder="Serial de fábrica (ej. X8PW320011)"
+                          value={formData.serialNumber}
+                          onChange={(e) => setFormData({ ...formData, serialNumber: e.target.value })}
+                          style={{ fontFamily: 'monospace', fontWeight: 700, flex: 1, height: '38px' }}
+                        />
+                        {onOpenFieldScanner && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenFieldScanner('serialNumber')}
+                            className="btn-flat btn-primary"
+                            style={{ padding: '0 12px', height: '38px', fontSize: '0.74rem', gap: '5px' }}
+                            title="Escanear Número de Serie del Proyector"
+                          >
+                            <Barcode size={15} />
+                            <span>Escanear</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                    {/* Marca */}
+                    <div className="form-group">
+                      <label className="form-label">Marca *</label>
+                      <input
+                        type="text"
+                        required
+                        className="form-input"
+                        placeholder="Ej: Epson, BenQ, Optoma, ViewSonic"
+                        value={formData.brand}
+                        onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
+                        style={{ height: '38px' }}
+                      />
+                    </div>
+
+                    {/* Modelo */}
+                    <div className="form-group">
+                      <label className="form-label">Modelo del Proyector *</label>
+                      <input
+                        type="text"
+                        required
+                        className="form-input"
+                        placeholder="Ej: EB-2247U, MX560, EH412"
+                        value={formData.model}
+                        onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                        style={{ height: '38px' }}
+                      />
+                    </div>
+
+                    {/* Estado */}
+                    <div className="form-group">
+                      <label className="form-label">Estado *</label>
+                      <CustomSelect<DeviceStatus>
+                        value={formData.status || 'instalado'}
+                        onChange={(val) => setFormData({ ...formData, status: val })}
+                        options={FORM_STATUS_OPTIONS}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Presets Rápidos de Proyector */}
+                  <div>
+                    <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>
+                      Sugerencias frecuentes de proyectores (aplican óptica, fuente de luz y lámpara):
+                    </span>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {PROJECTOR_PRESETS.map((p, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => applyProjectorPreset(p)}
+                          className="btn-flat"
+                          style={{ padding: '3px 8px', fontSize: '0.68rem', borderRadius: '6px' }}
+                          title={p.specs}
+                        >
+                          {p.brand} {p.model}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bloque 2: Óptica y Conectividad */}
+                <div style={{
+                  backgroundColor: 'var(--bg-modal-card)',
+                  padding: '16px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--border-acrylic)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '14px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    <Sparkles size={16} color="#a855f7" />
+                    <span>2. Óptica, Luminosidad y Conectividad</span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                    <div className="form-group">
+                      <label className="form-label">Tecnología de Proyección</label>
+                      <CustomSelect<string>
+                        value={projectorOptics.tech}
+                        onChange={(val) => updateProjectorOptics('tech', val)}
+                        options={PROJECTOR_TECH_OPTIONS}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Resolución Nativa</label>
+                      <CustomSelect<string>
+                        value={projectorOptics.resolution}
+                        onChange={(val) => updateProjectorOptics('resolution', val)}
+                        options={PROJECTOR_RESOLUTION_OPTIONS}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Brillo (Lúmenes ANSI)</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        className="form-input"
+                        placeholder="Ej: 4200"
+                        value={projectorOptics.brightness}
+                        onChange={(e) => updateProjectorOptics('brightness', e.target.value)}
+                        style={{ height: '38px', fontWeight: 700 }}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Relación de Tiro (Throw Ratio)</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Ej: 1.5 - 1.8 : 1"
+                        value={projectorOptics.throwRatio}
+                        onChange={(e) => updateProjectorOptics('throwRatio', e.target.value)}
+                        style={{ height: '38px' }}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Fuente de Luz / Lámpara</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Ej: Lámpara UHE 230 W, Láser, LED RGB"
+                        value={projectorOptics.lightSource}
+                        onChange={(e) => updateProjectorOptics('lightSource', e.target.value)}
+                        style={{ height: '38px' }}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Vida Útil / Horas de Lámpara</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Ej: 12,000 h (modo ECO)"
+                        value={projectorOptics.lifeHours}
+                        onChange={(e) => updateProjectorOptics('lifeHours', e.target.value)}
+                        style={{ height: '38px' }}
+                      />
+                    </div>
+
+                    <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                      <label className="form-label">Conectividad / Entradas de Video</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Ej: HDMI x2, VGA, USB-A, RJ-45, Wi-Fi"
+                        value={projectorOptics.connectivity}
+                        onChange={(e) => updateProjectorOptics('connectivity', e.target.value)}
+                        style={{ height: '38px' }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Resumen técnico consolidado que se guarda en la ficha */}
+                  <div style={{
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    backgroundColor: 'rgba(168, 85, 247, 0.08)',
+                    border: '1px solid rgba(168, 85, 247, 0.28)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px'
+                  }}>
+                    <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#a855f7', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Ficha técnica que se guardará en el inventario
+                    </span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                      {formData.specs || buildProjectorSpecs(projectorOptics)}
+                    </span>
+                  </div>
+
+                  {/* Lámpara / Repuesto compatible */}
+                  <div className="form-group">
+                    <label className="form-label">Lámpara / Repuesto Compatible (Stock de Suministros)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Ej: ELPLP96 (V13H010L96) o 'No requiere lámpara (LED)'"
+                      value={formData.supplies || ''}
+                      onChange={(e) => setFormData({ ...formData, supplies: e.target.value })}
+                      style={{ height: '38px', fontWeight: 700 }}
+                    />
+                  </div>
+                </div>
+
+                {/* Bloque 3: Ubicación, Red y Responsable */}
+                <div style={{
+                  backgroundColor: 'var(--bg-modal-card)',
+                  padding: '16px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--border-acrylic)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '14px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    <UserCheck size={16} color="var(--accent-secondary)" />
+                    <span>3. Ubicación, Red y Responsable</span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                    <div className="form-group">
+                      <label className="form-label">Ubicación / Sala de Proyección *</label>
+                      <input
+                        type="text"
+                        required
+                        className="form-input"
+                        placeholder="Ej: Sala de Directorio, Aula 204, Auditorio"
+                        value={formData.location}
+                        onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                        style={{ height: '38px' }}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Área / Departamento</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Ej: Dirección Académica, Soporte TI"
+                        value={formData.department}
+                        onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                        style={{ height: '38px' }}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Responsable / Custodio</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Ej: Coordinador de Aulas"
+                        value={formData.assignedUser}
+                        onChange={(e) => setFormData({ ...formData, assignedUser: e.target.value })}
+                        style={{ height: '38px' }}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Dirección IP de Red (opcional)</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Ej: 192.168.1.240 (o dejar vacío si es HDMI/USB)"
+                        value={formData.ipAddress}
+                        onChange={(e) => setFormData({ ...formData, ipAddress: e.target.value })}
+                        style={{ fontFamily: 'monospace', height: '38px' }}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Dirección MAC (opcional)</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Ej: 00:1A:2B:3C:4D:5E"
+                        value={formData.macAddress}
+                        onChange={(e) => setFormData({ ...formData, macAddress: e.target.value })}
+                        style={{ fontFamily: 'monospace', height: '38px' }}
                       />
                     </div>
                   </div>

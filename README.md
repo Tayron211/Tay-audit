@@ -73,12 +73,24 @@ Al hacer clic sobre cualquier equipo de la lista:
 
 ## 📊 4. Exportación a Excel Multicategoría
 Haz clic en el botón verde **"Exportar Excel"** en la barra superior. El sistema descargará un archivo `.xlsx` organizado con hojas independientes:
-1. **Hoja 1: Resumen General**: Métricas de inventario y estado operativo.
-2. **Hoja 2: Computadoras & Laptops**: Equipos de usuarios finales.
-3. **Hoja 3: Servidores**: Servidores de producción y datacenter.
-4. **Hoja 4: Impresoras**: Impresoras de red y multifuncionales.
-5. **Hoja 5: Equipos de Red**: Switches, routers y telecomunicaciones.
-6. **Hoja 6: Monitores y Otros**: Periféricos y accesorios.
+1. **Hoja CASE**: Computadoras de escritorio, servidores y estaciones de trabajo.
+2. **Hoja LAPTOPS**: Equipos portátiles de usuarios finales.
+3. **Hoja MONITOR**: Monitores dedicados o detectados desde las PCs.
+4. **Hoja TECLADO / AUDÍFONOS / MOUSE**: Periféricos de entrada y audio.
+5. **Hoja IMPRESORAS**: Impresoras de red, multifuncionales y térmicas.
+6. **Hoja PROYECTORES**: Proyectores con óptica, lúmenes, lámpara/repuesto, IP y sala asignada.
+7. **Hoja COMPONENTES HW**: CPU, RAM, discos, GPU, fuentes y repuestos (cuando existen).
+
+---
+
+## 🎥 4.1 Proyectores (Videoproyectores)
+El selector **"¿Qué tipo de bien vas a inventariar?"** incluye la categoría **Proyector**. Al elegirla, el formulario se adapta y habilita sus apartados propios:
+- **Identificación**: código patrimonial/barras, número de serie, marca, modelo y estado.
+- **Óptica y conectividad**: tecnología (3LCD/DLP/Láser/LED), resolución nativa, brillo en lúmenes ANSI, relación de tiro, fuente de luz, vida útil y entradas de video.
+- **Suministros**: lámpara de repuesto compatible (o "sin lámpara" en equipos LED/láser).
+- **Ubicación y red**: sala/aula, área responsable, custodio, IP y MAC opcionales.
+- **Catálogo de sugerencias**: Epson EB-2247U / PowerLite E20, BenQ MX560, Optoma EH412, ViewSonic PA503W y LG CineBeam PF510Q, que autocompletan toda la ficha técnica.
+- Los proyectores se contabilizan en el inventario, en la barra de categorías (filtro **Proyectores**) y en la ficha técnica con sus datos ópticos.
 
 ---
 

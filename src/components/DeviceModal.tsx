@@ -37,6 +37,7 @@ import {
   isSpeakerType,
   isMonitorType,
   isEcranType,
+  isProjectorType,
   isPrinterType,
   isComponentType,
   isNetworkType,
@@ -55,6 +56,7 @@ const DEVICE_TYPE_OPTIONS: SelectOption<DeviceType>[] = [
   { value: 'printer', label: 'Impresora / Multifuncional' },
   { value: 'speaker', label: 'Parlantes / Sistema de Audio' },
   { value: 'ecran', label: 'Ecran / Pantalla de Proyección' },
+  { value: 'proyector', label: 'Proyector / Videoproyector' },
   { value: 'monitor', label: 'Monitor / Pantalla' },
   { value: 'network', label: 'Equipo de Red (Switch / Router)' },
   { value: 'component', label: 'Componente de Cómputo / Hardware' },
@@ -312,18 +314,19 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
     const isComp = isComputerType(editForm.deviceType);
     const isNet = isNetworkType(editForm.deviceType);
     const isPrint = isPrinterType(editForm.deviceType);
+    const isProj = isProjectorType(editForm.deviceType);
 
     // Sanitización inteligente: periféricos pasivos y de audio no almacenan IP/MAC/CPU/RAM ficticias
     const sanitizedForm = {
       ...editForm,
       hostname: editForm.hostname.toUpperCase().trim(),
-      ipAddress: (isComp || isNet || isPrint) ? (isValidIpAddress(editForm.ipAddress) ? editForm.ipAddress.trim() : (isComp ? '127.0.0.1' : '')) : '',
-      macAddress: (isComp || isNet || isPrint) ? (isValidMacAddress(editForm.macAddress) ? editForm.macAddress.trim() : '') : '',
+      ipAddress: (isComp || isNet || isPrint || isProj) ? (isValidIpAddress(editForm.ipAddress) ? editForm.ipAddress.trim() : (isComp ? '127.0.0.1' : '')) : '',
+      macAddress: (isComp || isNet || isPrint || isProj) ? (isValidMacAddress(editForm.macAddress) ? editForm.macAddress.trim() : '') : '',
       motherboard: isComp ? (editForm.motherboard || '') : '',
       cpu: isComp ? (editForm.cpu || '') : '',
       ram: isComp ? (editForm.ram || '') : '',
       storage: isComp ? (editForm.storage || '') : (editForm.deviceType === 'component' ? editForm.storage : ''),
-      os: isComp ? (editForm.os || '') : (editForm.deviceType === 'component' ? (editForm.os || '') : '')
+      os: isComp ? (editForm.os || '') : ((editForm.deviceType === 'component' || isProj) ? (editForm.os || '') : '')
     };
 
     try {
@@ -924,38 +927,46 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
               </div>
             </div>
 
-            {/* Suministros para Impresoras */}
-            {(editForm.deviceType === 'printer' || editForm.supplies) && (
-              <div className="device-modal-section" style={{ borderLeft: '3px solid #10b981' }}>
-                <label className="device-modal-label" style={{ color: '#10b981', fontWeight: 800 }}>
-                  <span>Suministros Compatibles (Tinta / Tóner)</span>
+            {/* Suministros para Impresoras y Lámparas de Proyector */}
+            {(editForm.deviceType === 'printer' || editForm.deviceType === 'proyector' || editForm.supplies) && (
+              <div className="device-modal-section" style={{ borderLeft: `3px solid ${editForm.deviceType === 'proyector' ? '#a855f7' : '#10b981'}` }}>
+                <label className="device-modal-label" style={{ color: editForm.deviceType === 'proyector' ? '#a855f7' : '#10b981', fontWeight: 800 }}>
+                  <span>{editForm.deviceType === 'proyector' ? 'Lámpara / Repuesto Compatible (Proyector)' : 'Suministros Compatibles (Tinta / Tóner)'}</span>
                 </label>
                 <input
                   type="text"
                   value={editForm.supplies || ''}
                   onChange={(e) => setEditForm({ ...editForm, supplies: e.target.value })}
-                  placeholder="ej. Botellas Epson 544, Tóner HP 58A (CF258A)"
+                  placeholder={editForm.deviceType === 'proyector' ? 'ej. Epson ELPLP96 (V13H010L96) o "No requiere lámpara (LED)"' : 'ej. Botellas Epson 544, Tóner HP 58A (CF258A)'}
                   className="device-modal-input"
                   style={{ fontWeight: 700 }}
                 />
               </div>
             )}
 
-            {/* Especificaciones / Conexión para Parlantes / Ecran / Componentes HW */}
-            {(editForm.deviceType === 'speaker' || editForm.deviceType === 'ecran' || editForm.deviceType === 'component' || editForm.specs) && (
+            {/* Especificaciones / Conexión para Parlantes / Ecran / Proyector / Componentes HW */}
+            {(editForm.deviceType === 'speaker' || editForm.deviceType === 'ecran' || editForm.deviceType === 'proyector' || editForm.deviceType === 'component' || editForm.specs) && (
               <div className="device-modal-section" style={{ borderLeft: '3px solid var(--accent-cyan)' }}>
                 <label className="device-modal-label" style={{ color: 'var(--accent-cyan)', fontWeight: 800 }}>
-                  {editForm.deviceType === 'ecran'
-                    ? 'Dimensiones & Medidas del Ecran'
-                    : editForm.deviceType === 'component'
-                      ? 'Especificaciones Técnicas del Componente de Hardware'
-                      : 'Tipo de Conexión & Especificaciones'}
+                  {editForm.deviceType === 'proyector'
+                    ? 'Óptica, Resolución, Brillo & Conectividad del Proyector'
+                    : editForm.deviceType === 'ecran'
+                      ? 'Dimensiones & Medidas del Ecran'
+                      : editForm.deviceType === 'component'
+                        ? 'Especificaciones Técnicas del Componente de Hardware'
+                        : 'Tipo de Conexión & Especificaciones'}
                 </label>
                 <input
                   type="text"
                   value={editForm.specs || ''}
                   onChange={(e) => setEditForm({ ...editForm, specs: e.target.value })}
-                  placeholder={editForm.deviceType === 'ecran' ? 'ej. 100 pulgadas (2.0m x 1.5m), Retráctil' : 'ej. Bluetooth 5.0, 10W RMS, USB'}
+                  placeholder={
+                    editForm.deviceType === 'proyector'
+                      ? 'ej. Tecnología: 3LCD • Resolución: WUXGA • Brillo: 4200 lúmenes ANSI • HDMI x2, VGA, RJ-45'
+                      : editForm.deviceType === 'ecran'
+                        ? 'ej. 100 pulgadas (2.0m x 1.5m), Retráctil'
+                        : 'ej. Bluetooth 5.0, 10W RMS, USB'
+                  }
                   className="device-modal-input"
                 />
               </div>
@@ -1208,6 +1219,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                 const isPrint = isPrinterType(smartCat);
                 const isSpeaker = isSpeakerType(smartCat);
                 const isEcran = isEcranType(smartCat);
+                const isProjector = isProjectorType(smartCat);
                 const isMon = isMonitorType(smartCat);
                 const isComponent = isComponentType(smartCat);
 
@@ -1262,6 +1274,86 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                             <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Código Patrimonial / QR</span>
                             <span style={{ color: 'var(--accent-cyan)', fontFamily: 'monospace', fontWeight: 700 }}>
                               {device.qrCodeData || `TAY-${(device.hostname || 'ACT').toUpperCase()}-${device.id.replace('dev-', '').toUpperCase()}`}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Estado Operativo</span>
+                            <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                              {getStatusBadge(device.status).label}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Última Verificación</span>
+                            <span style={{ color: 'var(--text-secondary)' }}>
+                              {new Date(device.lastAuditDate).toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  );
+                }
+
+                if (isProjector) {
+                  return (
+                    <>
+                      {/* Columna 1: Óptica y Lámpara del Proyector */}
+                      <div className="device-modal-section">
+                        <h4 style={{ fontSize: '0.78rem', color: '#a855f7', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
+                          <Projector size={15} /> PROYECTOR / VIDEOPROYECTOR
+                        </h4>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.8rem' }}>
+                          <div>
+                            <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Tipo de Bien</span>
+                            <span style={{ fontWeight: 800, color: 'var(--text-primary)' }}>Proyector / Videoproyector</span>
+                          </div>
+                          <div>
+                            <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Marca & Modelo</span>
+                            <span style={{ color: 'var(--accent-cyan)', fontWeight: 800 }}>
+                              {device.brand || ''} {device.model || 'Proyector'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Óptica, Brillo & Conectividad</span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>
+                              {device.specs || 'Resolución y lúmenes por confirmar en sitio'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Lámpara / Fuente de Luz</span>
+                            <span style={{ color: '#a855f7', fontWeight: 700 }}>
+                              {device.supplies || 'Lámpara / LED según fabricante'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Clasificación</span>
+                            <span style={{ color: 'var(--text-secondary)' }}>Activo Audiovisual de Sala / Aula</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Columna 2: Identificación */}
+                      <div className="device-modal-section">
+                        <h4 style={{ fontSize: '0.78rem', color: 'var(--accent-primary)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
+                          <PackageCheck size={15} /> IDENTIFICACIÓN & CONTROL
+                        </h4>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.8rem' }}>
+                          <div>
+                            <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Número de Serie (S/N)</span>
+                            <span style={{ color: 'var(--accent-secondary, var(--accent-primary))', fontFamily: 'JetBrains Mono, monospace', fontWeight: 800, fontSize: '0.88rem' }}>
+                              {device.serialNumber || 'Sin S/N'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Código Patrimonial / QR</span>
+                            <span style={{ color: 'var(--accent-cyan)', fontFamily: 'monospace', fontWeight: 700 }}>
+                              {device.qrCodeData || `TAY-${(device.hostname || 'ACT').toUpperCase()}-${device.id.replace('dev-', '').toUpperCase()}`}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>Dirección IP / Red</span>
+                            <span style={{ color: hasValidIp ? 'var(--accent-cyan)' : 'var(--text-secondary)', fontFamily: 'monospace', fontWeight: 700 }}>
+                              {hasValidIp ? device.ipAddress : 'Conexión HDMI / USB (sin IP)'}
                             </span>
                           </div>
                           <div>

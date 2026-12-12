@@ -10,7 +10,8 @@ import {
   Layers,
   HardDrive,
   Volume2,
-  Projector
+  Projector,
+  Presentation
 } from 'lucide-react';
 import type { Device, DeviceType, SystemStats } from '../types';
 import {
@@ -83,7 +84,8 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
     if (t === 'network' || t === 'switch' || t === 'router' || t === 'red') return 'network';
     if (t === 'monitor' || t === 'pantalla') return 'monitor';
     if (t === 'speaker' || t === 'parlante' || t === 'altavoz' || t === 'audio') return 'speaker';
-    if (t === 'ecran' || t === 'proyector' || t === 'telon' || t === 'pantalla_proyeccion') return 'ecran';
+    if (t === 'proyector' || t === 'projector' || t === 'videoproyector') return 'proyector';
+    if (t === 'ecran' || t === 'telon' || t === 'pantalla_proyeccion' || t === 'pantalla de proyeccion') return 'ecran';
     if (t === 'component' || t === 'hardware' || t === 'componente') return 'component';
     return 'other';
   };
@@ -220,12 +222,28 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
       },
       ecran: {
         id: 'ecran',
-        name: 'Ecran & Proyección',
-        desc: 'Pantallas retráctiles y proyectores',
+        name: 'Ecran & Pantallas',
+        desc: 'Pantallas retráctiles y telones de proyección',
+        icon: Presentation,
+        color: '#c084fc',
+        bgLight: 'rgba(192, 132, 252, 0.12)',
+        borderLight: 'rgba(192, 132, 252, 0.25)',
+        count: 0,
+        pct: 0,
+        installed: 0,
+        custody: 0,
+        maintenance: 0,
+        baja: 0,
+        online: 0
+      },
+      proyector: {
+        id: 'proyector',
+        name: 'Proyectores & Videoproyectores',
+        desc: 'Sala de directorio, aulas y auditorio',
         icon: Projector,
-        color: '#ec4899',
-        bgLight: 'rgba(236, 72, 153, 0.12)',
-        borderLight: 'rgba(236, 72, 153, 0.25)',
+        color: '#a855f7',
+        bgLight: 'rgba(168, 85, 247, 0.12)',
+        borderLight: 'rgba(168, 85, 247, 0.25)',
         count: 0,
         pct: 0,
         installed: 0,
@@ -391,6 +409,9 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
     typeMetrics.printer,
     typeMetrics.network,
     typeMetrics.monitor,
+    typeMetrics.speaker,
+    typeMetrics.ecran,
+    typeMetrics.proyector,
     typeMetrics.component,
     typeMetrics.other
   ];
@@ -495,6 +516,15 @@ export const InventoryDashboardView: React.FC<InventoryDashboardViewProps> = ({
           progress={typeMetrics.component.pct}
           onClick={() => onFilterByType('component')}
           delayMs={135}
+        />
+        <KpiMiniCard
+          label="Proyectores"
+          value={typeMetrics.proyector.count}
+          subLabel={`${typeMetrics.proyector.pct}% flota AV`}
+          accentColor="#a855f7"
+          progress={typeMetrics.proyector.pct}
+          onClick={() => onFilterByType('proyector')}
+          delayMs={160}
         />
         <KpiMiniCard
           label="Custodia / Mant."

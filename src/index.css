@@ -3062,7 +3062,12 @@ textarea:focus {
 }
 
 .inventory-card[data-category="ecran"],
-.inventory-card[data-category="proyector"] {
+.inventory-card[data-category="telon"] {
+  border-left-color: #c084fc !important;
+}
+
+.inventory-card[data-category="proyector"],
+.inventory-card[data-category="projector"] {
   border-left-color: #a855f7 !important;
 }
 

@@ -1544,18 +1544,21 @@ exit /b 0
         const isComp = dType === 'pc' || dType === 'laptop' || dType === 'server';
         const isNet = dType === 'network';
         const isPrint = dType === 'printer';
+        const isProj = dType === 'proyector';
 
         const rawIp = body.ipAddress !== undefined ? body.ipAddress : existing.ipAddress;
-        const cleanIp = (isComp || isNet || isPrint) ? (rawIp && rawIp !== '0.0.0.0' ? rawIp : (isComp ? '127.0.0.1' : '')) : '';
+        const cleanIp = (isComp || isNet || isPrint || isProj) ? (rawIp && rawIp !== '0.0.0.0' ? rawIp : (isComp ? '127.0.0.1' : '')) : '';
 
         const rawMac = body.macAddress !== undefined ? body.macAddress : existing.macAddress;
-        const cleanMac = (isComp || isNet || isPrint) ? (rawMac && rawMac !== '00:00:00:00:00:00' ? rawMac : '') : '';
+        const cleanMac = (isComp || isNet || isPrint || isProj) ? (rawMac && rawMac !== '00:00:00:00:00:00' ? rawMac : '') : '';
 
         const cleanMb = isComp ? (body.motherboard !== undefined ? body.motherboard : existing.motherboard) : '';
         const cleanCpu = isComp ? (body.cpu !== undefined ? body.cpu : existing.cpu) : '';
         const cleanRam = isComp ? (body.ram !== undefined ? body.ram : existing.ram) : '';
         const cleanStorage = isComp ? (body.storage !== undefined ? body.storage : existing.storage) : (dType === 'component' ? (body.storage || existing.storage || '') : '');
-        const cleanOs = isComp ? (body.os !== undefined ? body.os : existing.os) : (dType === 'component' ? (body.os || existing.os || '') : '');
+        const cleanOs = isComp
+          ? (body.os !== undefined ? body.os : existing.os)
+          : (dType === 'component' || isProj ? (body.os || existing.os || '') : '');
 
         const updatedDevice = {
           ...existing,
@@ -2234,7 +2237,7 @@ exit /b 0
         serverCount: devices.filter(d => d.deviceType === 'server').length,
         printerCount: devices.filter(d => d.deviceType === 'printer').length,
         networkCount: devices.filter(d => d.deviceType === 'network').length,
-        otherCount: devices.filter(d => ['monitor', 'speaker', 'other', 'component'].includes(d.deviceType)).length,
+        otherCount: devices.filter(d => ['monitor', 'speaker', 'ecran', 'proyector', 'other', 'component'].includes(d.deviceType)).length,
         recentlyAudited: devices.filter(d => {
           const diff = (Date.now() - new Date(d.lastAuditDate).getTime()) / (1000 * 60 * 60 * 24);
           return diff <= 7;
@@ -2726,7 +2729,7 @@ exit /b 0
         estado: toUpperStr(d.status, 'INSTALADO')
       });
 
-      const caseDevices = devices.filter(d => !['laptop', 'printer', 'monitor', 'component', 'speaker', 'ecran', 'network'].includes(d.deviceType?.toLowerCase()));
+      const caseDevices = devices.filter(d => !['laptop', 'printer', 'monitor', 'component', 'speaker', 'ecran', 'proyector', 'network'].includes(d.deviceType?.toLowerCase()));
       populateStyledWorksheet(wb.addWorksheet('CASE'), pcColumns, caseDevices.map(mapDeviceToPcRow));
       populateStyledWorksheet(wb.addWorksheet('LAPTOPS'), pcColumns, devices.filter(d => d.deviceType?.toLowerCase() === 'laptop').map(mapDeviceToPcRow));
 
@@ -2807,6 +2810,34 @@ exit /b 0
           modelo: toUpperStr(d.brand && d.model ? `${d.brand} ${d.model}` : (d.model || 'IMPRESORA MULTIFUNCIONAL')),
           serie: toUpperStr(d.serialNumber, 'S/N'),
           c6: 'MULTIFUNCIONAL INYECCIÓN / LÁSER', c7: toUpperStr(d.ipAddress, '192.168.1.150'), estado: toUpperStr(d.status, 'INSTALADO')
+        }))
+      );
+
+      // HOJA: PROYECTORES (óptica, lámpara y sala asignada)
+      const projColumns = [
+        { header: 'CÓDIGO / HOSTNAME', key: 'hostname', width: 22 },
+        { header: 'USUARIO / CUSTODIO', key: 'usuario', width: 22 },
+        { header: 'BLOQUE', key: 'bloque', width: 14 },
+        { header: 'AULA / AMBIENTE', key: 'ambiente', width: 24 },
+        { header: 'MARCA & MODELO', key: 'modelo', width: 34 },
+        { header: 'NÚMERO DE SERIE', key: 'serie', width: 22 },
+        { header: 'RESOLUCIÓN / BRILLO / ÓPTICA', key: 'optica', width: 60 },
+        { header: 'LÁMPARA / REPUESTO', key: 'lampara', width: 38 },
+        { header: 'RED / IP', key: 'red', width: 20 },
+        { header: 'ESTADO', key: 'estado', width: 16 }
+      ];
+      populateStyledWorksheet(wb.addWorksheet('PROYECTORES'), projColumns,
+        devices.filter(d => d.deviceType?.toLowerCase() === 'proyector').map(d => ({
+          hostname: toUpperStr(d.hostname, 'PROY-0001'),
+          usuario: toUpperStr(d.assignedUser, 'COORDINACIÓN DE AULAS'),
+          bloque: extractBloqueStr(d.location),
+          ambiente: extractAmbienteStr(d.department),
+          modelo: toUpperStr(d.brand && d.model ? `${d.brand} ${d.model}` : (d.model || d.brand || 'PROYECTOR MULTIMEDIA')),
+          serie: toUpperStr(d.serialNumber, 'S/N'),
+          optica: toUpperStr(d.specs, 'RESOLUCIÓN Y LÚMENES POR CONFIRMAR'),
+          lampara: toUpperStr(d.supplies, 'LÁMPARA / LED SEGÚN FABRICANTE'),
+          red: toUpperStr(d.ipAddress, 'HDMI / USB (SIN IP)'),
+          estado: toUpperStr(d.status, 'INSTALADO')
         }))
       );
 

@@ -11,11 +11,46 @@ export interface PrinterCatalogItem {
 }
 
 export interface PeripheralCatalogItem {
-  type: 'speaker' | 'ecran' | 'monitor';
+  type: 'speaker' | 'ecran' | 'monitor' | 'proyector';
   brand: string;
   model: string;
   specs: string;
   defaultLocation?: string;
+}
+
+// Ficha óptica y de conectividad de un proyector (campos estructurados del formulario)
+export interface ProjectorOptics {
+  tech: string;
+  resolution: string;
+  brightness: string;
+  throwRatio: string;
+  lightSource: string;
+  lifeHours: string;
+  connectivity: string;
+}
+
+export interface ProjectorPresetItem extends ProjectorOptics {
+  type: 'proyector';
+  brand: string;
+  model: string;
+  supplies?: string;
+  specs: string;
+}
+
+/**
+ * Compone la cadena técnica que se guarda en `specs` para un proyector,
+ * de modo que fichas, tarjetas y reportes muestren la misma información.
+ */
+export function buildProjectorSpecs(optics: ProjectorOptics): string {
+  return [
+    `Tecnología: ${optics.tech}`,
+    `Resolución: ${optics.resolution}`,
+    `Brillo: ${optics.brightness} lúmenes ANSI`,
+    `Tiro: ${optics.throwRatio}`,
+    `Fuente de luz: ${optics.lightSource}`,
+    `Vida útil: ${optics.lifeHours}`,
+    `Conectividad: ${optics.connectivity}`
+  ].join(' • ');
 }
 
 // 1. BASE DE DATOS EXTENDIDA DE IMPRESORAS Y TINTAS/TÓNER
@@ -418,6 +453,88 @@ export const ECRAN_PRESETS: PeripheralCatalogItem[] = [
     specs: 'Pantalla manual con bloqueo automático a cualquier altura, 100 pulgadas tela vinil blanco mate'
   }
 ];
+
+// 4. BASE DE DATOS DE PROYECTORES / VIDEOPROYECTORES (SALAS Y AULAS)
+const PROJECTOR_PRESET_DATA: Array<Omit<ProjectorPresetItem, 'type' | 'specs'>> = [
+  {
+    brand: 'Epson',
+    model: 'EB-2247U',
+    tech: '3LCD',
+    resolution: 'WUXGA (1920 x 1200)',
+    brightness: '4200',
+    throwRatio: '1.5 - 1.8 : 1',
+    lightSource: 'Lámpara UHE 230 W',
+    lifeHours: '12,000 h (modo ECO)',
+    connectivity: 'HDMI x2, VGA, USB-A, RJ-45, Wi-Fi opcional',
+    supplies: 'Lámpara de repuesto Epson ELPLP96 (V13H010L96)'
+  },
+  {
+    brand: 'Epson',
+    model: 'PowerLite E20',
+    tech: '3LCD',
+    resolution: 'XGA (1024 x 768)',
+    brightness: '3400',
+    throwRatio: '1.48 - 1.77 : 1',
+    lightSource: 'Lámpara UHE 210 W',
+    lifeHours: '12,000 h (modo ECO)',
+    connectivity: 'HDMI, VGA, USB-B, RCA',
+    supplies: 'Lámpara de repuesto Epson ELPLP96 (V13H010L96)'
+  },
+  {
+    brand: 'BenQ',
+    model: 'MX560',
+    tech: 'DLP',
+    resolution: 'XGA (1024 x 768)',
+    brightness: '4000',
+    throwRatio: '1.96 - 2.15 : 1',
+    lightSource: 'Lámpara 220 W',
+    lifeHours: '10,000 h (modo SmartEco)',
+    connectivity: 'HDMI x2, VGA, USB-A, RS-232',
+    supplies: 'Lámpara de repuesto BenQ 5J.JLT05.001'
+  },
+  {
+    brand: 'Optoma',
+    model: 'EH412',
+    tech: 'DLP',
+    resolution: 'Full HD (1920 x 1080)',
+    brightness: '4500',
+    throwRatio: '1.5 - 1.66 : 1',
+    lightSource: 'Lámpara 240 W',
+    lifeHours: '15,000 h (modo ECO+)',
+    connectivity: 'HDMI x2, VGA, USB-A, RJ-45, 12V Trigger',
+    supplies: 'Lámpara de repuesto Optoma BL-FP240E'
+  },
+  {
+    brand: 'ViewSonic',
+    model: 'PA503W',
+    tech: 'DLP',
+    resolution: 'WXGA (1280 x 800)',
+    brightness: '3800',
+    throwRatio: '1.5 - 1.65 : 1',
+    lightSource: 'Lámpara 200 W',
+    lifeHours: '15,000 h (modo SuperEco)',
+    connectivity: 'HDMI, VGA x2, USB-A, RCA',
+    supplies: 'Lámpara de repuesto ViewSonic RLC-109'
+  },
+  {
+    brand: 'LG',
+    model: 'CineBeam PF510Q',
+    tech: 'LED',
+    resolution: 'Full HD (1920 x 1080)',
+    brightness: '450',
+    throwRatio: '1.2 : 1',
+    lightSource: 'LED RGB (sin lámpara)',
+    lifeHours: '30,000 h',
+    connectivity: 'HDMI, USB-C, RJ-45, Wi-Fi / Bluetooth',
+    supplies: 'No requiere lámpara (fuente LED sellada)'
+  }
+];
+
+export const PROJECTOR_PRESETS: ProjectorPresetItem[] = PROJECTOR_PRESET_DATA.map(p => ({
+  ...p,
+  type: 'proyector',
+  specs: buildProjectorSpecs(p)
+}));
 
 // Búsqueda inteligente de impresoras
 export function searchPrinterCatalog(query: string): PrinterCatalogItem[] {

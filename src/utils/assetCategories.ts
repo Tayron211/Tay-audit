@@ -3,8 +3,8 @@ import type { Device, DeviceType } from '../types';
 /**
  * Utilidades para clasificación inteligente de bienes en TayAudit.
  * Permite diferenciar entre equipos de cómputo (PC, Laptop, Servidor),
- * equipos de red, impresoras, y periféricos/bienes pasivos (parlantes,
- * ecrans, monitores, accesorios de hardware).
+ * equipos de red, impresoras, proyectores y periféricos/bienes pasivos
+ * (parlantes, ecrans, monitores, accesorios de hardware).
  */
 
 export const isComputerType = (type?: DeviceType | string): boolean => {
@@ -28,7 +28,13 @@ export const isSpeakerType = (type?: DeviceType | string): boolean => {
 export const isEcranType = (type?: DeviceType | string): boolean => {
   if (!type) return false;
   const t = type.toLowerCase().trim();
-  return t === 'ecran' || t === 'proyector' || t === 'projector' || t === 'pantalla de proyeccion';
+  return t === 'ecran' || t === 'telon' || t === 'pantalla de proyeccion' || t === 'pantalla_proyeccion';
+};
+
+export const isProjectorType = (type?: DeviceType | string): boolean => {
+  if (!type) return false;
+  const t = type.toLowerCase().trim();
+  return t === 'proyector' || t === 'projector' || t === 'videoproyector' || t === 'video proyector';
 };
 
 export const isMonitorType = (type?: DeviceType | string): boolean => {
@@ -60,6 +66,7 @@ export const detectSmartCategory = (device?: Partial<Device> | null): DeviceType
     rawType === 'network' ||
     rawType === 'speaker' ||
     rawType === 'ecran' ||
+    rawType === 'proyector' ||
     rawType === 'monitor' ||
     rawType === 'component'
   ) {
@@ -74,37 +81,42 @@ export const detectSmartCategory = (device?: Partial<Device> | null): DeviceType
     return 'speaker';
   }
 
-  // 2. Ecrans y Pantallas de Proyección
-  if (/ecran|proyector|projector|telon|pantalla de proyecci|kps-310/i.test(text)) {
+  // 2. Proyectores / Videoproyectores (activos audiovisuales activos)
+  if (/proyector|projector|videoproyector|powerlite|eb-\d{4}u|benq mx|optoma|viewsonic pa\d|cinema beam/i.test(text)) {
+    return 'proyector';
+  }
+
+  // 3. Ecrans y Pantallas de Proyección (accesorios pasivos)
+  if (/ecran|telon|pantalla de proyecci|kps-310/i.test(text)) {
     return 'ecran';
   }
 
-  // 3. Monitores pasivos (que no son laptop)
+  // 4. Monitores pasivos (que no son laptop)
   if (/monitor|pantalla|display|viewsonic|led 2|curved|ips 2|fhd 2|p2419h/i.test(text) && !/laptop|notebook/i.test(text)) {
     return 'monitor';
   }
 
-  // 4. Impresoras y Multifuncionales
+  // 5. Impresoras y Multifuncionales
   if (/impresora|printer|epson|laserjet|deskjet|ecotank|brother|canon pixma/i.test(text)) {
     return 'printer';
   }
 
-  // 5. Redes y Telecomunicaciones
+  // 6. Redes y Telecomunicaciones
   if (/switch|router|access point|mikrotik|cisco|patch panel|firewall|fortinet/i.test(text)) {
     return 'network';
   }
 
-  // 6. Componentes de Hardware Sueltos
+  // 7. Componentes de Hardware Sueltos
   if (/disco duro|ssd nvme|ddr[345]|memoria ram|tarjeta de video|fuente de poder|motherboard/i.test(text) && !/desktop|pc|laptop/i.test(text)) {
     return 'component';
   }
 
-  // 7. Laptops
+  // 8. Laptops
   if (/laptop|notebook|thinkpad|macbook|latitude|elitebook|probook/i.test(text)) {
     return 'laptop';
   }
 
-  // 8. Servidores
+  // 9. Servidores
   if (/servidor|server|poweredge|proliant|blade/i.test(text)) {
     return 'server';
   }
@@ -128,7 +140,7 @@ export const supportsComputeSpecs = (type?: DeviceType | string, device?: Partia
  */
 export const supportsNetworkAddress = (type?: DeviceType | string, device?: Partial<Device>): boolean => {
   const targetType = device ? detectSmartCategory(device) : type;
-  return isComputerType(targetType) || isNetworkType(targetType) || isPrinterType(targetType);
+  return isComputerType(targetType) || isNetworkType(targetType) || isPrinterType(targetType) || isProjectorType(targetType);
 };
 
 /**
@@ -209,6 +221,24 @@ export const isValidStorage = (storage?: string | null): boolean => {
 };
 
 /**
+ * Resume la óptica de un proyector en una línea corta y legible
+ * (resolución, brillo y tecnología) a partir de la ficha técnica guardada.
+ */
+export const getProjectorSummary = (device?: Partial<Device> | null): string => {
+  const specs = device?.specs || '';
+  const resolution = specs.match(/Resoluci[oó]n:\s*([^•]+)/i)?.[1]?.trim();
+  const brightness = specs.match(/Brillo:\s*([\d.,]+)\s*l[uú]menes/i)?.[1]?.trim();
+  const tech = specs.match(/Tecnolog[ií]a:\s*([^•]+)/i)?.[1]?.trim();
+  const parts = [
+    resolution,
+    brightness ? `${brightness} lm` : null,
+    tech
+  ].filter(Boolean);
+  if (parts.length > 0) return parts.join(' · ');
+  return specs || (device?.brand && device?.model ? `${device.brand} ${device.model}` : 'Óptica por confirmar');
+};
+
+/**
  * Retorna etiquetas y valores inteligentes para mostrar en fichas y tarjetas.
  */
 export interface AssetSmartFields {
@@ -243,6 +273,25 @@ export const getAssetSmartFields = (device: Device): AssetSmartFields => {
       categoryBadge: 'Audio / Parlante',
       showComputeSpecs: false,
       showNetworkSpecs: false
+    };
+  }
+
+  if (isProjectorType(type)) {
+    const hasIp = isValidIpAddress(device.ipAddress);
+    return {
+      box1Label: 'S/N:',
+      box1Value: sn,
+      box2Label: 'RESOLUCIÓN / LÚMENES:',
+      box2Value: getProjectorSummary(device),
+      box3Label: hasIp ? 'IP DE RED:' : 'TIPO DE BIEN:',
+      box3Value: hasIp
+        ? device.ipAddress
+        : (device.supplies ? `Proyector • Lámpara: ${device.supplies}` : 'Proyector / Videoproyector'),
+      box4Label: 'UBICACIÓN:',
+      box4Value: location,
+      categoryBadge: 'Proyector',
+      showComputeSpecs: false,
+      showNetworkSpecs: hasIp
     };
   }
 

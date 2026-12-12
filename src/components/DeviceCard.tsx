@@ -12,7 +12,8 @@ import {
   Check,
   Volume2,
   Tv,
-  Projector
+  Projector,
+  Presentation
 } from 'lucide-react';
 import type { Device, DeviceType } from '../types';
 import {
@@ -41,8 +42,10 @@ export const getCategoryIcon = (type: DeviceType | string) => {
     case 'audio':
       return { icon: Volume2, color: '#f97316', label: 'Parlante' };
     case 'ecran':
+      return { icon: Presentation, color: '#c084fc', label: 'Ecran' };
     case 'proyector':
-      return { icon: Projector, color: '#a855f7', label: 'Ecran' };
+    case 'projector':
+      return { icon: Projector, color: '#a855f7', label: 'Proyector' };
     case 'monitor':
     case 'pantalla':
     case 'display':

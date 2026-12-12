@@ -24,6 +24,7 @@ import {
   isSpeakerType,
   isMonitorType,
   isEcranType,
+  isProjectorType,
   isPrinterType,
   isComponentType,
   isNetworkType,
@@ -31,9 +32,10 @@ import {
   supportsNetworkAddress,
   isValidIpAddress,
   isValidMacAddress,
-  getAssetSmartFields
+  getAssetSmartFields,
+  getProjectorSummary
 } from '../utils/assetCategories';
-import { Volume2, Tv, Projector, Droplet } from 'lucide-react';
+import { Volume2, Tv, Projector, Presentation, Droplet } from 'lucide-react';
 import { api } from '../services/api';
 import { scrollElementIntoView } from '../utils/autoScroll';
 import { Pagination } from './Pagination';
@@ -206,6 +208,7 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
       network: devices.filter(d => d.deviceType === 'network').length,
       speaker: devices.filter(d => d.deviceType === 'speaker').length,
       ecran: devices.filter(d => d.deviceType === 'ecran').length,
+      proyector: devices.filter(d => d.deviceType === 'proyector').length,
       monitor: devices.filter(d => d.deviceType === 'monitor').length,
       component: devices.filter(d => d.deviceType === 'component').length,
       instalado: devices.filter(d => d.status === 'instalado' || d.status === 'online' || d.status === 'audited').length,
@@ -224,6 +227,7 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
     const isSpk = isSpeakerType(device.deviceType);
     const isMon = isMonitorType(device.deviceType);
     const isEcr = isEcranType(device.deviceType);
+    const isPrj = isProjectorType(device.deviceType);
     const isPrn = isPrinterType(device.deviceType);
     const isCmp = isComponentType(device.deviceType);
     const isNet = isNetworkType(device.deviceType);
@@ -327,7 +331,8 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
             }}>
               {isSpk && <Volume2 size={12} color="#f97316" />}
               {isMon && <Tv size={12} color="#06b6d4" />}
-              {isEcr && <Projector size={12} color="#a855f7" />}
+              {isEcr && <Presentation size={12} color="#c084fc" />}
+              {isPrj && <Projector size={12} color="#a855f7" />}
               {isPrn && <Droplet size={12} color="var(--accent-secondary)" />}
               {isCmp && <HardDrive size={12} color="#f59e0b" />}
               {isComp && <Cpu size={12} />}
@@ -335,11 +340,12 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
               <span>
                 {isSpk ? 'Especificaciones de Audio' :
                   isMon ? 'Especificaciones de Pantalla' :
-                    isEcr ? 'Dimensiones y Formato' :
-                      isPrn ? 'Suministros & Impresión' :
-                        isCmp ? 'Detalles de Componente' :
-                          isNet ? 'Puertos & Enlace de Red' :
-                            'Hardware & Rendimiento'}
+                    isPrj ? 'Óptica, Lúmenes & Conectividad' :
+                      isEcr ? 'Dimensiones y Formato' :
+                        isPrn ? 'Suministros & Impresión' :
+                          isCmp ? 'Detalles de Componente' :
+                            isNet ? 'Puertos & Enlace de Red' :
+                              'Hardware & Rendimiento'}
               </span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '0.72rem' }}>
@@ -400,6 +406,21 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
                   <div>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.62rem', fontWeight: 600, display: 'block' }}>Tipo de Conexión:</span>
                     <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{isValidIpAddress(device.ipAddress) ? `Red Ethernet / Wi-Fi (${device.ipAddress})` : 'Conexión USB Local'}</span>
+                  </div>
+                </>
+              ) : isPrj ? (
+                <>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.62rem', fontWeight: 600, display: 'block' }}>Óptica, Brillo & Conectividad:</span>
+                    <span style={{ fontWeight: 700, color: '#a855f7' }}>{device.specs || 'Resolución y lúmenes por confirmar en sitio'}</span>
+                  </div>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.62rem', fontWeight: 600, display: 'block' }}>Lámpara / Fuente de Luz:</span>
+                    <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{device.supplies || 'Lámpara / LED según fabricante'}</span>
+                  </div>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.62rem', fontWeight: 600, display: 'block' }}>Clasificación:</span>
+                    <span style={{ color: 'var(--text-secondary)' }}>Proyector de Sala / Aula</span>
                   </div>
                 </>
               ) : isEcr ? (
@@ -691,6 +712,7 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
               { id: 'network', label: 'Red', count: counts.network },
               { id: 'speaker', label: 'Parlantes', count: counts.speaker },
               { id: 'ecran', label: 'Ecran', count: counts.ecran },
+              { id: 'proyector', label: 'Proyectores', count: counts.proyector },
               { id: 'monitor', label: 'Monitores', count: counts.monitor },
               { id: 'component', label: 'Hardware', count: counts.component }
             ].map(c => {
@@ -957,15 +979,25 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
                           </div>
                           <div style={{ fontSize: '0.62rem', color: '#06b6d4', fontWeight: 600, marginTop: '1px' }}>Monitor / Display</div>
                         </>
+                      ) : isProjectorType(device.deviceType) ? (
+                        <>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.70rem', fontWeight: 700, color: 'var(--text-primary)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', lineHeight: 1.2 }} title={device.specs || 'Proyector'}>
+                            <Projector size={11} color="#a855f7" style={{ flexShrink: 0 }} />
+                            <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                              {getProjectorSummary(device)}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.62rem', color: '#a855f7', fontWeight: 600, marginTop: '1px' }}>Proyector / Videoproyector</div>
+                        </>
                       ) : isEcranType(device.deviceType) ? (
                         <>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.70rem', fontWeight: 700, color: 'var(--text-primary)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', lineHeight: 1.2 }} title={device.specs || 'Pantalla de Proyección'}>
-                            <Projector size={11} color="#a855f7" style={{ flexShrink: 0 }} />
+                            <Presentation size={11} color="#c084fc" style={{ flexShrink: 0 }} />
                             <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
                               {device.specs || 'Pantalla Retráctil'}
                             </span>
                           </div>
-                          <div style={{ fontSize: '0.62rem', color: '#a855f7', fontWeight: 600, marginTop: '1px' }}>Ecran / Proyección</div>
+                          <div style={{ fontSize: '0.62rem', color: '#c084fc', fontWeight: 600, marginTop: '1px' }}>Ecran / Proyección</div>
                         </>
                       ) : isPrinterType(device.deviceType) ? (
                         <>
@@ -1121,9 +1153,18 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
                           </div>
                           <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>Pantalla Display</span>
                         </>
-                      ) : isEcranType(device.deviceType) ? (
+                      ) : isProjectorType(device.deviceType) ? (
                         <>
                           <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#a855f7', lineHeight: 1.2 }}>
+                            Proyector AV
+                          </div>
+                          <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
+                            {isValidIpAddress(device.ipAddress) ? `Red ${device.ipAddress}` : 'HDMI / USB'}
+                          </span>
+                        </>
+                      ) : isEcranType(device.deviceType) ? (
+                        <>
+                          <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#c084fc', lineHeight: 1.2 }}>
                             Pantalla Proyección
                           </div>
                           <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>Accesorio Pasivo</span>
