@@ -1,22 +1,22 @@
 {
-  "version": "1.0.59",
-  "versionCode": 60,
+  "version": "1.0.60",
+  "versionCode": 61,
   "releaseDate": "2026-12-12",
-  "notes": "Latencia en vivo (ping/pong), cursor local instantáneo al arrastrar, control de flujo ACK y botón flotante discreto con doble toque confiable.",
+  "notes": "Estaciones interactivas con orden fijo alfabético, última señal visible en cada estación, aviso de reconexión y selección persistente entre recargas.",
   "features": [
     {
-      "title": "Latencia en vivo",
-      "desc": "El visor mide el RTT real con ping/pong y lo muestra en el panel táctil y en el indicador en vivo (verde <120 ms, ámbar <220 ms, rojo >220 ms)."
+      "title": "Estaciones sin saltos",
+      "desc": "La lista de estaciones ya no se reordena cada vez que una PC envía señal: el orden es alfabético y estable, y tu estación seleccionada se conserva al recargar."
     },
     {
-      "title": "Cursor local instantáneo",
-      "desc": "En modo Touchpad aparece un anillo en la posición estimada del cursor mientras arrastras, para sentir la respuesta al instante sin esperar el cuadro del equipo remoto."
+      "title": "Última señal visible",
+      "desc": "Cada estación muestra hace cuánto transmitió (ahora, 12 s, 5 min, 14 d) y el encabezado indica cuántas están en línea; el panel de la estación activa mantiene el detalle completo."
     },
     {
-      "title": "Respuesta y doble toque",
-      "desc": "Un cuadro en vuelo con ACK, descarte de cuadros atrasados, dibujo por frame de pantalla y doble toque fijado al mismo punto para abrir iconos y carpetas."
+      "title": "Aviso de reconexión",
+      "desc": "Cuando una PC pasa de desconectada a conectada aparece un aviso flotante con su nombre y hora, sin mover las estaciones de lugar."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.59",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.60",
   "forceUpdate": true
 }

@@ -306,21 +306,20 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
     if (remoteFilterMode === 'stivie_only') {
       candidates = candidates.filter(d => Boolean(d.stivieInstalled));
     }
-    // Ordenar: primero las estaciones con STIVIE que hayan transmitido más recientemente (en vivo primero)
-    return [...candidates].sort((a, b) => {
-      const aPing = a.lastAgentPing ? new Date(a.lastAgentPing).getTime() : 0;
-      const bPing = b.lastAgentPing ? new Date(b.lastAgentPing).getTime() : 0;
-      if (aPing !== bPing) return bPing - aPing;
-      const aInst = a.stivieInstalled ? 1 : 0;
-      const bInst = b.stivieInstalled ? 1 : 0;
-      if (aInst !== bInst) return bInst - aInst;
-      return (a.hostname || '').localeCompare(b.hostname || '');
-    });
+    // Orden estable por nombre: las estaciones no cambian de lugar al reconectarse.
+    // La última señal se muestra en cada estación y en el panel de la estación activa.
+    return [...candidates].sort((a, b) =>
+      (a.hostname || '').localeCompare(b.hostname || '', 'es', { numeric: true, sensitivity: 'base' })
+    );
   }, [devices, remoteFilterMode]);
-  const [selectedRemoteDeviceId, setSelectedRemoteDeviceId] = useState<string>('');
+  const [selectedRemoteDeviceId, setSelectedRemoteDeviceId] = useState<string>(() => {
+    try { return localStorage.getItem('tay_audit_remote_device_id') || ''; } catch { return ''; }
+  });
   const [remoteSearch, setRemoteSearch] = useState('');
   const [remoteLoading, setRemoteLoading] = useState<string | null>(null);
   const [rankingMode, setRankingMode] = useState<'hostname' | 'user'>('hostname');
+  const [reconnectNotice, setReconnectNotice] = useState<{ hostname: string; at: number } | null>(null);
+  const prevOnlineRef = useRef<Record<string, boolean>>({});
 
   // Compact card inline expansion state (avoiding modal windows!)
   const [expandedTicketIds, setExpandedTicketIds] = useState<Set<string>>(new Set());
@@ -641,16 +640,62 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
     return diffSeconds >= -180 && diffSeconds <= 180;
   }, [clockTick]);
 
+  // Edad de la última señal, en formato corto y estable para cada estación
+  const formatSignalAge = useCallback((d: Device): string => {
+    if (!d.stivieInstalled) return 'sin STIVIE';
+    if (!d.lastAgentPing) return 'sin señal';
+    const pingTime = new Date(d.lastAgentPing).getTime();
+    if (isNaN(pingTime)) return 'sin señal';
+    const serverNowMs = clockTick + getServerClockOffsetMs();
+    const sec = Math.max(0, Math.round((serverNowMs - pingTime) / 1000));
+    if (sec <= 5) return 'ahora';
+    if (sec < 60) return `${sec}s`;
+    if (sec < 3600) return `${Math.round(sec / 60)} min`;
+    if (sec < 86400) return `${Math.round(sec / 3600)} h`;
+    return `${Math.round(sec / 86400)} d`;
+  }, [clockTick]);
+
   const activeRemoteDevice = useMemo(() => {
     if (selectedRemoteDeviceId) {
       const found = interactiveDevices.find(d => d.id === selectedRemoteDeviceId);
       if (found) return found;
     }
-    // Priorizar estación con STIVIE actualmente en línea y transmitiendo
-    const onlineDevice = interactiveDevices.find(d => isDeviceOnline(d));
-    if (onlineDevice) return onlineDevice;
+    // Estación estable por defecto (orden alfabético); la selección del usuario se conserva
     return interactiveDevices[0] || null;
-  }, [interactiveDevices, selectedRemoteDeviceId, isDeviceOnline]);
+  }, [interactiveDevices, selectedRemoteDeviceId]);
+
+  // Conservar la estación seleccionada aunque la lista se refresque o cambie el estado en línea
+  useEffect(() => {
+    if (supportSubTab !== 'remote' || interactiveDevices.length === 0) return;
+    if (selectedRemoteDeviceId && interactiveDevices.some(d => d.id === selectedRemoteDeviceId)) return;
+    const online = interactiveDevices.find(d => isDeviceOnline(d));
+    setSelectedRemoteDeviceId((online || interactiveDevices[0]).id);
+  }, [interactiveDevices, selectedRemoteDeviceId, isDeviceOnline, supportSubTab]);
+
+  useEffect(() => {
+    if (!selectedRemoteDeviceId) return;
+    try { localStorage.setItem('tay_audit_remote_device_id', selectedRemoteDeviceId); } catch {}
+  }, [selectedRemoteDeviceId]);
+
+  // Aviso cuando una estación pasa de desconectada a reconectada (sin mover su posición)
+  useEffect(() => {
+    if (supportSubTab !== 'remote') return;
+    let transitionHostname: string | null = null;
+    interactiveDevices.forEach(d => {
+      const online = isDeviceOnline(d);
+      if (prevOnlineRef.current[d.id] === false && online) transitionHostname = d.hostname;
+      prevOnlineRef.current[d.id] = online;
+    });
+    if (transitionHostname) {
+      setReconnectNotice({ hostname: transitionHostname, at: Date.now() });
+    }
+  }, [devices, supportSubTab]);
+
+  useEffect(() => {
+    if (!reconnectNotice) return;
+    const t = setTimeout(() => setReconnectNotice(null), 8000);
+    return () => clearTimeout(t);
+  }, [reconnectNotice]);
 
   // Vincular o retirar máquina de la consola remota sin tocar el inventario físico
   const handleToggleStivie = async (device: Device, enable: boolean) => {
@@ -1847,9 +1892,16 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                 gap: '10px',
                 marginBottom: '10px'
               }}>
-                <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em' }}>
-                  ESTACIONES INTERACTIVAS DISPONIBLES ({interactiveDevices.length}):
-                </span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em' }}>
+                    ESTACIONES INTERACTIVAS DISPONIBLES ({interactiveDevices.length}):
+                  </span>
+                  <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
+                    <span style={{ color: '#10b981', fontWeight: 800 }}>●</span> {interactiveDevices.filter(d => isDeviceOnline(d)).length} en línea
+                    <span style={{ margin: '0 5px' }}>·</span>
+                    el tiempo junto a cada estación es su última señal recibida
+                  </span>
+                </div>
 
                 {/* Selector de Modo: Solo con STIVIE vs Todo el Inventario */}
                 <div style={{
@@ -1905,6 +1957,48 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                   </button>
                 </div>
               </div>
+
+              {reconnectNotice && (
+                <div
+                  className="remote-reconnect-banner"
+                  style={{
+                    position: 'fixed',
+                    left: '16px',
+                    bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
+                    zIndex: 1200,
+                    maxWidth: 'calc(100vw - 32px)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '7px 10px',
+                    borderRadius: '9px',
+                    backgroundColor: 'rgba(9, 13, 24, 0.92)',
+                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    color: '#e2e8f0',
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+                    backdropFilter: 'blur(14px)',
+                    WebkitBackdropFilter: 'blur(14px)'
+                  }}
+                >
+                  <RefreshCw size={14} color="#10b981" style={{ flexShrink: 0 }} />
+                  <span>
+                    <strong>{reconnectNotice.hostname}</strong> se reconectó
+                  </span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.68rem', fontFamily: 'monospace' }}>
+                    {new Date(reconnectNotice.at).toLocaleTimeString()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReconnectNotice(null)}
+                    aria-label="Cerrar aviso de reconexión"
+                    style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '2px', display: 'flex' }}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
 
               {interactiveDevices.length === 0 ? (
                 <div style={{
@@ -2043,6 +2137,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                     .map(d => {
                       const isSelected = activeRemoteDevice?.id === d.id;
                       const isOnline = isDeviceOnline(d);
+                      const signalAge = formatSignalAge(d);
 
                       return (
                         <button
@@ -2067,7 +2162,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                             cursor: 'pointer',
                             transition: 'all 0.15s ease'
                           }}
-                          title={`${d.hostname} - ${d.assignedUser || 'Sin usuario'} (${isOnline ? 'En línea (STIVIE activo)' : 'Desconectada (STIVIE inactivo)'})`}
+                          title={`${d.hostname} • ${d.assignedUser || 'Sin usuario'}\nEstado: ${isOnline ? 'En línea' : d.stivieInstalled ? 'Desconectada' : 'Sin STIVIE'}\nÚltima señal: ${d.lastAgentPing ? new Date(d.lastAgentPing).toLocaleString() : 'sin registro'} (${signalAge})`}
                         >
                           <span style={{
                             width: '7px',
@@ -2090,6 +2185,18 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                               ({d.assignedUser})
                             </span>
                           )}
+                          <span
+                            title={`Última señal: ${d.lastAgentPing ? new Date(d.lastAgentPing).toLocaleString() : 'sin registro'}`}
+                            style={{
+                              fontSize: '0.64rem',
+                              fontFamily: 'JetBrains Mono, monospace',
+                              opacity: isSelected ? 0.85 : 0.6,
+                              flexShrink: 0,
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            · {signalAge}
+                          </span>
                         </button>
                       );
                     })}

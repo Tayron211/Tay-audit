@@ -112,6 +112,12 @@ El envío de acentos y caracteres especiales requiere **STIVIE actualizado** en 
 - **Cursor local**: en modo Touchpad se dibuja un anillo en la posición estimada del cursor mientras arrastras, para feedback inmediato antes de que llegue el cuadro remoto.
 - La calidad y resolución del JPEG no cambian: se conserva 1920 px de ancho y los cuadros nítidos (calidad 95) al quedar inactiva la pantalla.
 
+### Estaciones interactivas (Consola Remota)
+- La lista está ordenada **alfabéticamente de forma estable**: las estaciones no cambian de lugar cuando envían señal o se reconectan.
+- Cada estación muestra su **última señal** en formato corto (`ahora`, `12 s`, `5 min`, `14 d`); el encabezado indica cuántas están en línea y el tooltip muestra la fecha/hora exacta.
+- La **estación seleccionada se guarda** en el navegador y se conserva al recargar o al refrescar la lista.
+- Si una PC pasa de desconectada a conectada, aparece un **aviso flotante** con su nombre y hora de reconexión, sin mover ninguna estación.
+
 ---
 
 ## 🌐 5. Acceso Seguro Externo 24/7 (Sin Servicios de Pago ni Abrir Puertos)
