@@ -110,6 +110,7 @@ El envío de acentos y caracteres especiales requiere **STIVIE actualizado** en 
 - Los clics y teclas se envían por HTTP **de inmediato** cuando no hay WS; únicamente los movimientos se agrupan (20 ms).
 - **Latencia en vivo**: ping/pong cada 2.5 s con RTT real mostrado en el panel táctil y en el tooltip del indicador en vivo (verde <120 ms, ámbar <220 ms, rojo >220 ms).
 - **Cursor local**: en modo Touchpad se dibuja un anillo en la posición estimada del cursor mientras arrastras, para feedback inmediato antes de que llegue el cuadro remoto.
+- **Despedida de STIVIE**: al finalizar la asistencia, el agente muestra una frase ingeniosa (aleatoria) durante 6 segundos y luego se vuelve a esconder en el borde lateral derecho.
 - La calidad y resolución del JPEG no cambian: se conserva 1920 px de ancho y los cuadros nítidos (calidad 95) al quedar inactiva la pantalla.
 
 ### Estaciones interactivas (Consola Remota)

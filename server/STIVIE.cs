@@ -71,6 +71,29 @@ namespace StivieDesktop {
         private readonly string username;
         private DispatcherTimer remotePollTimer;
         private DispatcherTimer autoDockTimer;
+        private DispatcherTimer remoteEndHideTimer;
+        private DateTime lastRemoteEndAnnounceAt = DateTime.MinValue;
+        private readonly Random announcementRng = new Random();
+
+        // Frases ingeniosas para avisar al usuario cuando el técnico se desconecta
+        private static readonly string[] TechDisconnectPhrases = new string[] {
+            "¡Listo! El técnico ya se retiró de tu pantalla. Tu escritorio vuelve a ser territorio privado. 🔒",
+            "El técnico se desconectó. Ni rastro de él en tu PC… bueno, dejó todo funcionando. 🛠️",
+            "¡Misión cumplida! Soporte TI salió por la puerta grande. Puedes seguir con lo tuyo. 🚪✨",
+            "Se acabó el paseo por tu escritorio. ¡Que vuelvas a tus cosas! 🖥️",
+            "El técnico ya se bajó de tu pantalla. Puedes volver a hablar solo sin que nadie te juzgue. 😄",
+            "Conexión remota cerrada. Tu mouse vuelve a obedecerte solo a ti. 🖱️",
+            "Soporte TI se marchó, pero yo me quedo por si necesitas algo. 🤖",
+            "¡Sesión finalizada! Tu pantalla recuperó su privacidad. 🕵️",
+            "El técnico desconectó. Cero testigos y cero ventanas abiertas de más. 👀"
+        };
+
+        private static readonly string[] ClientDisconnectPhrases = new string[] {
+            "Cerraste la sesión. El técnico ya no puede ver tu pantalla. 🔒",
+            "¡Listo! Tú mandas: la conexión remota quedó finalizada. 👏",
+            "Sesión cerrada por ti. Nadie más está mirando tu pantalla. 🕶️",
+            "Conexión remota terminada por tu cuenta. Tu privacidad está a salvo. 🛡️"
+        };
 
         // Panel dinámico de opciones (predeterminadas / sub-menú por incidencia)
         private StackPanel actionsPanel;
@@ -1794,6 +1817,7 @@ namespace StivieDesktop {
         // ====================================================================
         private void ShowRemoteAssistPrompt(string sessionId, string requestedBy) {
             remotePromptPending = true;
+            if (remoteEndHideTimer != null) remoteEndHideTimer.Stop();
             try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
             if (!isExpanded) {
                 isAnimating = false;
@@ -1904,9 +1928,7 @@ namespace StivieDesktop {
                     } catch { }
                 });
             }
-            txtFeedback.Text = "Sesión remota finalizada";
-            txtSpeech.Text = "La conexión de asistencia remota ha finalizado de forma segura.";
-            ShowDefaultOptions();
+            AnnounceRemoteSessionEnd(false);
         }
 
         private static GdiImageCodecInfo GetJpegEncoder() {
@@ -2193,10 +2215,59 @@ namespace StivieDesktop {
             remoteStreamActive = false;
             activeRemoteSessionId = null;
             Dispatcher.BeginInvoke(new Action(() => {
-                txtFeedback.Text = "Sesión remota finalizada";
-                txtSpeech.Text = "El técnico de Soporte TI finalizó la sesión de asistencia remota.";
-                ShowDefaultOptions();
+                AnnounceRemoteSessionEnd(true);
             }));
+        }
+
+        /// <summary>
+        /// Anuncia al usuario que la sesión remota terminó con una frase ingeniosa,
+        /// mantiene el panel visible unos segundos y luego lo vuelve a esconder al lateral.
+        /// </summary>
+        private void AnnounceRemoteSessionEnd(bool endedByTech) {
+            // No interrumpir una nueva solicitud de asistencia que esté esperando autorización
+            if (remotePromptPending) return;
+            // Evita anuncios duplicados por mensajes repetidos del relay/sondeo
+            if ((DateTime.UtcNow - lastRemoteEndAnnounceAt).TotalSeconds < 2) return;
+            lastRemoteEndAnnounceAt = DateTime.UtcNow;
+            remotePromptPending = false;
+
+            string[] phrases = endedByTech ? TechDisconnectPhrases : ClientDisconnectPhrases;
+            string phrase = phrases[announcementRng.Next(phrases.Length)];
+
+            txtFeedback.Text = endedByTech ? "✅ EL TÉCNICO YA SE DESCONECTÓ" : "✅ SESIÓN REMOTA CERRADA";
+            txtSpeech.Text = phrase;
+            speechScroll.ScrollToTop();
+            ShowDefaultOptions();
+
+            // Mostrar el panel si estaba escondido en el lateral
+            if (!isExpanded) {
+                if (isAnimating) {
+                    DispatcherTimer expandDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(280) };
+                    expandDelay.Tick += (s, e) => {
+                        expandDelay.Stop();
+                        if (!isExpanded && !remotePromptPending) Expand();
+                    };
+                    expandDelay.Start();
+                } else {
+                    Expand();
+                }
+            }
+            try {
+                this.Topmost = false;
+                this.Topmost = true;
+                this.Activate();
+            } catch { }
+
+            // Volver a esconder al lateral después de unos segundos
+            if (remoteEndHideTimer != null) remoteEndHideTimer.Stop();
+            remoteEndHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+            remoteEndHideTimer.Tick += (s, e) => {
+                remoteEndHideTimer.Stop();
+                if (!remotePromptPending && isExpanded && !isDragging) {
+                    DockToSide();
+                }
+            };
+            remoteEndHideTimer.Start();
         }
 
         private void StartRemoteStreaming(string sessionId) {

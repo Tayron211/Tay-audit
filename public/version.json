@@ -1,22 +1,18 @@
 {
-  "version": "1.0.60",
-  "versionCode": 61,
+  "version": "1.0.61",
+  "versionCode": 62,
   "releaseDate": "2026-12-12",
-  "notes": "Estaciones interactivas con orden fijo alfabético, última señal visible en cada estación, aviso de reconexión y selección persistente entre recargas.",
+  "notes": "STIVIE anuncia la desconexión remota con frases ingeniosas durante unos segundos y luego se vuelve a esconder en el borde lateral.",
   "features": [
     {
-      "title": "Estaciones sin saltos",
-      "desc": "La lista de estaciones ya no se reordena cada vez que una PC envía señal: el orden es alfabético y estable, y tu estación seleccionada se conserva al recargar."
+      "title": "Despedida con humor",
+      "desc": "Cuando el técnico finaliza la asistencia remota, STIVIE muestra una frase ingeniosa distinta (aleatoria) avisando que la pantalla volvió a ser privada."
     },
     {
-      "title": "Última señal visible",
-      "desc": "Cada estación muestra hace cuánto transmitió (ahora, 12 s, 5 min, 14 d) y el encabezado indica cuántas están en línea; el panel de la estación activa mantiene el detalle completo."
-    },
-    {
-      "title": "Aviso de reconexión",
-      "desc": "Cuando una PC pasa de desconectada a conectada aparece un aviso flotante con su nombre y hora, sin mover las estaciones de lugar."
+      "title": "Se esconde solo",
+      "desc": "El aviso permanece visible unos 6 segundos y después STIVIE se repliega automáticamente al lateral; si llega una nueva solicitud, el aviso se cancela para no taparla."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.60",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.61",
   "forceUpdate": true
 }
