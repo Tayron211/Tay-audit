@@ -95,13 +95,20 @@ El selector **"¿Qué tipo de bien vas a inventariar?"** incluye la categoría *
 ---
 
 ## 📱 4.2 Control Remoto Táctil (Móviles / Tablets)
-Al abrir `?view=remote&session=<id>` desde un teléfono o tablet, el visor detecta la pantalla táctil y muestra una barra flotante estilo RustDesk/AnyDesk:
-- **Touchpad (predeterminado)**: arrastra para mover el cursor remoto de forma relativa, toca para clic izquierdo, dos dedos para scroll, toque con dos dedos para clic derecho y **pulsación larga** para mantener pulsado y arrastrar ventanas.
-- **Directo**: toca exactamente la posición del escritorio remoto y arrastra para seleccionar o mover.
-- **Teclado**: escribe con el teclado del celular (incluye ñ, tildes y símbolos) y usa atajos como Alt+Tab, Ctrl+C/V/Z/A, Win+D, Alt+F4, F5, Esc, Tab, flechas, etc.
-- **Barra flotante**: clic derecho, bloqueo de scroll, teclado y pantalla completa; se bloquea el zoom/scroll del navegador y se mantiene la pantalla encendida durante la sesión.
+Al abrir `?view=remote&session=<id>` desde un teléfono o tablet, el visor detecta la pantalla táctil y muestra un **botón flotante circular** en la esquina inferior derecha (se expande solo al tocarlo y se oculta a los 8 s para no tapar la pantalla):
+- **Touchpad (predeterminado)**: arrastra para mover el cursor remoto de forma relativa, toca para clic izquierdo, **doble toque para abrir iconos/carpetas**, dos dedos para scroll, toque con dos dedos para clic derecho y **pulsación larga** para mantener pulsado y arrastrar ventanas.
+- **Directo**: toca exactamente la posición del escritorio remoto y arrastra para seleccionar o mover; el doble toque fija el segundo clic al punto del primero para que Windows lo reconozca como doble clic.
+- **Teclado**: escribe con el teclado del celular (incluye ñ, tildes y símbolos) y usa atajos como Alt+Tab, Ctrl+C/V/Z/A, Win+D, Alt+F4, F5, Esc, Tab, flechas, etc. Los modificadores Ctrl/Alt/Shift/Win se aplican solo a la siguiente tecla.
+- **Controles del botón flotante**: cambiar Touchpad/Directo, clic derecho, bloqueo de scroll, teclado y pantalla completa; se bloquea el zoom/scroll del navegador y se mantiene la pantalla encendida durante la sesión.
 
 El envío de acentos y caracteres especiales requiere **STIVIE actualizado** en el equipo remoto (botón *Actualizar STIVIE Remoto* en la ficha del equipo). Con versiones antiguas el teclado funciona en modo ASCII.
+
+### Optimización de latencia
+- STIVIE mantiene **un solo cuadro en vuelo**: espera el ACK del visor antes de enviar el siguiente y descarta los cuadros atrasados para que nunca se acumule cola.
+- El visor confirma cada cuadro al recibirlo, decodifica **solo el más reciente** y lo pinta una vez por frame de pantalla (`requestAnimationFrame`).
+- Con WebSocket activo, el sondeo HTTP pide solo estado (`noFrame=1`) cada 2.5 s; si el WS cae, vuelve a 80 ms para no perder fluidez.
+- Los clics y teclas se envían por HTTP **de inmediato** cuando no hay WS; únicamente los movimientos se agrupan (20 ms).
+- La calidad y resolución del JPEG no cambian: se conserva 1920 px de ancho y los cuadros nítidos (calidad 95) al quedar inactiva la pantalla.
 
 ---
 

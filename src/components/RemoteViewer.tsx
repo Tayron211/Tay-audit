@@ -142,10 +142,12 @@ const KeyboardKey: React.FC<{
   onPress: () => void;
   wide?: boolean;
   active?: boolean;
-}> = ({ label, onPress, wide, active }) => (
+  ariaLabel?: string;
+}> = ({ label, onPress, wide, active, ariaLabel }) => (
   <button
     type="button"
     onClick={onPress}
+    aria-label={ariaLabel}
     style={{
       minWidth: wide ? '72px' : '44px',
       height: '38px',
@@ -191,6 +193,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const [scrollLock, setScrollLock] = useState<boolean>(false);
   const [showKeyboard, setShowKeyboard] = useState<boolean>(false);
   const [showTouchHint, setShowTouchHint] = useState<boolean>(true);
+  const [toolbarOpen, setToolbarOpen] = useState<boolean>(false);
+  const [toolbarNonce, setToolbarNonce] = useState<number>(0);
   const [modifiers, setModifiers] = useState({ ctrl: false, alt: false, shift: false, win: false });
   const [kbNotice, setKbNotice] = useState<string | null>(null);
   const [hasTextCapability, setHasTextCapability] = useState<boolean>(false);
@@ -211,13 +215,17 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
 
   const hostCapsRef = useRef<Set<string>>(new Set());
   const screenSizeRef = useRef<{ w: number; h: number }>({ w: 1920, h: 1080 });
+  const hasFirstFrameRef = useRef<boolean>(false);
+  const transportReportedRef = useRef<boolean>(false);
+  const pendingBitmapRef = useRef<ImageBitmap | null>(null);
+  const rafDrawRef = useRef<number | null>(null);
   const cursorRef = useRef<{ x: number; y: number }>({ x: 0.5, y: 0.5 });
   const touchModeRef = useRef<TouchMode>('touchpad');
   const scrollLockRef = useRef<boolean>(false);
   const controlEnabledRef = useRef<boolean>(true);
   const statusRef = useRef<string>('pending');
   const suppressMouseUntilRef = useRef<number>(0);
-  const lastTapRef = useRef<{ t: number; x: number; y: number } | null>(null);
+  const lastTapRef = useRef<{ t: number; x: number; y: number; point?: { x: number; y: number } } | null>(null);
   const keyboardInputRef = useRef<HTMLInputElement>(null);
   const touchStateRef = useRef({
     mode: 'idle' as 'idle' | 'pending' | 'move' | 'drag' | 'scroll' | 'scroll-single',
@@ -268,9 +276,55 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0);
       }
-      setHasFirstFrame(true);
+      if (!hasFirstFrameRef.current) {
+        hasFirstFrameRef.current = true;
+        setHasFirstFrame(true);
+      }
     };
     img.src = dataUrl;
+  }, []);
+
+  // Dibuja solo el cuadro más reciente en el siguiente frame de pantalla (evita trabajo duplicado)
+  const drawLatestBitmap = useCallback(() => {
+    rafDrawRef.current = null;
+    const bmp = pendingBitmapRef.current;
+    pendingBitmapRef.current = null;
+    if (!bmp) return;
+    const canvas = canvasRef.current;
+    if (canvas) {
+      if (canvas.width !== bmp.width || canvas.height !== bmp.height) {
+        canvas.width = bmp.width;
+        canvas.height = bmp.height;
+      }
+      const ctx = canvas.getContext('2d', { alpha: false });
+      if (ctx) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bmp, 0, 0);
+      }
+    }
+    bmp.close();
+    if (!hasFirstFrameRef.current) {
+      hasFirstFrameRef.current = true;
+      setHasFirstFrame(true);
+    }
+  }, []);
+
+  const scheduleBitmapDraw = useCallback((bmp: ImageBitmap) => {
+    if (pendingBitmapRef.current) {
+      try { pendingBitmapRef.current.close(); } catch {}
+    }
+    pendingBitmapRef.current = bmp;
+    if (rafDrawRef.current === null) {
+      rafDrawRef.current = requestAnimationFrame(() => drawLatestBitmap());
+    }
+  }, [drawLatestBitmap]);
+
+  const sendFrameAck = useCallback(() => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try { ws.send(JSON.stringify({ type: 'frame_ack' })); } catch {}
+    }
   }, []);
 
   const processPendingBlobs = useCallback(async () => {
@@ -281,28 +335,14 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         const blob = pendingBlobRef.current;
         pendingBlobRef.current = null;
         const bmp = await createImageBitmap(blob);
-        const canvas = canvasRef.current;
-        if (canvas) {
-          if (canvas.width !== bmp.width || canvas.height !== bmp.height) {
-            canvas.width = bmp.width;
-            canvas.height = bmp.height;
-          }
-          const ctx = canvas.getContext('2d', { alpha: false });
-          if (ctx) {
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.drawImage(bmp, 0, 0);
-          }
-        }
-        bmp.close();
+        scheduleBitmapDraw(bmp);
         frameCounterRef.current += 1;
-        setHasFirstFrame(true);
       }
     } catch {
     } finally {
       decodingRef.current = false;
     }
-  }, []);
+  }, [scheduleBitmapDraw]);
 
   // Medidor de FPS cada segundo + contador de espera
   useEffect(() => {
@@ -334,9 +374,24 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   // El aviso de gestos se oculta solo a los pocos segundos
   useEffect(() => {
     if (!isTouchDevice || status !== 'authorized' || !showTouchHint) return;
-    const t = setTimeout(() => setShowTouchHint(false), 9000);
+    const t = setTimeout(() => setShowTouchHint(false), 8000);
     return () => clearTimeout(t);
   }, [isTouchDevice, status, showTouchHint]);
+
+  // La barra táctil se colapsa sola para no tapar la pantalla remota
+  useEffect(() => {
+    if (!toolbarOpen) return;
+    const t = setTimeout(() => setToolbarOpen(false), 8000);
+    return () => clearTimeout(t);
+  }, [toolbarOpen, toolbarNonce]);
+
+  useEffect(() => {
+    if (toolbarOpen) setShowTouchHint(false);
+  }, [toolbarOpen]);
+
+  useEffect(() => {
+    if (showKeyboard) setToolbarOpen(false);
+  }, [showKeyboard]);
 
   // Evitar el "pull to refresh" y el scroll de la página durante el control táctil
   useEffect(() => {
@@ -366,7 +421,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       if (!active) return;
       let nextDelay = 1000;
       try {
-        const res = await api.getRemoteSessionFrame(activeSessionId, lastSeqRef.current);
+        const res = await api.getRemoteSessionFrame(activeSessionId, lastSeqRef.current, wsActiveFramesRef.current);
         if (!active) return;
         setHostname(res.hostname || 'Equipo Remoto');
         setRequestedBy(res.requestedBy || 'Soporte TI');
@@ -383,7 +438,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           }
         }
         if (res.status === 'authorized') {
-          nextDelay = wsActiveFramesRef.current ? 1500 : 80;
+          nextDelay = wsActiveFramesRef.current ? 2500 : 80;
         } else if (res.status === 'rejected' || res.status === 'ended') {
           return;
         } else {
@@ -427,15 +482,23 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         ws.onmessage = (event) => {
           if (event.data instanceof Blob) {
             wsActiveFramesRef.current = true;
-            setTransportMode('WS');
+            if (!transportReportedRef.current) {
+              transportReportedRef.current = true;
+              setTransportMode('WS');
+            }
             pendingBlobRef.current = event.data;
+            sendFrameAck();
             processPendingBlobs();
             return;
           }
           if (typeof event.data === 'string') {
             if (event.data.startsWith('data:image/')) {
               wsActiveFramesRef.current = true;
-              setTransportMode('WS');
+              if (!transportReportedRef.current) {
+                transportReportedRef.current = true;
+                setTransportMode('WS');
+              }
+              sendFrameAck();
               drawDataUrlToCanvas(event.data);
               frameCounterRef.current += 1;
             } else if (event.data.includes('"host_ready"')) {
@@ -450,6 +513,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
             } else if (event.data.includes('"host_disconnected"')) {
               wsConnectedRef.current = false;
               wsActiveFramesRef.current = false;
+              transportReportedRef.current = false;
               setTransportMode('HTTP');
             }
           }
@@ -458,6 +522,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         ws.onclose = () => {
           wsConnectedRef.current = false;
           wsActiveFramesRef.current = false;
+          transportReportedRef.current = false;
           setTransportMode('HTTP');
           if (wsRef.current === ws) wsRef.current = null;
           if (!closed) {
@@ -468,6 +533,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         ws.onerror = () => {
           wsConnectedRef.current = false;
           wsActiveFramesRef.current = false;
+          transportReportedRef.current = false;
           setTransportMode('HTTP');
         };
       } catch {
@@ -486,7 +552,18 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       }
       pendingBlobRef.current = null;
     };
-  }, [activeSessionId, status, processPendingBlobs, drawDataUrlToCanvas]);
+  }, [activeSessionId, status, processPendingBlobs, drawDataUrlToCanvas, sendFrameAck]);
+
+  // Limpieza de buffers de imagen al salir del visor
+  useEffect(() => {
+    return () => {
+      if (rafDrawRef.current !== null) cancelAnimationFrame(rafDrawRef.current);
+      if (pendingBitmapRef.current) {
+        try { pendingBitmapRef.current.close(); } catch {}
+        pendingBitmapRef.current = null;
+      }
+    };
+  }, []);
 
   const sendInputEvent = useCallback((evt: Record<string, any>) => {
     const ws = wsRef.current;
@@ -496,17 +573,22 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         return;
       } catch {}
     }
+    // Sin WebSocket: los clics y teclas van por HTTP de inmediato; solo los movimientos se agrupan
+    if (evt.t !== 'mm') {
+      api.sendRemoteSessionInput(activeSessionId, [evt]).catch(() => {});
+      return;
+    }
     inputQueueRef.current.push(evt);
-  }, []);
+  }, [activeSessionId]);
 
-  // Fallback HTTP para envío en lotes si WebSocket no está abierto
+  // Fallback HTTP para envío de movimientos si WebSocket no está abierto
   useEffect(() => {
     if (status !== 'authorized') return;
     const t = setInterval(() => {
       if (inputQueueRef.current.length === 0) return;
       const batch = inputQueueRef.current.splice(0, 30);
       api.sendRemoteSessionInput(activeSessionId, batch).catch(() => {});
-    }, 45);
+    }, 20);
     return () => clearInterval(t);
   }, [activeSessionId, status]);
 
@@ -751,6 +833,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
       if (state.mode === 'pending') {
         if (state.moved <= 8) return;
         clearLongPress();
+        lastTapRef.current = null;
         if (touchModeRef.current === 'direct') {
           state.mode = 'drag';
           const p = getNormalizedPoint(state.startX, state.startY);
@@ -809,15 +892,36 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         }
         state.leftDown = false;
       } else if (state.mode === 'pending' && state.moved < 12 && duration < 700) {
+        const now = Date.now();
+        const last = lastTapRef.current;
+        const isDoubleTap =
+          !!last &&
+          now - last.t < 500 &&
+          Math.hypot(state.startX - last.x, state.startY - last.y) < 60;
+
         if (touchModeRef.current === 'touchpad') {
-          const last = lastTapRef.current;
-          const isDoubleTap = !!last && Date.now() - last.t < 330 && Math.hypot(state.startX - last.x, state.startY - last.y) < 44;
           sendClickAt({ ...cursorRef.current }, 'l');
-          lastTapRef.current = isDoubleTap ? null : { t: Date.now(), x: state.startX, y: state.startY };
-          if (isDoubleTap) vibrate(14);
+          if (isDoubleTap) {
+            lastTapRef.current = null;
+            vibrate(16);
+          } else {
+            lastTapRef.current = { t: now, x: state.startX, y: state.startY };
+          }
         } else {
-          const p = getNormalizedPoint(state.endX, state.endY);
-          if (p) sendClickAt(p, 'l');
+          // En modo Directo el segundo toque se fija al punto del primero para
+          // que Windows lo reconozca como doble clic aunque el dedo se mueva.
+          const point = isDoubleTap && last?.point
+            ? last.point
+            : getNormalizedPoint(state.endX, state.endY);
+          if (point) {
+            sendClickAt(point, 'l');
+            if (isDoubleTap) {
+              lastTapRef.current = null;
+              vibrate(16);
+            } else {
+              lastTapRef.current = { t: now, x: state.startX, y: state.startY, point };
+            }
+          }
         }
       }
 
@@ -937,14 +1041,18 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     sendClickAt({ ...cursorRef.current }, 'r');
   };
 
+  const resetModifiers = () => setModifiers({ ctrl: false, alt: false, shift: false, win: false });
+
   const pressKey = (vk: number) => {
     sendKeyTap(vk);
+    resetModifiers();
     vibrate(8);
   };
 
   const sendCombo = (vks: number[]) => {
     vks.forEach(v => sendInputEvent({ t: 'kd', vk: v }));
     [...vks].reverse().forEach(v => sendInputEvent({ t: 'ku', vk: v }));
+    resetModifiers();
     vibrate(10);
   };
 
@@ -955,6 +1063,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     if (!value) return;
     e.currentTarget.value = '';
     setKbNotice(null);
+    resetModifiers();
     sendTextToRemote(value);
   };
 
@@ -973,6 +1082,12 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
 
   const toggleModifier = (key: keyof typeof modifiers) => {
     setModifiers(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  // Reinicia el temporizador de auto-ocultado al usar cualquier control
+  const panelAction = (fn: () => void) => () => {
+    fn();
+    setToolbarNonce(n => n + 1);
   };
 
   return (
@@ -1313,93 +1428,129 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         )}
       </main>
 
-      {/* Aviso de gestos táctiles (solo móvil/tablet) */}
+      {/* Aviso de gestos táctiles (compacto, arriba y autodisolvente) */}
       {status === 'authorized' && isTouchDevice && showTouchHint && !showKeyboard && (
         <div
           className="remote-touch-hint"
           style={{
             position: 'fixed',
+            top: 'calc(50px + env(safe-area-inset-top, 0px))',
             left: '50%',
-            bottom: 'calc(78px + env(safe-area-inset-bottom, 0px))',
             transform: 'translateX(-50%)',
             zIndex: 65,
-            maxWidth: 'calc(100vw - 20px)',
+            maxWidth: 'calc(100vw - 16px)',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px',
-            padding: '8px 10px 8px 12px',
-            borderRadius: '12px',
-            backgroundColor: 'rgba(9, 13, 24, 0.9)',
-            border: '1px solid rgba(253, 186, 48, 0.45)',
+            gap: '6px',
+            padding: '6px 8px 6px 10px',
+            borderRadius: '10px',
+            backgroundColor: 'rgba(9, 13, 24, 0.88)',
+            border: '1px solid rgba(253, 186, 48, 0.35)',
             color: '#e2e8f0',
-            fontSize: '0.70rem',
+            fontSize: '0.64rem',
             fontWeight: 600,
             lineHeight: 1.35,
-            boxShadow: '0 10px 30px rgba(0,0,0,0.45)'
+            boxShadow: '0 8px 24px rgba(0,0,0,0.4)'
           }}
         >
-          <Hand size={16} color="#FDBA30" style={{ flexShrink: 0 }} />
-          <span>Arrastra para mover • Toca para clic • 2 dedos: scroll • Mantén: arrastrar</span>
+          <Hand size={14} color="#FDBA30" style={{ flexShrink: 0 }} />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            Arrastra = mover · Toca = clic · 2 dedos = scroll
+          </span>
           <button
             type="button"
             onClick={() => setShowTouchHint(false)}
             aria-label="Cerrar aviso"
-            style={{ background: 'transparent', border: 'none', color: '#94a3b8', padding: '2px', display: 'flex', cursor: 'pointer' }}
+            style={{ background: 'transparent', border: 'none', color: '#94a3b8', padding: '1px', display: 'flex', cursor: 'pointer', flexShrink: 0 }}
           >
-            <X size={14} />
+            <X size={13} />
           </button>
         </div>
       )}
 
-      {/* Barra táctil flotante tipo RustDesk / AnyDesk */}
-      {status === 'authorized' && isTouchDevice && (
-        <div
-          className="remote-touch-bar"
-          style={{
-            position: 'fixed',
-            left: '50%',
-            bottom: 'calc(8px + env(safe-area-inset-bottom, 0px))',
-            transform: 'translateX(-50%)',
-            zIndex: 70,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '6px',
-            borderRadius: '16px',
-            backgroundColor: 'rgba(9, 13, 24, 0.92)',
-            border: '1px solid rgba(255, 255, 255, 0.14)',
-            boxShadow: '0 12px 36px rgba(0, 0, 0, 0.55)',
-            backdropFilter: 'blur(18px)',
-            WebkitBackdropFilter: 'blur(18px)',
-            maxWidth: 'calc(100vw - 12px)'
-          }}
-        >
-          <TouchBarButton
-            icon={Hand}
-            label={touchMode === 'touchpad' ? 'Touchpad' : 'Directo'}
-            onClick={toggleTouchMode}
-            active
-          />
-          <TouchBarButton icon={MousePointerClick} label="Der." onClick={handleRightClick} />
-          <TouchBarButton
-            icon={ArrowUpDown}
-            label="Scroll"
-            onClick={() => setScrollLock(prev => !prev)}
-            active={scrollLock}
-          />
-          <TouchBarButton
-            icon={Keyboard}
-            label="Teclado"
-            onClick={() => setShowKeyboard(prev => !prev)}
-            active={showKeyboard}
-          />
-          <TouchBarButton
-            icon={isFullscreen ? Minimize2 : Maximize2}
-            label="Pantalla"
-            onClick={toggleFullscreen}
-            active={isFullscreen}
-          />
-        </div>
+      {/* Controles táctiles: botón flotante discreto + panel colapsable */}
+      {status === 'authorized' && isTouchDevice && !showKeyboard && (
+        <>
+          {toolbarOpen && (
+            <div
+              className="remote-touch-panel"
+              style={{
+                position: 'fixed',
+                right: 'calc(10px + env(safe-area-inset-right, 0px))',
+                bottom: 'calc(70px + env(safe-area-inset-bottom, 0px))',
+                zIndex: 72,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '7px',
+                borderRadius: '16px',
+                backgroundColor: 'rgba(9, 13, 24, 0.9)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                boxShadow: '0 14px 40px rgba(0, 0, 0, 0.5)',
+                backdropFilter: 'blur(18px)',
+                WebkitBackdropFilter: 'blur(18px)'
+              }}
+            >
+              <TouchBarButton
+                icon={Hand}
+                label={touchMode === 'touchpad' ? 'Touchpad' : 'Directo'}
+                onClick={panelAction(toggleTouchMode)}
+                active
+              />
+              <TouchBarButton icon={MousePointerClick} label="Der." onClick={panelAction(handleRightClick)} />
+              <TouchBarButton
+                icon={ArrowUpDown}
+                label="Scroll"
+                onClick={panelAction(() => setScrollLock(prev => !prev))}
+                active={scrollLock}
+              />
+              <TouchBarButton
+                icon={Keyboard}
+                label="Teclado"
+                onClick={panelAction(() => setShowKeyboard(true))}
+              />
+              <TouchBarButton
+                icon={isFullscreen ? Minimize2 : Maximize2}
+                label="Pantalla"
+                onClick={panelAction(toggleFullscreen)}
+                active={isFullscreen}
+              />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setToolbarOpen(prev => !prev)}
+            aria-label="Controles táctiles"
+            aria-expanded={toolbarOpen}
+            className="remote-touch-fab"
+            style={{
+              position: 'fixed',
+              right: 'calc(10px + env(safe-area-inset-right, 0px))',
+              bottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+              zIndex: 73,
+              width: '50px',
+              height: '50px',
+              borderRadius: '50%',
+              backgroundColor: 'rgba(9, 13, 24, 0.78)',
+              border: '1.5px solid rgba(253, 186, 48, 0.55)',
+              color: '#FDBA30',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 8px 22px rgba(0, 0, 0, 0.42)',
+              opacity: toolbarOpen ? 0.96 : 0.7,
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              touchAction: 'manipulation',
+              WebkitTapHighlightColor: 'transparent',
+              transition: 'opacity 0.2s ease, transform 0.15s ease'
+            }}
+          >
+            {toolbarOpen ? <X size={20} /> : <MousePointer2 size={21} />}
+          </button>
+        </>
       )}
 
       {/* Teclado en pantalla con atajos y texto Unicode */}
@@ -1409,11 +1560,11 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           style={{
             position: 'fixed',
             left: '50%',
-            bottom: 'calc(80px + env(safe-area-inset-bottom, 0px))',
+            bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
             transform: 'translateX(-50%)',
             zIndex: 80,
             width: 'min(560px, calc(100vw - 12px))',
-            maxHeight: 'calc(100dvh - 150px)',
+            maxHeight: 'calc(100dvh - 90px)',
             overflowY: 'auto',
             padding: '12px',
             borderRadius: '18px',
@@ -1453,6 +1604,14 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
             placeholder="Escribe aquí para el equipo remoto…"
             onInput={handleKeyboardInput}
             onKeyDown={handleKeyboardKeyDown}
+            onCompositionEnd={(e) => {
+              const value = e.currentTarget.value;
+              if (!value) return;
+              e.currentTarget.value = '';
+              setKbNotice(null);
+              resetModifiers();
+              sendTextToRemote(value);
+            }}
             style={{
               width: '100%',
               height: '42px',
@@ -1481,7 +1640,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               />
             ))}
             <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '0.62rem', color: '#94a3b8', marginLeft: '2px' }}>
-              (se aplican al siguiente atajo)
+              (se aplican a la siguiente tecla)
             </span>
           </div>
 
@@ -1489,15 +1648,15 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
             {[
               { label: 'Esc', vk: VK.ESC },
               { label: 'Tab', vk: VK.TAB },
-              { label: <CornerDownLeft size={15} />, vk: VK.ENTER },
-              { label: <Delete size={15} />, vk: VK.BACK },
+              { label: <CornerDownLeft size={15} />, vk: VK.ENTER, aria: 'Enter' },
+              { label: <Delete size={15} />, vk: VK.BACK, aria: 'Retroceso' },
               { label: 'Supr', vk: VK.DEL },
-              { label: <ArrowLeft size={15} />, vk: VK.LEFT },
-              { label: <ArrowUp size={15} />, vk: VK.UP },
-              { label: <ArrowDown size={15} />, vk: VK.DOWN },
-              { label: <ArrowRight size={15} />, vk: VK.RIGHT }
+              { label: <ArrowLeft size={15} />, vk: VK.LEFT, aria: 'Flecha izquierda' },
+              { label: <ArrowUp size={15} />, vk: VK.UP, aria: 'Flecha arriba' },
+              { label: <ArrowDown size={15} />, vk: VK.DOWN, aria: 'Flecha abajo' },
+              { label: <ArrowRight size={15} />, vk: VK.RIGHT, aria: 'Flecha derecha' }
             ].map((k, i) => (
-              <KeyboardKey key={i} label={k.label} onPress={() => pressKey(k.vk)} />
+              <KeyboardKey key={i} label={k.label} onPress={() => pressKey(k.vk)} ariaLabel={(k as any).aria || (typeof k.label === 'string' ? k.label : undefined)} />
             ))}
           </div>
 

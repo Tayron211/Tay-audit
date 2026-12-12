@@ -1,22 +1,22 @@
 {
-  "version": "1.0.56",
-  "versionCode": 57,
+  "version": "1.0.58",
+  "versionCode": 59,
   "releaseDate": "2026-12-12",
-  "notes": "Control remoto táctil tipo RustDesk/AnyDesk: touchpad relativo, clic derecho con dos dedos, scroll, pulsación larga y teclado con acentos.",
+  "notes": "Control remoto más inmediato: un solo cuadro en vuelo con ACK, descarte de cuadros viejos, dibujo por frame de pantalla, clics por HTTP inmediatos y botón flotante discreto con doble toque.",
   "features": [
     {
-      "title": "Control táctil en móviles",
-      "desc": "Arrastra para mover el cursor, toca para hacer clic, usa dos dedos para scroll, toca con dos dedos para clic derecho y mantén pulsado para arrastrar ventanas."
+      "title": "Respuesta casi instantánea",
+      "desc": "STIVIE espera la confirmación del visor antes de enviar el siguiente cuadro y descarta los atrasados: el cursor y los clics se sienten inmediatos sin bajar la calidad de imagen."
     },
     {
-      "title": "Teclado remoto con acentos",
-      "desc": "Teclado en pantalla con atajos (Alt+Tab, Ctrl+C/V, Win+D, Alt+F4) y envío directo de ñ, tildes y símbolos al equipo remoto."
+      "title": "Dibujo optimizado",
+      "desc": "El visor decodifica solo el cuadro más reciente y lo pinta una vez por frame de pantalla (requestAnimationFrame), evitando trabajo duplicado en el celular."
     },
     {
-      "title": "Barra flotante y pantalla completa",
-      "desc": "Botones grandes para cambiar Touchpad/Directo, clic derecho, scroll, teclado y pantalla completa durante la asistencia remota."
+      "title": "Doble toque y botón discreto",
+      "desc": "Doble toque confiable para abrir iconos/carpetas, botón circular que se colapsa solo a los 8 s y teclado con modificadores que se reinician tras cada tecla."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.56",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.58",
   "forceUpdate": true
 }

@@ -1946,8 +1946,11 @@ exit /b 0
 
       if (method === 'GET' && action === 'frame') {
         const lastSeq = Number(url.searchParams.get('lastSeq') || -1);
+        const noFrame = url.searchParams.get('noFrame') === '1';
         const row = await db.prepare(
-          'SELECT id, hostname, requestedBy, status, screenWidth, screenHeight, frameSeq, frameData, updatedAt FROM remote_sessions WHERE id = ?'
+          noFrame
+            ? 'SELECT id, hostname, requestedBy, status, screenWidth, screenHeight, frameSeq, updatedAt FROM remote_sessions WHERE id = ?'
+            : 'SELECT id, hostname, requestedBy, status, screenWidth, screenHeight, frameSeq, frameData, updatedAt FROM remote_sessions WHERE id = ?'
         ).bind(sessionId).first();
         if (!row) return jsonResponse({ error: 'Sesión no encontrada' }, 404);
         const changed = row.frameSeq !== lastSeq;
@@ -1959,7 +1962,7 @@ exit /b 0
           screenWidth: row.screenWidth,
           screenHeight: row.screenHeight,
           frameSeq: row.frameSeq,
-          frameData: changed ? row.frameData : null,
+          frameData: (!noFrame && changed) ? row.frameData : null,
           updatedAt: row.updatedAt
         });
       }

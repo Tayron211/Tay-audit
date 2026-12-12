@@ -2227,9 +2227,12 @@ namespace StivieDesktop {
                             if (wsOk) {
                                 forceNextFrame = true;
                                 crispSentForCurrentIdle = false;
+                                int framesInFlight = 0;
+                                int ackMode = 0;
+                                long lastAckTicks = DateTime.UtcNow.Ticks;
                                 try {
                                     GdiRectangle b0 = WinFormsScreen.PrimaryScreen.Bounds;
-                                    ws.SendText(string.Format("{{\"type\":\"host_ready\",\"w\":{0},\"h\":{1},\"caps\":[\"kt\",\"scroll\"]}}", b0.Width, b0.Height));
+                                    ws.SendText(string.Format("{{\"type\":\"host_ready\",\"w\":{0},\"h\":{1},\"caps\":[\"kt\",\"scroll\",\"ack\"]}}", b0.Width, b0.Height));
                                 } catch { }
 
                                 Thread rxThread = new Thread(() => {
@@ -2241,7 +2244,7 @@ namespace StivieDesktop {
                                             crispSentForCurrentIdle = false;
                                             try {
                                                 GdiRectangle b0 = WinFormsScreen.PrimaryScreen.Bounds;
-                                                ws.SendText(string.Format("{{\"type\":\"host_ready\",\"w\":{0},\"h\":{1},\"caps\":[\"kt\",\"scroll\"]}}", b0.Width, b0.Height));
+                                                ws.SendText(string.Format("{{\"type\":\"host_ready\",\"w\":{0},\"h\":{1},\"caps\":[\"kt\",\"scroll\",\"ack\"]}}", b0.Width, b0.Height));
                                             } catch { }
                                             continue;
                                         }
@@ -2249,12 +2252,22 @@ namespace StivieDesktop {
                                             NotifyRemoteSessionEndedByTech();
                                             break;
                                         }
+                                        // Confirmación del visor: activa el control de flujo para evitar acumular cuadros
+                                        if (msg.Contains("\"type\":\"frame_ack\"")) {
+                                            Interlocked.Exchange(ref ackMode, 1);
+                                            lastAckTicks = DateTime.UtcNow.Ticks;
+                                            if (Volatile.Read(ref framesInFlight) > 0) {
+                                                Interlocked.Decrement(ref framesInFlight);
+                                            }
+                                            continue;
+                                        }
                                         if (msg.Contains("\"inputs\":[{")) {
                                             ExecuteRemoteInputBatch(msg, WinFormsScreen.PrimaryScreen.Bounds);
                                         }
                                     }
                                 });
                                 rxThread.IsBackground = true;
+                                try { rxThread.Priority = ThreadPriority.AboveNormal; } catch { }
                                 rxThread.Start();
 
                                 // Pipeline de envío asíncrono (profundidad 1: siempre envía el cuadro más reciente sin bloquear captura)
@@ -2271,7 +2284,25 @@ namespace StivieDesktop {
                                             pendingFrame = null;
                                         }
                                         if (toSend != null && toSend.Length > 0) {
+                                            // Espera el ACK del visor para mantener 1 cuadro en vuelo (latencia mínima)
+                                            int waited = 0;
+                                            while (remoteStreamActive && activeRemoteSessionId == sessionId && ws.Connected
+                                                && Volatile.Read(ref ackMode) == 1
+                                                && Volatile.Read(ref framesInFlight) >= 1
+                                                && waited < 220) {
+                                                Thread.Sleep(3);
+                                                waited += 3;
+                                                if ((DateTime.UtcNow.Ticks - lastAckTicks) > TimeSpan.TicksPerSecond * 3) {
+                                                    Interlocked.Exchange(ref framesInFlight, 0);
+                                                    break;
+                                                }
+                                            }
+                                            // Si el visor sigue sin confirmar, descarta el cuadro viejo en vez de acumular latencia
+                                            if (Volatile.Read(ref ackMode) == 1 && Volatile.Read(ref framesInFlight) >= 3) {
+                                                continue;
+                                            }
                                             if (!ws.SendBinary(toSend)) break;
+                                            Interlocked.Increment(ref framesInFlight);
                                             lastFrameSentAt = DateTime.UtcNow;
                                         }
                                     }

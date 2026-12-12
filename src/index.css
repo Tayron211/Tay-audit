@@ -7120,9 +7120,10 @@ html.dark .user-dropdown-window,
   box-sizing: border-box;
 }
 
-.remote-touch-bar button:active,
+.remote-touch-fab:active,
+.remote-touch-panel button:active,
 .remote-keyboard-sheet button:active {
-  transform: scale(0.96);
+  transform: scale(0.94);
 }
 
 @media (max-width: 760px) {
@@ -7150,9 +7151,9 @@ html.dark .user-dropdown-window,
     padding: 6px 9px !important;
     font-size: 0.70rem !important;
   }
-  .remote-touch-bar {
-    gap: 3px !important;
-    padding: 5px !important;
+  .remote-touch-panel {
+    gap: 4px !important;
+    padding: 6px !important;
   }
   .remote-keyboard-sheet {
     padding: 10px !important;
@@ -7160,13 +7161,9 @@ html.dark .user-dropdown-window,
 }
 
 @media (max-width: 390px) {
-  .remote-touch-bar button {
-    min-width: 41px !important;
-    height: 42px !important;
-    padding: 0 4px !important;
-  }
-  .remote-touch-bar button span {
-    font-size: 0.49rem !important;
+  .remote-touch-panel {
+    gap: 3px !important;
+    padding: 5px !important;
   }
 }
 @media (max-width: 760px) {

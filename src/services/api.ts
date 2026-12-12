@@ -298,7 +298,7 @@ export const api = {
     return data;
   },
 
-  async getRemoteSessionFrame(sessionId: string, lastSeq = -1): Promise<{
+  async getRemoteSessionFrame(sessionId: string, lastSeq = -1, noFrame = false): Promise<{
     id: string;
     hostname: string;
     requestedBy: string;
@@ -309,7 +309,8 @@ export const api = {
     frameData: string | null;
     updatedAt: string;
   }> {
-    const res = await fetch(`${API_BASE}/api/remote/session/${encodeURIComponent(sessionId)}/frame?lastSeq=${lastSeq}`, { cache: 'no-store' });
+    const extra = noFrame ? '&noFrame=1' : '';
+    const res = await fetch(`${API_BASE}/api/remote/session/${encodeURIComponent(sessionId)}/frame?lastSeq=${lastSeq}${extra}`, { cache: 'no-store' });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Sesión no encontrada');
     return data;
