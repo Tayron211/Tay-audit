@@ -785,7 +785,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         </div>
 
         {/* Controles de Supervisión */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap', flex: '1 1 auto', marginLeft: 'auto' }}>
+        <div className="veyon-supervision-controls" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap', flex: '1 1 auto', marginLeft: 'auto' }}>
           {onChangeFilterMode && (
             <div style={{
               display: 'inline-flex',

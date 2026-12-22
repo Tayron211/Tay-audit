@@ -7162,6 +7162,10 @@ html.dark .user-dropdown-window,
   }
 }
 @media (max-width: 760px) {
+  .veyon-supervision-controls {
+    width: 100% !important;
+    justify-content: space-between !important;
+  }
   .remote-brand-badge {
     display: none !important;
   }
