@@ -359,6 +359,25 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           from { opacity: 0; transform: translateY(-6px) scale(0.985); }
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
+        @keyframes veyonQuickFade {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes veyonQuickBtnIn {
+          from { opacity: 0; transform: translateY(8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .veyon-quick-btn {
+          transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), filter 0.18s ease, box-shadow 0.18s ease !important;
+        }
+        .veyon-quick-btn:hover {
+          transform: translateY(-3px) scale(1.08) !important;
+          filter: brightness(1.18);
+          box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+        }
+        .veyon-quick-btn:active {
+          transform: scale(0.94) !important;
+        }
       `}</style>
       {/* Barra Superior: Categorías + Monitoreo en Vivo + Selección */}
       <div
@@ -911,6 +930,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                       justifyContent: 'center',
                       gap: '6px',
                       padding: '6px',
+                      animation: 'veyonQuickFade 0.18s ease forwards',
                       zIndex: 10
                     }}
                   >
@@ -918,6 +938,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                       <>
                         <button
                           type="button"
+                          className="veyon-quick-btn"
                           onClick={() => handleSingleCommand(key, quickConfirmAction)}
                           style={{
                             width: '34px',
@@ -930,7 +951,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             cursor: 'pointer',
                             backgroundColor: quickConfirmAction === 'restart' ? 'rgba(245, 158, 11, 0.24)' : 'rgba(239, 68, 68, 0.26)',
                             border: quickConfirmAction === 'restart' ? '1.5px solid rgba(251, 191, 36, 0.7)' : '1.5px solid rgba(248, 113, 113, 0.7)',
-                            color: quickConfirmAction === 'restart' ? '#fbbf24' : '#f87171'
+                            color: quickConfirmAction === 'restart' ? '#fbbf24' : '#f87171',
+                            animation: 'veyonQuickBtnIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) backwards'
                           }}
                           title={`Confirmar ${quickConfirmAction === 'restart' ? 'Reinicio' : 'Apagado'}`}
                         >
@@ -938,6 +960,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                         </button>
                         <button
                           type="button"
+                          className="veyon-quick-btn"
                           onClick={() => setQuickConfirmAction(null)}
                           style={{
                             width: '34px',
@@ -950,7 +973,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             cursor: 'pointer',
                             backgroundColor: 'rgba(148, 163, 184, 0.2)',
                             border: '1.5px solid rgba(203, 213, 225, 0.5)',
-                            color: '#e2e8f0'
+                            color: '#e2e8f0',
+                            animation: 'veyonQuickBtnIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) 40ms backwards'
                           }}
                           title="Cancelar"
                         >
@@ -961,6 +985,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                       <>
                         <button
                           type="button"
+                          className="veyon-quick-btn"
                           onClick={() => { setQuickMenuHost(null); onConnectRemote(d); }}
                           style={{
                             width: '32px',
@@ -973,7 +998,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             cursor: 'pointer',
                             backgroundColor: 'rgba(16, 185, 129, 0.22)',
                             border: '1.5px solid rgba(52, 211, 153, 0.65)',
-                            color: '#34d399'
+                            color: '#34d399',
+                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0ms backwards'
                           }}
                           title="Conectar Remoto"
                         >
@@ -981,6 +1007,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                         </button>
                         <button
                           type="button"
+                          className="veyon-quick-btn"
                           onClick={() => handleSingleCommand(key, 'display_clone')}
                           style={{
                             width: '32px',
@@ -993,7 +1020,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             cursor: 'pointer',
                             backgroundColor: 'rgba(56, 189, 248, 0.22)',
                             border: '1.5px solid rgba(56, 189, 248, 0.65)',
-                            color: '#38bdf8'
+                            color: '#38bdf8',
+                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 35ms backwards'
                           }}
                           title="Duplicar Pantalla"
                         >
@@ -1001,6 +1029,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                         </button>
                         <button
                           type="button"
+                          className="veyon-quick-btn"
                           onClick={() => setQuickConfirmAction('restart')}
                           style={{
                             width: '32px',
@@ -1013,7 +1042,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             cursor: 'pointer',
                             backgroundColor: 'rgba(245, 158, 11, 0.22)',
                             border: '1.5px solid rgba(251, 191, 36, 0.65)',
-                            color: '#fbbf24'
+                            color: '#fbbf24',
+                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 70ms backwards'
                           }}
                           title="Reiniciar Equipo"
                         >
@@ -1021,6 +1051,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                         </button>
                         <button
                           type="button"
+                          className="veyon-quick-btn"
                           onClick={() => setQuickConfirmAction('shutdown')}
                           style={{
                             width: '32px',
@@ -1033,7 +1064,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             cursor: 'pointer',
                             backgroundColor: 'rgba(239, 68, 68, 0.22)',
                             border: '1.5px solid rgba(248, 113, 113, 0.65)',
-                            color: '#f87171'
+                            color: '#f87171',
+                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 105ms backwards'
                           }}
                           title="Apagar Equipo"
                         >
@@ -1041,6 +1073,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                         </button>
                         <button
                           type="button"
+                          className="veyon-quick-btn"
                           onClick={() => { setQuickMenuHost(null); setQuickConfirmAction(null); }}
                           style={{
                             width: '28px',
@@ -1053,7 +1086,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             cursor: 'pointer',
                             backgroundColor: 'rgba(148, 163, 184, 0.2)',
                             border: '1.5px solid rgba(203, 213, 225, 0.45)',
-                            color: '#e2e8f0'
+                            color: '#e2e8f0',
+                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 140ms backwards'
                           }}
                           title="Cerrar"
                         >
