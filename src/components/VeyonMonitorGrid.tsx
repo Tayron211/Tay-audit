@@ -142,6 +142,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   const [showBatchCat, setShowBatchCat] = useState<boolean>(false);
   const [confirmPower, setConfirmPower] = useState<'restart' | 'shutdown' | null>(null);
   const [quickMenuHost, setQuickMenuHost] = useState<string | null>(null);
+  const quickMenuHostRef = React.useRef<string | null>(null);
+  quickMenuHostRef.current = quickMenuHost;
   const [closingQuickHost, setClosingQuickHost] = useState<string | null>(null);
   const [quickConfirmAction, setQuickConfirmAction] = useState<'restart' | 'shutdown' | null>(null);
   const closeQuickTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -317,10 +319,40 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
     }
   };
 
+  const closeQuickMenu = useCallback(() => {
+    const current = quickMenuHostRef.current;
+    if (!current) return;
+    if (closeQuickTimerRef.current) clearTimeout(closeQuickTimerRef.current);
+    setQuickMenuHost(null);
+    setClosingQuickHost(current);
+    closeQuickTimerRef.current = setTimeout(() => {
+      setClosingQuickHost(null);
+      setQuickConfirmAction(null);
+    }, 220);
+  }, []);
+
+  const toggleQuickMenu = useCallback((key: string) => {
+    if (closeQuickTimerRef.current) {
+      clearTimeout(closeQuickTimerRef.current);
+      closeQuickTimerRef.current = null;
+    }
+    if (quickMenuHostRef.current === key) {
+      setQuickMenuHost(null);
+      setClosingQuickHost(key);
+      closeQuickTimerRef.current = setTimeout(() => {
+        setClosingQuickHost(null);
+        setQuickConfirmAction(null);
+      }, 220);
+      return;
+    }
+    setClosingQuickHost(null);
+    setQuickConfirmAction(null);
+    setQuickMenuHost(key);
+  }, []);
+
   const handleSingleCommand = async (hostname: string, action: 'display_clone' | 'restart' | 'shutdown') => {
     setBusyAction(action);
-    setQuickConfirmAction(null);
-    setQuickMenuHost(null);
+    closeQuickMenu();
     try {
       await api.triggerRemoteActionBatch([hostname], action);
       const label = action === 'display_clone' ? 'Duplicar pantalla' : action === 'restart' ? 'Reinicio' : 'Apagado';
@@ -331,39 +363,6 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
       setBusyAction(null);
     }
   };
-
-  const closeQuickMenu = useCallback(() => {
-    setQuickMenuHost(prev => {
-      if (!prev) return null;
-      if (closeQuickTimerRef.current) clearTimeout(closeQuickTimerRef.current);
-      setClosingQuickHost(prev);
-      closeQuickTimerRef.current = setTimeout(() => {
-        setClosingQuickHost(null);
-        setQuickConfirmAction(null);
-      }, 200);
-      return null;
-    });
-  }, []);
-
-  const toggleQuickMenu = useCallback((key: string) => {
-    if (closeQuickTimerRef.current) {
-      clearTimeout(closeQuickTimerRef.current);
-      closeQuickTimerRef.current = null;
-    }
-    setClosingQuickHost(null);
-    setQuickMenuHost(prev => {
-      if (prev === key) {
-        setClosingQuickHost(key);
-        closeQuickTimerRef.current = setTimeout(() => {
-          setClosingQuickHost(null);
-          setQuickConfirmAction(null);
-        }, 200);
-        return null;
-      }
-      setQuickConfirmAction(null);
-      return key;
-    });
-  }, []);
 
   const startLongPress = (key: string) => {
     if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
@@ -453,11 +452,10 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           justifyContent: 'center',
           gap: '8px',
           padding: '6px',
-          opacity: isClosing ? 0 : 1,
-          transform: isClosing ? 'translateY(5px)' : 'translateY(0)',
           pointerEvents: isClosing ? 'none' : 'auto',
-          transition: 'opacity 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-          animation: isOpen ? 'veyonQuickFade 0.18s ease forwards' : undefined,
+          animation: isClosing
+            ? 'veyonQuickFadeOut 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+            : 'veyonQuickFade 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards',
           zIndex: 10
         }}
       >
@@ -518,8 +516,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
-                setQuickMenuHost(null);
-                setQuickConfirmAction(null);
+                closeQuickMenu();
                 setEditingHost(key);
                 setEditName(prefs[key]?.customName || '');
                 setEditCategory(prefs[key]?.categoryGroup || catName);
@@ -550,7 +547,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               type="button"
               className="veyon-quick-btn"
               onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); setQuickMenuHost(null); onConnectRemote(d); }}
+              onClick={(e) => { e.stopPropagation(); closeQuickMenu(); onConnectRemote(d); }}
               style={{
                 width: '32px',
                 height: '32px',
@@ -665,6 +662,10 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         @keyframes veyonQuickFade {
           from { opacity: 0; }
           to { opacity: 1; }
+        }
+        @keyframes veyonQuickFadeOut {
+          from { opacity: 1; transform: translateY(0); }
+          to { opacity: 0; transform: translateY(6px); }
         }
         @keyframes veyonQuickBtnIn {
           from { opacity: 0; transform: translateY(8px); }
