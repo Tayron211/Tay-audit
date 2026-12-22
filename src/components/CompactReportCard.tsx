@@ -733,22 +733,6 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
           </div>
         </div>
        </div>
-
-        {/* Degradado inferior mientras la tarjeta está colapsada */}
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: '28px',
-            background: 'linear-gradient(to bottom, transparent, var(--bg-canvas-subtle))',
-            opacity: isExpanded ? 0 : 1,
-            transition: 'opacity 0.25s ease',
-            pointerEvents: 'none'
-          }}
-        />
     </div>
   );
 };
