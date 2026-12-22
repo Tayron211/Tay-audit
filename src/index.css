@@ -1013,22 +1013,12 @@ html:not(.dark) .modal-window-acrylic {
   flex-shrink: 0 !important;
   width: 18px !important;
   height: 18px !important;
-  transition: transform 0.18s ease !important;
 }
 
 .modal-close-btn:hover {
   background: rgba(244, 63, 94, 0.16) !important;
   border-color: rgba(244, 63, 94, 0.45) !important;
   color: #f43f5e !important;
-  transform: scale(1.06);
-}
-
-.modal-close-btn:hover svg {
-  transform: rotate(90deg);
-}
-
-.modal-close-btn:active {
-  transform: scale(0.92);
 }
 
 [data-mode="light"] .modal-close-btn {

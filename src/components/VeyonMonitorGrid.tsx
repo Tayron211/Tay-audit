@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import type { Device, SupportTicket } from '../types';
 import { api } from '../services/api';
+import { CustomSelect } from './CustomSelect';
 
 interface VeyonMonitorGridProps {
   devices: Device[];
@@ -88,7 +89,10 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   };
   const [editName, setEditName] = useState<string>('');
   const [editCategory, setEditCategory] = useState<string>('');
+  const [isNewCategoryMode, setIsNewCategoryMode] = useState<boolean>(false);
   const [batchCatInput, setBatchCatInput] = useState<string>('');
+  const [batchCatSelect, setBatchCatSelect] = useState<string>('');
+  const [isNewBatchCatMode, setIsNewBatchCatMode] = useState<boolean>(false);
   const [showBatchCat, setShowBatchCat] = useState<boolean>(false);
   const [confirmPower, setConfirmPower] = useState<'restart' | 'shutdown' | null>(null);
   const [quickMenuHost, setQuickMenuHost] = useState<string | null>(null);
@@ -318,18 +322,21 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   const handleBatchCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     const targets = Array.from(selectedHosts);
-    if (targets.length === 0 || !batchCatInput.trim()) return;
+    const finalCat = (isNewBatchCatMode ? batchCatInput : batchCatSelect).trim();
+    if (targets.length === 0 || !finalCat) return;
     try {
-      await api.saveMonitorCategoryBatch(targets, batchCatInput.trim());
+      await api.saveMonitorCategoryBatch(targets, finalCat);
       setPrefs(prev => {
         const next = { ...prev };
         targets.forEach(h => {
-          next[h] = { customName: next[h]?.customName || '', categoryGroup: batchCatInput.trim() };
+          next[h] = { customName: next[h]?.customName || '', categoryGroup: finalCat };
         });
         return next;
       });
-      onNotify(`${targets.length} equipos movidos a "${batchCatInput.trim()}"`);
+      onNotify(`${targets.length} equipos movidos a "${finalCat}"`);
       setBatchCatInput('');
+      setBatchCatSelect('');
+      setIsNewBatchCatMode(false);
       setShowBatchCat(false);
     } catch {
       onNotify('No se pudo asignar la categoría');
@@ -718,28 +725,55 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               style={{
                 width: '100%',
                 display: 'flex',
+                alignItems: 'center',
                 gap: '8px',
-                paddingTop: '6px',
+                flexWrap: 'wrap',
+                paddingTop: '8px',
                 borderTop: '1px solid var(--border-acrylic)',
                 animation: 'veyonBarIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards'
               }}
             >
-              <input
-                type="text"
-                value={batchCatInput}
-                onChange={e => setBatchCatInput(e.target.value)}
-                placeholder="Ej: Laboratorio 05, Dirección, Aulas..."
-                style={{
-                  flex: 1,
-                  padding: '6px 10px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-acrylic)',
-                  backgroundColor: 'var(--bg-canvas-subtle)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.76rem'
-                }}
-              />
-              <button type="submit" className="btn-flat btn-primary" style={{ fontSize: '0.74rem', padding: '6px 12px', fontWeight: 800 }}>
+              {!isNewBatchCatMode ? (
+                <div style={{ flex: 1, minWidth: '200px' }}>
+                  <CustomSelect
+                    value={batchCatSelect}
+                    onChange={(val) => {
+                      if (val === '__NEW__') {
+                        setIsNewBatchCatMode(true);
+                        setBatchCatInput('');
+                      } else {
+                        setBatchCatSelect(val);
+                      }
+                    }}
+                    placeholder="Seleccionar categoría existente o crear nueva..."
+                    options={[
+                      ...categories.map(c => ({ value: c, label: c })),
+                      { value: '__NEW__', label: '+ Nueva categoría...', icon: <FolderPlus size={13} color="var(--accent-primary)" /> }
+                    ]}
+                  />
+                </div>
+              ) : (
+                <div style={{ flex: 1, minWidth: '200px', display: 'flex', gap: '6px' }}>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={batchCatInput}
+                    onChange={e => setBatchCatInput(e.target.value)}
+                    placeholder="Nombre de la nueva categoría..."
+                    className="form-input"
+                    style={{ flex: 1, padding: '6px 10px', borderRadius: '8px', fontSize: '0.78rem' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => { setIsNewBatchCatMode(false); setBatchCatInput(''); }}
+                    className="btn-flat"
+                    style={{ fontSize: '0.72rem', padding: '5px 10px' }}
+                  >
+                    Lista
+                  </button>
+                </div>
+              )}
+              <button type="submit" className="btn-flat btn-primary" style={{ fontSize: '0.74rem', padding: '7px 14px', fontWeight: 800 }}>
                 Asignar a {displayBatchCount}
               </button>
             </form>
@@ -934,6 +968,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                     setEditingHost(key);
                     setEditName(prefs[key]?.customName || '');
                     setEditCategory(prefs[key]?.categoryGroup || catName);
+                    setIsNewCategoryMode(false);
                   }}
                   style={{
                     position: 'absolute',
@@ -1181,7 +1216,6 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         <div
           className={`modal-backdrop-acrylic ${closingEditModal ? 'closing' : ''}`}
           style={{ zIndex: 10050, padding: '16px' }}
-          onClick={closeEditModal}
         >
           <form
             onSubmit={handleSaveSinglePref}
@@ -1263,20 +1297,60 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 <label style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
                   Categoría / Lista
                 </label>
-                <input
-                  type="text"
-                  value={editCategory}
-                  onChange={e => setEditCategory(e.target.value)}
-                  placeholder="Ej: Laboratorio 05, Oficinas, Aulas..."
-                  className="form-input"
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    padding: '9px 12px',
-                    borderRadius: '10px',
-                    fontSize: '0.84rem'
-                  }}
-                />
+                {!isNewCategoryMode ? (
+                  <CustomSelect
+                    value={editCategory}
+                    onChange={(val) => {
+                      if (val === '__NEW__') {
+                        setIsNewCategoryMode(true);
+                        setEditCategory('');
+                      } else {
+                        setEditCategory(val);
+                      }
+                    }}
+                    placeholder="Seleccionar categoría..."
+                    options={[
+                      ...Array.from(new Set([...categories, ...(editCategory && !categories.includes(editCategory) ? [editCategory] : [])])).sort().map(c => ({
+                        value: c,
+                        label: c
+                      })),
+                      {
+                        value: '__NEW__',
+                        label: '+ Nueva categoría...',
+                        icon: <FolderPlus size={14} color="var(--accent-primary)" />
+                      }
+                    ]}
+                  />
+                ) : (
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      autoFocus
+                      value={editCategory}
+                      onChange={e => setEditCategory(e.target.value)}
+                      placeholder="Ej: Laboratorio 05, Aulas..."
+                      className="form-input"
+                      style={{
+                        flex: 1,
+                        boxSizing: 'border-box',
+                        padding: '9px 12px',
+                        borderRadius: '10px',
+                        fontSize: '0.84rem'
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNewCategoryMode(false);
+                        setEditCategory(categories[0] || 'General');
+                      }}
+                      className="btn-flat"
+                      style={{ fontSize: '0.74rem', padding: '8px 12px', whiteSpace: 'nowrap' }}
+                    >
+                      Ver Lista
+                    </button>
+                  </div>
+                )}
               </div>
 
               {editingDevice && (
