@@ -377,7 +377,7 @@ export const api = {
     return data.thumbs || {};
   },
 
-  async triggerRemoteActionBatch(hostnames: string[], action: 'display_clone' | 'restart' | 'shutdown') {
+  async triggerRemoteActionBatch(hostnames: string[], action: 'display_clone' | 'restart' | 'shutdown' | 'update_stivie') {
     const res = await fetch(`${API_BASE}/api/remote/action-batch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

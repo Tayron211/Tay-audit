@@ -15,7 +15,6 @@ import {
   Square,
   FolderPlus,
   Layers,
-  Download,
   RefreshCw,
   Play,
   ExternalLink,
@@ -36,7 +35,6 @@ interface VeyonMonitorGridProps {
   onChangeFilterMode?: (mode: 'stivie_only' | 'all') => void;
   stivieCount?: number;
   allCount?: number;
-  onOpenInstaller?: () => void;
   onSelectDeviceDetails?: (device: Device) => void;
   onCheckConnection?: (device: Device) => void;
   onRemoteAction?: (device: Device, action: 'update_stivie' | 'launch_stivie') => void;
@@ -56,7 +54,6 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   onChangeFilterMode,
   stivieCount,
   allCount,
-  onOpenInstaller,
   onSelectDeviceDetails,
   onCheckConnection,
   onRemoteAction,
@@ -226,15 +223,32 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
     }
   };
 
-  const handleBatchCommand = async (action: 'display_clone' | 'restart' | 'shutdown') => {
-    const targets = Array.from(selectedHosts);
-    if (targets.length === 0) return;
+  const selectedOnlineHosts = useMemo(() => {
+    return devices
+      .filter(d => selectedHosts.has(d.hostname.toUpperCase()) && Boolean(d.stivieInstalled) && isDeviceOnline(d))
+      .map(d => d.hostname.toUpperCase());
+  }, [devices, selectedHosts, isDeviceOnline]);
+
+  const handleBatchCommand = async (action: 'display_clone' | 'restart' | 'shutdown' | 'update_stivie') => {
+    const targets = action === 'update_stivie' ? selectedOnlineHosts : Array.from(selectedHosts);
+    if (targets.length === 0) {
+      if (action === 'update_stivie') {
+        onNotify('Ninguna de las PC seleccionadas está encendida para actualizar STIVIE.');
+      }
+      return;
+    }
     setBusyAction(action);
     setConfirmPower(null);
     try {
       await api.triggerRemoteActionBatch(targets, action);
-      const label = action === 'display_clone' ? 'Duplicar pantalla' : action === 'restart' ? 'Reinicio' : 'Apagado';
-      onNotify(`Comando "${label}" enviado a ${targets.length} equipo(s) simultáneamente.`);
+      const label = action === 'display_clone'
+        ? 'Duplicar pantalla'
+        : action === 'restart'
+          ? 'Reinicio'
+          : action === 'update_stivie'
+            ? 'Actualizar STIVIE'
+            : 'Apagado';
+      onNotify(`Comando "${label}" enviado a ${targets.length} equipo(s)${action === 'update_stivie' ? ' encendido(s)' : ' simultáneamente'}.`);
     } catch (err: any) {
       onNotify(err?.message || 'Error enviando comando masivo');
     } finally {
@@ -432,26 +446,6 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             {liveMonitor ? <Eye size={14} /> : <EyeOff size={14} />}
             <span>{liveMonitor ? 'Vista en Vivo: ON' : 'Vista en Vivo: OFF'}</span>
           </button>
-
-          {onOpenInstaller && (
-            <button
-              type="button"
-              onClick={onOpenInstaller}
-              className="btn-flat"
-              style={{
-                fontSize: '0.73rem',
-                fontWeight: 700,
-                padding: '6px 10px',
-                borderRadius: '8px',
-                borderColor: 'rgba(253, 186, 48, 0.4)',
-                color: 'var(--accent-primary)'
-              }}
-              title="Descargar instalador STIVIE o copiar comando PowerShell"
-            >
-              <Download size={14} />
-              <span>Instalar STIVIE</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -528,6 +522,30 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             >
               <Power size={14} />
               <span>Apagar</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busyAction !== null || selectedOnlineHosts.length === 0}
+              onClick={() => handleBatchCommand('update_stivie')}
+              className="btn-flat"
+              style={{
+                padding: '6px 11px',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                borderRadius: '8px',
+                borderColor: selectedOnlineHosts.length > 0 ? 'rgba(253, 186, 48, 0.45)' : 'var(--border-acrylic)',
+                color: selectedOnlineHosts.length > 0 ? 'var(--accent-primary)' : 'var(--text-muted)',
+                opacity: selectedOnlineHosts.length > 0 ? 1 : 0.55
+              }}
+              title={
+                selectedOnlineHosts.length > 0
+                  ? `Actualizar STIVIE en ${selectedOnlineHosts.length} equipo(s) encendido(s)`
+                  : 'Ninguno de los equipos seleccionados está encendido'
+              }
+            >
+              <RefreshCw size={14} className={busyAction === 'update_stivie' ? 'spin-fast' : ''} />
+              <span>Actualizar STIVIE ({selectedOnlineHosts.length})</span>
             </button>
 
             <button
@@ -642,20 +660,12 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               ? 'Prueba con otro nombre, usuario o dirección IP.'
               : 'Instala STIVIE en cualquier PC cliente o muestra todo el inventario para vincular equipos existentes.'}
           </div>
-          {!searchQuery.trim() && (
+          {!searchQuery.trim() && onChangeFilterMode && remoteFilterMode === 'stivie_only' && (
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
-              {onOpenInstaller && (
-                <button type="button" onClick={onOpenInstaller} className="btn-flat btn-primary" style={{ fontSize: '0.76rem', padding: '7px 14px' }}>
-                  <Download size={14} />
-                  <span>Instalar STIVIE</span>
-                </button>
-              )}
-              {onChangeFilterMode && remoteFilterMode === 'stivie_only' && (
-                <button type="button" onClick={() => onChangeFilterMode('all')} className="btn-flat" style={{ fontSize: '0.76rem', padding: '7px 14px' }}>
-                  <Monitor size={14} />
-                  <span>Ver Todo el Inventario ({allCount ?? devices.length})</span>
-                </button>
-              )}
+              <button type="button" onClick={() => onChangeFilterMode('all')} className="btn-flat" style={{ fontSize: '0.76rem', padding: '7px 14px' }}>
+                <Monitor size={14} />
+                <span>Ver Todo el Inventario ({allCount ?? devices.length})</span>
+              </button>
             </div>
           )}
         </div>

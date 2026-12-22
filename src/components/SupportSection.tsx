@@ -11,14 +11,10 @@ import {
   RefreshCw,
   Search,
   FileSpreadsheet,
-  Download,
-  Copy,
-  Check,
-  X,
-  Terminal
+  X
 } from 'lucide-react';
 import type { SupportTicket, StivieKnowledge, Device } from '../types';
-import { api, API_BASE, CLOUD_DEFAULT_URL, getServerClockOffsetMs } from '../services/api';
+import { api, getServerClockOffsetMs } from '../services/api';
 import { CompactReportCard } from './CompactReportCard';
 import { scrollElementIntoView } from '../utils/autoScroll';
 import { CustomSelect, type SelectOption } from './CustomSelect';
@@ -92,8 +88,8 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
   onRefresh,
   onSelectDevice,
   onSwitchToAudit: _onSwitchToAudit,
-  serverInfo,
-  effectiveServerUrl,
+  serverInfo: _serverInfo,
+  effectiveServerUrl: _effectiveServerUrl,
   initialSubTab,
   onSubTabChange,
   targetTicketId,
@@ -189,54 +185,6 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
     };
   }, []);
 
-  // Copia y resolución de IP LAN real para PowerShell en estaciones remotas
-  const [copiedRemoteCmd, setCopiedRemoteCmd] = useState(false);
-  const [localServerInfo, setLocalServerInfo] = useState<{
-    primaryIp?: string;
-    primaryUrl?: string;
-    ips?: Array<{ address: string; name: string }>;
-    hostname?: string;
-    isCloud?: boolean;
-  } | null>(serverInfo || null);
-
-  useEffect(() => {
-    if (serverInfo) {
-      setLocalServerInfo(serverInfo);
-    } else {
-      api.getServerInfo().then(setLocalServerInfo).catch(() => { });
-    }
-  }, [serverInfo]);
-
-  const effectiveLanUrl = useMemo(() => {
-    if (effectiveServerUrl && !effectiveServerUrl.includes('localhost') && !effectiveServerUrl.includes('127.0.0.1')) {
-      return effectiveServerUrl.replace(/\/+$/, '');
-    }
-    const info = serverInfo || localServerInfo;
-    if (info?.primaryUrl && !info.primaryUrl.includes('localhost') && !info.primaryUrl.includes('127.0.0.1')) {
-      return info.primaryUrl.replace(/\/+$/, '');
-    }
-    if (typeof window !== 'undefined') {
-      if (window.location.protocol === 'https:' || window.location.hostname.endsWith('.pages.dev')) {
-        return window.location.origin;
-      }
-      if (info?.primaryIp && info.primaryIp !== '127.0.0.1' && !info.isCloud) {
-        return `http://${info.primaryIp}:3001`;
-      }
-      if (window.location.hostname && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-        return API_BASE;
-      }
-    }
-    return API_BASE || CLOUD_DEFAULT_URL;
-  }, [effectiveServerUrl, serverInfo, localServerInfo]);
-
-  const remotePowerShellCmd = `irm ${effectiveLanUrl}/api/agent/run | iex`;
-
-  const copyRemoteCmd = () => {
-    navigator.clipboard.writeText(remotePowerShellCmd);
-    setCopiedRemoteCmd(true);
-    setTimeout(() => setCopiedRemoteCmd(false), 2000);
-  };
-
   // New ticket creation form state (manual ticket from Support TI panel)
   const [isCreatingTicket, setIsCreatingTicket] = useState(false);
   const [isClosingTicketModal, setIsClosingTicketModal] = useState(false);
@@ -291,7 +239,6 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
     );
   }, [devices, remoteFilterMode]);
   const [remoteSearch, setRemoteSearch] = useState('');
-  const [showStivieInstallerModal, setShowStivieInstallerModal] = useState(false);
   const [remoteLoading, setRemoteLoading] = useState<string | null>(null);
   const [rankingMode, setRankingMode] = useState<'hostname' | 'user'>('hostname');
   const [reconnectNotice, setReconnectNotice] = useState<{ hostname: string; at: number } | null>(null);
@@ -1746,7 +1693,6 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
               onChangeFilterMode={setRemoteFilterMode}
               stivieCount={stivieDevicesCount}
               allCount={allInteractiveCount}
-              onOpenInstaller={() => setShowStivieInstallerModal(true)}
               onSelectDeviceDetails={onSelectDevice}
               onCheckConnection={handleCheckConnection}
               onRemoteAction={(dev, act) => handleExecuteRemoteAction(dev, act)}
@@ -1754,66 +1700,6 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
               checkingConnection={checkingConnection}
               remoteLoading={remoteLoading}
             />
-
-            {showStivieInstallerModal && createPortal(
-              <div
-                className="modal-backdrop-acrylic"
-                style={{ zIndex: 10050, padding: '16px' }}
-                onClick={() => setShowStivieInstallerModal(false)}
-              >
-                <div
-                  className="modal-window-acrylic"
-                  style={{ width: '100%', maxWidth: '560px', padding: '22px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}
-                  onClick={e => e.stopPropagation()}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{ width: '34px', height: '34px', borderRadius: '9px', background: 'rgba(56, 189, 248, 0.14)', color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Download size={18} />
-                      </div>
-                      <div>
-                        <h4 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-primary)' }}>Instalar STIVIE en Equipo Cliente</h4>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Conecta cualquier PC al Mosaico en tiempo real</span>
-                      </div>
-                    </div>
-                    <button type="button" onClick={() => setShowStivieInstallerModal(false)} className="modal-close-btn" aria-label="Cerrar">
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  <div style={{ padding: '12px 14px', borderRadius: '10px', background: 'var(--bg-canvas-subtle)', border: '1px solid var(--border-acrylic)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      <Terminal size={13} />
-                      <span>Opción 1: Comando Directo en PowerShell</span>
-                    </div>
-                    <code style={{ fontFamily: 'Consolas, monospace', fontSize: '0.8rem', color: 'var(--text-primary)', wordBreak: 'break-all' }}>
-                      {remotePowerShellCmd}
-                    </code>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '0.69rem', color: 'var(--text-muted)' }}>Servidor: {effectiveLanUrl}</span>
-                      <button type="button" onClick={copyRemoteCmd} className="btn-flat" style={{ fontSize: '0.74rem', padding: '5px 11px' }}>
-                        {copiedRemoteCmd ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
-                        <span>{copiedRemoteCmd ? '¡Copiado!' : 'Copiar Comando'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Opción 2: Descargar instalador automático (.bat)</span>
-                    <a
-                      href={api.getStivieInstallerUrl(effectiveLanUrl)}
-                      download="stivie-installer.bat"
-                      className="btn-flat btn-primary"
-                      style={{ fontSize: '0.76rem', padding: '7px 14px', textDecoration: 'none', fontWeight: 700 }}
-                    >
-                      <Download size={14} />
-                      <span>Descargar stivie-installer.bat</span>
-                    </a>
-                  </div>
-                </div>
-              </div>,
-              document.body
-            )}
           </div>
         )}
       </div>

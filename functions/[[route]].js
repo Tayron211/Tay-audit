@@ -2283,7 +2283,7 @@ exit /b 0
       const body = await request.json();
       const hostnames = Array.isArray(body?.hostnames) ? body.hostnames : [];
       const action = String(body?.action || '').trim();
-      const allowed = ['display_clone', 'restart', 'shutdown'];
+      const allowed = ['display_clone', 'restart', 'shutdown', 'update_stivie'];
       if (!allowed.includes(action)) return jsonResponse({ error: 'Acción no permitida' }, 400);
       if (hostnames.length === 0) return jsonResponse({ error: 'Selecciona al menos un equipo' }, 400);
       const now = new Date().toISOString();
