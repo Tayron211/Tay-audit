@@ -472,65 +472,75 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setMultiSelectMode(prev => {
-                const next = !prev;
-                if (!next) setSelectedHosts(new Set());
-                return next;
-              });
-            }}
-            className="btn-flat"
-            style={{
-              fontSize: '0.73rem',
-              fontWeight: multiSelectMode ? 800 : 600,
-              padding: '6px 10px',
-              borderRadius: '8px',
-              backgroundColor: multiSelectMode ? 'rgba(253, 186, 48, 0.16)' : undefined,
-              borderColor: multiSelectMode ? 'var(--accent-primary)' : undefined,
-              color: multiSelectMode ? 'var(--accent-primary)' : undefined,
-              transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
-            }}
-          >
-            <CheckSquare size={14} />
-            <span>{multiSelectMode ? 'Salir Selección' : 'Selección Múltiple'}</span>
-          </button>
-
-          {multiSelectMode && (
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '3px',
+            background: 'var(--bg-canvas-subtle)',
+            padding: '3px',
+            borderRadius: '9px',
+            border: '1px solid var(--border-acrylic)'
+          }}>
             <button
               type="button"
-              onClick={toggleSelectAllVisible}
-              className="btn-flat"
-              style={{
-                fontSize: '0.73rem',
-                padding: '6px 10px',
-                borderRadius: '8px',
-                animation: 'veyonBarIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+              onClick={() => {
+                setMultiSelectMode(prev => {
+                  const next = !prev;
+                  if (!next) setSelectedHosts(new Set());
+                  return next;
+                });
               }}
+              className={`nav-tab-btn ${multiSelectMode ? 'nav-tab-active' : ''}`}
+              style={{
+                fontSize: '0.72rem',
+                padding: '4px 9px',
+                borderRadius: '6px',
+                transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
+              }}
+              title={multiSelectMode ? 'Salir de selección múltiple' : 'Activar selección múltiple'}
             >
-              <CheckSquare size={14} />
-              <span>{visibleDevices.length > 0 && visibleDevices.every(d => selectedHosts.has(d.hostname.toUpperCase())) ? 'Desmarcar' : 'Seleccionar Todos'}</span>
+              <CheckSquare size={13} />
+              <span>{multiSelectMode ? 'Listo' : 'Múltiple'}</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => setLiveMonitor(prev => !prev)}
-            className="btn-flat"
-            style={{
-              fontSize: '0.74rem',
-              fontWeight: 800,
-              padding: '6px 12px',
-              borderRadius: '8px',
-              backgroundColor: liveMonitor ? 'rgba(16, 185, 129, 0.18)' : 'var(--bg-canvas-subtle)',
-              borderColor: liveMonitor ? '#10b981' : 'var(--border-acrylic)',
-              color: liveMonitor ? '#10b981' : 'var(--text-primary)'
-            }}
-          >
-            {liveMonitor ? <Eye size={14} /> : <EyeOff size={14} />}
-            <span>{liveMonitor ? 'Vista en Vivo: ON' : 'Vista en Vivo: OFF'}</span>
-          </button>
+            {multiSelectMode && (
+              <button
+                type="button"
+                onClick={toggleSelectAllVisible}
+                className="nav-tab-btn"
+                style={{
+                  fontSize: '0.72rem',
+                  padding: '4px 8px',
+                  borderRadius: '6px',
+                  animation: 'veyonQuickFade 0.18s ease forwards'
+                }}
+                title="Marcar o desmarcar todos los visibles"
+              >
+                <span>{visibleDevices.length > 0 && visibleDevices.every(d => selectedHosts.has(d.hostname.toUpperCase())) ? 'Ninguno' : 'Todos'}</span>
+              </button>
+            )}
+
+            <span style={{ width: '1px', height: '16px', backgroundColor: 'var(--border-acrylic)', margin: '0 2px' }} />
+
+            <button
+              type="button"
+              onClick={() => setLiveMonitor(prev => !prev)}
+              className="nav-tab-btn"
+              style={{
+                fontSize: '0.72rem',
+                fontWeight: liveMonitor ? 800 : 600,
+                padding: '4px 9px',
+                borderRadius: '6px',
+                backgroundColor: liveMonitor ? 'rgba(16, 185, 129, 0.16)' : 'transparent',
+                color: liveMonitor ? '#10b981' : 'var(--text-secondary)',
+                transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
+              }}
+              title={liveMonitor ? 'Pausar miniaturas en vivo' : 'Activar miniaturas en vivo'}
+            >
+              {liveMonitor ? <Eye size={13} /> : <EyeOff size={13} />}
+              <span>En vivo</span>
+            </button>
+          </div>
         </div>
       </div>
 
