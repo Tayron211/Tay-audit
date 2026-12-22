@@ -77,6 +77,16 @@ function resolveCloudServerHost(request, url) {
 }
 
 let schemaVerified = true;
+let monitorPrefsVerified = false;
+async function ensureMonitorPrefsTable(db) {
+  if (monitorPrefsVerified || !db) return;
+  try {
+    await db.prepare('CREATE TABLE IF NOT EXISTS monitor_prefs (hostname TEXT PRIMARY KEY, customName TEXT, categoryGroup TEXT, monitorUntil INTEGER DEFAULT 0, updatedAt TEXT);').run();
+    monitorPrefsVerified = true;
+  } catch (e) {
+    console.warn('ensureMonitorPrefsTable error:', e.message);
+  }
+}
 async function ensureSchema(db) {
   if (schemaVerified) return;
   await db.batch([
@@ -2212,6 +2222,7 @@ exit /b 0
       let monitorUntil = 0;
       try {
         if (db) {
+          await ensureMonitorPrefsTable(db);
           commands = await getAndClearAgentCommands(db, cleanHostname);
           const mPref = await db.prepare('SELECT monitorUntil FROM monitor_prefs WHERE hostname = ?').bind(cleanHostname).first();
           if (mPref && mPref.monitorUntil) monitorUntil = Number(mPref.monitorUntil) || 0;
@@ -2227,6 +2238,7 @@ exit /b 0
       const prefs = {};
       try {
         if (db) {
+          await ensureMonitorPrefsTable(db);
           const { results } = await db.prepare('SELECT hostname, customName, categoryGroup FROM monitor_prefs').all();
           for (const r of (results || [])) {
             prefs[r.hostname] = { customName: r.customName || '', categoryGroup: r.categoryGroup || '' };
@@ -2238,6 +2250,7 @@ exit /b 0
 
     // POST /api/monitor/prefs (Asignar nombre personalizado o categoría individual/múltiple)
     if (method === 'POST' && pathname === '/api/monitor/prefs') {
+      await ensureMonitorPrefsTable(db);
       const body = await request.json();
       const now = new Date().toISOString();
       if (Array.isArray(body?.hostnames) && body.hostnames.length > 0) {
@@ -2270,6 +2283,7 @@ exit /b 0
 
     // POST /api/monitor/watch (Activa miniaturas bajo demanda por 25s solo para los equipos visibles)
     if (method === 'POST' && pathname === '/api/monitor/watch') {
+      await ensureMonitorPrefsTable(db);
       const body = await request.json();
       const hostnames = Array.isArray(body?.hostnames) ? body.hostnames : [];
       const until = Date.now() + 25000;
