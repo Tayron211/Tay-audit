@@ -1,11 +1,12 @@
 import { registerPlugin } from '@capacitor/core';
 import { isNativeCapacitor } from '../services/api';
 
-export const APP_CURRENT_VERSION = '1.0.62';
-export const APP_CURRENT_BUILD = 63;
+export const APP_CURRENT_VERSION = '1.0.63';
+export const APP_CURRENT_BUILD = 64;
 
 export interface AppInstallerPluginInterface {
   getAppVersion(): Promise<{ version: string; build: number }>;
+  setScreenOrientation(options: { mode: 'landscape' | 'portrait' | 'auto' }): Promise<void>;
   canRequestPackageInstalls(): Promise<{ value: boolean }>;
   openInstallPermissionSettings(): Promise<void>;
   launchInstaller(): Promise<{ success: boolean }>;

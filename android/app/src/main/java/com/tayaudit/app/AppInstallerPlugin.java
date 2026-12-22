@@ -3,6 +3,7 @@ package com.tayaudit.app;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -53,6 +54,31 @@ public class AppInstallerPlugin extends Plugin {
         ret.put("version", versionName);
         ret.put("build", versionCode);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setScreenOrientation(PluginCall call) {
+        String mode = call.getString("mode", "auto");
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        int orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        if ("landscape".equalsIgnoreCase(mode)) {
+            orientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        } else if ("portrait".equalsIgnoreCase(mode)) {
+            orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        }
+        final int targetOrientation = orientation;
+        activity.runOnUiThread(() -> {
+            try {
+                activity.setRequestedOrientation(targetOrientation);
+            } catch (Exception e) {
+                Log.w(TAG, "No se pudo cambiar orientacion: " + e.getMessage());
+            }
+            call.resolve();
+        });
     }
 
     @PluginMethod

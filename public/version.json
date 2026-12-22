@@ -1,22 +1,22 @@
 {
-  "version": "1.0.62",
-  "versionCode": 63,
+  "version": "1.0.63",
+  "versionCode": 64,
   "releaseDate": "2026-12-22",
-  "notes": "Visor remoto integrado dentro de la app, miniaturas en vivo cada 2 segundos, login limpio y mejoras de interfaz móvil.",
+  "notes": "Modo horizontal forzado en pantalla completa de la ruleta remota, miniaturas en vivo activas al abrir la app y barra móvil reordenada.",
   "features": [
     {
-      "title": "Asistencia remota dentro de la app",
-      "desc": "Al conectarte a un equipo ya no te saca al navegador externo: la pantalla remota se abre dentro de TayAudit con botones superiores adaptados al teléfono."
+      "title": "Pantalla completa horizontal forzada",
+      "desc": "Al pulsar Pantalla Completa en la ruleta de asistencia remota, la app rota automáticamente a modo horizontal incluso si la rotación automática del teléfono está desactivada."
     },
     {
-      "title": "Miniaturas en vivo cada 2 segundos",
-      "desc": "La vista En vivo en Mosaico ahora muestra y actualiza las pantallas de los equipos cada 2 segundos."
+      "title": "Miniaturas en vivo desde el inicio",
+      "desc": "Al abrir la app en Mosaico, la transmisión de miniaturas en vivo inicia activada automáticamente cada 2 segundos."
     },
     {
-      "title": "Login limpio y controles alineados",
-      "desc": "El campo de usuario inicia siempre en blanco y los botones Múltiple | En vivo quedan alineados a la derecha en móviles."
+      "title": "Barra móvil optimizada",
+      "desc": "Escanear al lado izquierdo y Asistencia TI al lado derecho del botón central."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.62",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.63",
   "forceUpdate": true
 }

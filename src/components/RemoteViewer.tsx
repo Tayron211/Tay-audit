@@ -18,6 +18,7 @@ import {
   ArrowLeft
 } from 'lucide-react';
 import { api } from '../services/api';
+import { AppInstaller } from '../utils/appUpdateChecker';
 import { UpnBrandLogo } from './Navbar';
 import { AnyDeskRadialMenu } from './AnyDeskRadialMenu';
 
@@ -1073,21 +1074,42 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId, onClose }
     }
   };
 
+  useEffect(() => {
+    return () => {
+      try {
+        AppInstaller?.setScreenOrientation?.({ mode: 'auto' }).catch(() => {});
+        (screen.orientation as any)?.unlock?.();
+      } catch {}
+    };
+  }, []);
+
   const toggleFullscreen = () => {
     const el = containerRef.current;
-    if (!el) return;
-    if (!document.fullscreenElement) {
-      el.requestFullscreen?.().then(() => {
-        setIsFullscreen(true);
-        // En móviles intentamos aprovechar el modo horizontal (si el navegador lo permite)
-        if (isTouchDevice) {
-          try {
-            (screen.orientation as any)?.lock?.('landscape').catch?.(() => {});
-          } catch {}
-        }
-      }).catch(() => {});
+    const isNative = typeof window !== 'undefined' && Boolean((window as any)?.Capacitor?.isNativePlatform?.());
+    if (!isFullscreen && !document.fullscreenElement) {
+      setIsFullscreen(true);
+      if (isTouchDevice || isNative) {
+        try {
+          AppInstaller?.setScreenOrientation?.({ mode: 'landscape' }).catch?.(() => {});
+        } catch {}
+        try {
+          (screen.orientation as any)?.lock?.('landscape').catch?.(() => {});
+        } catch {}
+      }
+      if (el?.requestFullscreen) {
+        el.requestFullscreen().catch(() => {});
+      }
     } else {
-      document.exitFullscreen?.().then(() => setIsFullscreen(false)).catch(() => {});
+      setIsFullscreen(false);
+      try {
+        AppInstaller?.setScreenOrientation?.({ mode: 'auto' }).catch?.(() => {});
+      } catch {}
+      try {
+        (screen.orientation as any)?.unlock?.();
+      } catch {}
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      }
     }
   };
 
