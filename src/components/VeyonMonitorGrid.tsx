@@ -381,7 +381,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), filter 0.18s ease, box-shadow 0.18s ease !important;
         }
         .veyon-quick-btn:hover {
-          transform: translateY(-3px) scale(1.08) !important;
+          transform: translateY(-2px) !important;
           filter: brightness(1.18);
           box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
         }
