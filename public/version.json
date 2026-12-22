@@ -1,18 +1,22 @@
 {
-  "version": "1.0.61",
-  "versionCode": 62,
-  "releaseDate": "2026-12-12",
-  "notes": "STIVIE anuncia la desconexión remota con frases ingeniosas durante unos segundos y luego se vuelve a esconder en el borde lateral.",
+  "version": "1.0.62",
+  "versionCode": 63,
+  "releaseDate": "2026-12-22",
+  "notes": "Visor remoto integrado dentro de la app, miniaturas en vivo cada 2 segundos, login limpio y mejoras de interfaz móvil.",
   "features": [
     {
-      "title": "Despedida con humor",
-      "desc": "Cuando el técnico finaliza la asistencia remota, STIVIE muestra una frase ingeniosa distinta (aleatoria) avisando que la pantalla volvió a ser privada."
+      "title": "Asistencia remota dentro de la app",
+      "desc": "Al conectarte a un equipo ya no te saca al navegador externo: la pantalla remota se abre dentro de TayAudit con botones superiores adaptados al teléfono."
     },
     {
-      "title": "Se esconde solo",
-      "desc": "El aviso permanece visible unos 6 segundos y después STIVIE se repliega automáticamente al lateral; si llega una nueva solicitud, el aviso se cancela para no taparla."
+      "title": "Miniaturas en vivo cada 2 segundos",
+      "desc": "La vista En vivo en Mosaico ahora muestra y actualiza las pantallas de los equipos cada 2 segundos."
+    },
+    {
+      "title": "Login limpio y controles alineados",
+      "desc": "El campo de usuario inicia siempre en blanco y los botones Múltiple | En vivo quedan alineados a la derecha en móviles."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.61",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.62",
   "forceUpdate": true
 }
