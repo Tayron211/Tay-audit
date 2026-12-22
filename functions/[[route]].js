@@ -1080,16 +1080,20 @@ function ensureCompleteAiResponse(text) {
   return trimmed + '\n\n¿Deseas que te asista con alguno de estos pasos o prefieres que genere un ticket para el equipo de soporte técnico?';
 }
 
-async function queryFreeAIReasoning(query, hostname, userName, deviceContext) {
+async function queryFreeAIReasoning(query, hostname, userName, deviceContext, learnedContext = []) {
   const userStr = userName || (deviceContext ? deviceContext.assignedUser : 'Compañero');
-  const systemPrompt = `Eres STIVIE, el Asistente de Operaciones Virtual para soporte técnico, sistemas y operaciones de Tay-Audit.
+  const learnedBlock = Array.isArray(learnedContext) && learnedContext.length > 0
+    ? `\nBase de conocimiento aprendida por Soporte TI (úsala como referencia prioritaria si coincide con la falla):\n${learnedContext.map((k, idx) => `${idx + 1}. [${k.category}] Caso: ${k.questionPattern} -> Solución verificada: ${k.solutionText}`).join('\n')}\n`
+    : '';
+  const systemPrompt = `Eres STIVIE, el Asistente de Operaciones Virtual para soporte técnico, sistemas y operaciones TI de UPN / Tay-Audit.
 Estás asistiendo a ${userStr}.
 Instrucciones estrictas de respuesta:
 1. Responde SIEMPRE en español, con un tono profesional, claro, directo y empático.
 2. SÉ MUY CONCISO Y ESTRUCTURADO: Limita tu respuesta a un MÁXIMO de 3 pasos cortos, prácticos y numerados (menos de 90 palabras en total). No des explicaciones teóricas largas ni introducciones extensas.
 3. Si aplica para Windows, proporciona comandos exactos de PowerShell o CMD (ej: Restart-Service Spooler, DisplaySwitch.exe /clone, ipconfig /flushdns, sfc /scannow).
 4. No menciones características de hardware (RAM, CPU, IP, etc.) a menos que el usuario las consulte explícitamente.
-5. REGLA FUNDAMENTAL DE CIERRE: Termina SIEMPRE con una oración o pregunta de cierre final completa (ej: "¿Deseas que te ayude con alguno de estos pasos o abrimos un ticket técnico?"). JAMÁS dejes oraciones, listas o palabras a medias.`;
+5. ALCANCE ESTRICTO DE SOPORTE TI: Solo respondes consultas técnicas de cómputo, software, redes, impresoras, proyectores/pantallas, periféricos o sistemas institucionales. Si la consulta NO pertenece a TI o es texto sin sentido/broma (ej. aire acondicionado, puertas, chistes, palabras al azar), NO inventes soluciones ni sigas la broma: responde amablemente en 1 frase que solo puedes ayudar con soporte técnico y sistemas TI.
+6. REGLA FUNDAMENTAL DE CIERRE: Termina SIEMPRE con una oración o pregunta de cierre final completa (ej: "¿Deseas que te ayude con alguno de estos pasos o abrimos un ticket técnico?"). JAMÁS dejes oraciones, listas o palabras a medias.${learnedBlock}`;
 
   const fullPrompt = `${systemPrompt}\n\nConsulta de ${userStr}: ${query}`;
   let candidateResponse = null;
@@ -2582,7 +2586,24 @@ exit /b 0
         });
       }
 
-      const aiResult = await queryFreeAIReasoning(query, hostname, userName, deviceContext);
+      // Buscar conocimiento aprendido real (excluyendo chats libres antiguos) para inyectarlo en Llama
+      const { results: allKnowledge } = await db.prepare("SELECT * FROM stivie_knowledge WHERE COALESCE(learnedFrom, '') NOT LIKE 'ia_%' ORDER BY helpfulCount DESC").all();
+      const scoredKnowledge = [];
+      for (const item of (allKnowledge || [])) {
+        let score = 0;
+        const keywords = (item.triggerKeywords || '').toLowerCase().split(',');
+        const pattern = (item.questionPattern || '').toLowerCase();
+        for (const word of queryWords) {
+          if (keywords.some(k => k.trim() === word)) score += 3;
+          if (pattern.includes(word)) score += 2;
+          if ((item.category || '').toLowerCase() === word) score += 1;
+        }
+        if (score >= 2) scoredKnowledge.push({ item, score });
+      }
+      scoredKnowledge.sort((a, b) => b.score - a.score);
+      const learnedContext = scoredKnowledge.slice(0, 3).map(s => s.item);
+
+      const aiResult = await queryFreeAIReasoning(query, hostname, userName, deviceContext, learnedContext);
       if (aiResult && aiResult.text) {
         let actionType = 'open_ticket_form';
         let actionLabel = '📋 Notificar a Técnico de Soporte TI';
@@ -2593,36 +2614,19 @@ exit /b 0
         } else if (qLower.includes('dns') || qLower.includes('ping') || (qLower.includes('internet') && qLower.includes('lento'))) {
           actionType = 'flush_dns'; actionLabel = '⚡ Limpiar Caché DNS de Windows';
         }
-        try {
-          await db.prepare(`
-            INSERT INTO stivie_knowledge (id, triggerKeywords, category, questionPattern, solutionText, actionType, helpfulCount, learnedFrom, createdAt, updatedAt)
-            VALUES (?, ?, 'IA Razonamiento Libre', ?, ?, ?, 1, ?, ?, ?)
-          `).bind(`k-ai-${shortUuid()}`, queryWords.slice(0, 8).join(','), query, aiResult.text, actionType, `ia_${aiResult.model}`, now, now).run();
-        } catch { }
 
         return jsonResponse({
           answer: aiResult.text, reply: aiResult.text, actionType, actionLabel,
           action: { type: actionType, label: actionLabel },
-          matchedCategory: 'IA Razonamiento Libre', knowledgeId: null, learned: true, model: aiResult.model
+          matchedCategory: learnedContext.length > 0 ? learnedContext[0].category : 'Soporte TI (IA)',
+          knowledgeId: learnedContext.length > 0 ? learnedContext[0].id : null,
+          learned: learnedContext.length > 0,
+          model: aiResult.model
         });
       }
 
-      const { results: allKnowledge } = await db.prepare('SELECT * FROM stivie_knowledge ORDER BY helpfulCount DESC').all();
-      let bestMatch = null;
-      let highestScore = 0;
-      for (const item of (allKnowledge || [])) {
-        let score = 0;
-        const keywords = (item.triggerKeywords || '').toLowerCase().split(',');
-        const pattern = (item.questionPattern || '').toLowerCase();
-        for (const word of queryWords) {
-          if (keywords.some(k => k.trim() === word)) score += 3;
-          if (pattern.includes(word)) score += 2;
-          if ((item.category || '').toLowerCase() === word) score += 1;
-        }
-        if (score > highestScore) { highestScore = score; bestMatch = item; }
-      }
-
-      if (bestMatch && highestScore >= 3) {
+      const bestMatch = scoredKnowledge.length > 0 && scoredKnowledge[0].score >= 3 ? scoredKnowledge[0].item : null;
+      if (bestMatch) {
         const actionObj = bestMatch.actionType && bestMatch.actionType !== 'none'
           ? { type: bestMatch.actionType, label: bestMatch.actionLabel || 'Ejecutar Solución' } : undefined;
         return jsonResponse({

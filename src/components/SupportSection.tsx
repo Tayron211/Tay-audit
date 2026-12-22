@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   LayoutDashboard,
   Ticket,
-  Brain,
   CheckCircle2,
   AlertTriangle,
   Monitor,
@@ -13,7 +12,6 @@ import {
   ScreenShare,
   ExternalLink,
   RefreshCw,
-  ThumbsUp,
   Power,
   RotateCw,
   Search,
@@ -30,7 +28,6 @@ import {
 import type { SupportTicket, StivieKnowledge, Device } from '../types';
 import { api, API_BASE, CLOUD_DEFAULT_URL, getServerClockOffsetMs } from '../services/api';
 import { CompactReportCard } from './CompactReportCard';
-import { OverlayCard } from './OverlayCard';
 import { scrollElementIntoView } from '../utils/autoScroll';
 import { CustomSelect, type SelectOption } from './CustomSelect';
 import { Pagination } from './Pagination';
@@ -61,18 +58,6 @@ const TICKET_URGENCY_OPTIONS: SelectOption<'baja' | 'media' | 'alta' | 'critica'
   { value: 'critica', label: 'Crítica', dotColor: 'var(--accent-rose)' }
 ];
 
-const RULE_CATEGORY_OPTIONS: SelectOption[] = [
-  { value: 'Pantalla', label: 'Pantalla & Duplicado' },
-  { value: 'Red', label: 'Red & Conectividad' },
-  { value: 'Rendimiento', label: 'Rendimiento & RAM' },
-  { value: 'Impresión', label: 'Impresión' },
-  { value: 'Software', label: 'Software & Licencias' },
-  { value: 'General', label: 'General' }
-];
-
-/** Alto fijo de cada tarjeta colapsada de la Base STIVIE (grilla simétrica). */
-const KNOWLEDGE_CARD_HEIGHT = 214;
-
 interface SupportSectionProps {
   tickets: SupportTicket[];
   knowledgeList: StivieKnowledge[];
@@ -95,7 +80,7 @@ interface SupportSectionProps {
   ticketsNavTrigger?: number;
 }
 
-export const VALID_SUBTABS = ['tickets', 'remote', 'knowledge', 'dashboard'] as const;
+export const VALID_SUBTABS = ['tickets', 'remote', 'dashboard'] as const;
 export type SupportSubTab = typeof VALID_SUBTABS[number];
 
 export const getInitialSupportSubTab = (): SupportSubTab => {
@@ -109,7 +94,7 @@ export const getInitialSupportSubTab = (): SupportSubTab => {
 
 export const SupportSection: React.FC<SupportSectionProps> = ({
   tickets,
-  knowledgeList,
+  knowledgeList: _knowledgeList,
   devices,
   onRefresh,
   onSelectDevice,
@@ -323,19 +308,9 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
 
   // Compact card inline expansion state (avoiding modal windows!)
   const [expandedTicketIds, setExpandedTicketIds] = useState<Set<string>>(new Set());
-  const [expandedKnowledgeIds, setExpandedKnowledgeIds] = useState<Set<string>>(new Set());
 
   const toggleExpandTicket = (id: string) => {
     setExpandedTicketIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleExpandKnowledge = (id: string) => {
-    setExpandedKnowledgeIds(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -374,29 +349,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
     }
   }, [targetTicketId, onClearTargetTicket]);
 
-  // New rule teach form state
-  const [isTeaching, setIsTeaching] = useState(false);
-  const [isClosingTeachModal, setIsClosingTeachModal] = useState(false);
-
-  const closeTeachingModal = () => {
-    if (isClosingTeachModal || !isTeaching) return;
-    setIsClosingTeachModal(true);
-    setTimeout(() => {
-      setIsClosingTeachModal(false);
-      setIsTeaching(false);
-    }, 200);
-  };
-  const [newRule, setNewRule] = useState({
-    triggerKeywords: '',
-    category: 'General',
-    questionPattern: '',
-    solutionText: '',
-    actionType: 'none',
-    actionLabel: ''
-  });
-
   const createTicketFormRef = useRef<HTMLDivElement>(null);
-  const teachFormRef = useRef<HTMLFormElement>(null);
 
   // Auto-scroll cuando se despliega el formulario de crear ticket
   useEffect(() => {
@@ -404,13 +357,6 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
       scrollElementIntoView(createTicketFormRef.current, { delay: 60 });
     }
   }, [isCreatingTicket]);
-
-  // Auto-scroll cuando se despliega el formulario para enseñar regla a STIVIE
-  useEffect(() => {
-    if (isTeaching && teachFormRef.current) {
-      scrollElementIntoView(teachFormRef.current, { delay: 60 });
-    }
-  }, [isTeaching]);
 
   const [supportSelectedDay, setSupportSelectedDay] = useState<string | null>(null);
 
@@ -784,36 +730,6 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
     }
   };
 
-  const handleTeachRule = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await api.teachStivie(newRule);
-      setActionFeedback('Solución guardada en STIVIE');
-      closeTeachingModal();
-      setNewRule({
-        triggerKeywords: '',
-        category: 'General',
-        questionPattern: '',
-        solutionText: '',
-        actionType: 'none',
-        actionLabel: ''
-      });
-      onRefresh();
-    } catch {
-      setActionFeedback('Error al guardar solución');
-    }
-  };
-
-  const handleVoteKnowledge = async (id: string) => {
-    try {
-      await api.stivieFeedback(id, true);
-      setActionFeedback('Voto registrado');
-      onRefresh();
-    } catch {
-      // ignore
-    }
-  };
-
   // Create a new support ticket from the IT Support panel (manual creation)
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -948,17 +864,6 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
 
           <button
             type="button"
-            onClick={() => selectSupportSubTab('knowledge')}
-            className={`nav-tab-btn ${supportSubTab === 'knowledge' ? 'nav-tab-active' : ''}`}
-            style={{ fontSize: '0.74rem', padding: '5px 10px', flexShrink: 0, whiteSpace: 'nowrap', justifyContent: 'center', borderRadius: '6px' }}
-          >
-            <Brain size={13} style={{ flexShrink: 0 }} />
-            <span className="support-tab-desktop-text">Base STIVIE ({knowledgeList.length})</span>
-            <span className="support-tab-mobile-text">STIVIE ({knowledgeList.length})</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => selectSupportSubTab('dashboard')}
             className={`nav-tab-btn ${supportSubTab === 'dashboard' ? 'nav-tab-active' : ''}`}
             style={{ fontSize: '0.74rem', padding: '5px 10px', flexShrink: 0, whiteSpace: 'nowrap', justifyContent: 'center', borderRadius: '6px' }}
@@ -972,13 +877,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
         {/* Botón Registrar siempre a la derecha en Asistencia TI */}
         <button
           type="button"
-          onClick={() => {
-            if (supportSubTab === 'knowledge') {
-              setIsTeaching(true);
-            } else {
-              setIsCreatingTicket(true);
-            }
-          }}
+          onClick={() => setIsCreatingTicket(true)}
           className="btn-flat btn-primary audit-register-btn"
           style={{
             padding: '6px 13px',
@@ -991,7 +890,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
             boxShadow: '0 2px 8px var(--accent-glow)',
             flexShrink: 0
           }}
-          title={supportSubTab === 'knowledge' ? 'Registrar nueva solución en STIVIE' : 'Registrar un nuevo ticket de atención'}
+          title="Registrar un nuevo ticket de atención"
         >
           <Plus size={14} />
           <span>Registrar</span>
@@ -1094,10 +993,10 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
               <KpiMiniCard
                 label="Auto-STIVIE"
                 value={supportMetrics.stivieResolved}
-                subLabel={`${knowledgeList.length} reglas activas`}
+                subLabel="Asistencia automática"
                 accentColor="#a855f7"
                 progress={supportMetrics.total > 0 ? Math.min(100, Math.round((supportMetrics.stivieResolved / supportMetrics.total) * 100)) : 0}
-                onClick={() => selectSupportSubTab('knowledge')}
+                onClick={() => selectSupportSubTab('tickets')}
                 delayMs={180}
               />
               <KpiMiniCard
@@ -2620,419 +2519,6 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                 </div>
               </div>
             ) : null}
-          </div>
-        )}
-
-        {/* VIEW 3: STIVIE KNOWLEDGE BASE & ACTIVE AI LEARNING */}
-        {displayedSubTab === 'knowledge' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-
-            {/* Header Base de Conocimiento */}
-            <div className="acrylic-panel" style={{
-              padding: '16px 20px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '12px'
-            }}>
-              <div>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-                  Base de Conocimiento y Aprendizaje Autónomo de STIVIE
-                </h3>
-                <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
-                  STIVIE se alimenta de los tickets resueltos por el equipo de TI y responde autónomamente en las terminales
-                </p>
-              </div>
-            </div>
-
-            {/* MODAL WINDOW: ENSEÑAR NUEVA SOLUCION A STIVIE */}
-            {(isTeaching || isClosingTeachModal) && typeof document !== 'undefined' && createPortal(
-              <div
-                className={`modal-backdrop-acrylic ${isClosingTeachModal ? 'closing' : ''}`}
-                style={{ zIndex: 10000, padding: '16px' }}
-              >
-                <div
-                  className={`modal-window-acrylic ${isClosingTeachModal ? 'closing' : ''}`}
-                  style={{
-                    width: '100%',
-                    maxWidth: '680px',
-                    maxHeight: '92vh',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    overflow: 'hidden',
-                    borderRadius: '20px'
-                  }}
-                >
-                  {/* Header Fijo */}
-                  <div
-                    className="modal-header-acrylic"
-                    style={{
-                      padding: '16px 20px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexShrink: 0
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <div style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '10px',
-                        background: 'var(--accent-primary)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'var(--accent-contrast, #000000)',
-                        flexShrink: 0
-                      }}>
-                        <Brain size={20} />
-                      </div>
-                      <div>
-                        <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-                          Entrenar Nuevo Conocimiento en STIVIE
-                        </h3>
-                        <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: '2px 0 0 0' }}>
-                          Alimenta la base de soluciones autónomas para terminales corporativas.
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={closeTeachingModal}
-                      aria-label="Cerrar ventana"
-                      title="Cerrar ventana"
-                      className="modal-close-btn"
-                    >
-                      <X size={18} strokeWidth={2.4} />
-                    </button>
-                  </div>
-
-                  {/* Formulario que contiene cuerpo scrollable y pie fijo */}
-                  <form ref={teachFormRef} onSubmit={handleTeachRule} style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    flex: 1,
-                    minHeight: 0,
-                    overflow: 'hidden'
-                  }}>
-                    {/* Cuerpo Scrollable con Inercia Táctil */}
-                    <div
-                      className="modal-body-scrollable"
-                      style={{
-                        padding: '18px 20px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '14px',
-                        flex: 1,
-                        overflowY: 'auto'
-                      }}
-                    >
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
-                        <div>
-                          <label className="form-label">Palabras Clave Desencadenantes (separadas por comas) *</label>
-                          <input
-                            type="text"
-                            required
-                            placeholder="ej: vpn, conectar, credenciales, token"
-                            value={newRule.triggerKeywords}
-                            onChange={(e) => setNewRule({ ...newRule, triggerKeywords: e.target.value })}
-                            className="form-input"
-                            style={{ width: '100%', height: '38px' }}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="form-label">Categoría</label>
-                          <CustomSelect
-                            value={newRule.category}
-                            onChange={(val) => setNewRule({ ...newRule, category: val })}
-                            options={RULE_CATEGORY_OPTIONS}
-                          />
-                        </div>
-
-                        <div style={{ gridColumn: '1 / -1' }}>
-                          <label className="form-label">Patrón de Pregunta o Problema *</label>
-                          <input
-                            type="text"
-                            required
-                            placeholder="ej: Problemas con acceso a la red privada VPN"
-                            value={newRule.questionPattern}
-                            onChange={(e) => setNewRule({ ...newRule, questionPattern: e.target.value })}
-                            className="form-input"
-                            style={{ width: '100%', height: '38px' }}
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="form-label">Respuesta y Solución que dará STIVIE al usuario *</label>
-                        <textarea
-                          required
-                          placeholder="Redacta la explicación clara paso a paso que STIVIE presentará al usuario..."
-                          value={newRule.solutionText}
-                          onChange={(e) => setNewRule({ ...newRule, solutionText: e.target.value })}
-                          className="form-input"
-                          style={{ width: '100%', minHeight: '88px', resize: 'vertical' }}
-                        />
-                      </div>
-
-                    </div>
-
-                    {/* Pie Fijo Acrylic */}
-                    <div
-                      className="modal-footer-acrylic"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'flex-end',
-                        gap: '10px',
-                        padding: '12px 20px',
-                        flexShrink: 0
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={closeTeachingModal}
-                        className="btn-flat"
-                        style={{ padding: '8px 18px', fontSize: '0.80rem' }}
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        type="submit"
-                        className="btn-flat btn-primary"
-                        style={{ padding: '8px 20px', fontSize: '0.80rem', fontWeight: 700 }}
-                      >
-                        Guardar en Cerebro de STIVIE
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              </div>,
-              document.body
-            )}
-
-            {/* Knowledge Cards Grid */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
-              gap: '16px',
-              alignItems: 'start',
-              paddingBottom: knowledgeList.some(k => expandedKnowledgeIds.has(k.id)) ? '540px' : '90px'
-            }}>
-              {knowledgeList.map(rule => {
-                const isExpanded = expandedKnowledgeIds.has(rule.id);
-                const triggers = rule.triggerKeywords ? rule.triggerKeywords.split(',').map(kw => kw.trim()).filter(Boolean) : [];
-                return (
-                  <OverlayCard key={rule.id} isExpanded={isExpanded} collapsedHeight={KNOWLEDGE_CARD_HEIGHT}>
-                    {/* Header: Categoría + Votos + Expandir (siempre visible) */}
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '10px',
-                      padding: '12px 14px',
-                      borderBottom: '1px solid var(--border-acrylic)',
-                      cursor: 'pointer',
-                      transition: 'background 0.15s ease',
-                      userSelect: 'none',
-                      background: isExpanded ? 'rgba(139, 92, 246, 0.05)' : 'transparent'
-                    }}
-                      onClick={() => toggleExpandKnowledge(rule.id)}
-                      onMouseEnter={(e) => { if (!isExpanded) e.currentTarget.style.background = 'rgba(148, 163, 184, 0.08)'; }}
-                      onMouseLeave={(e) => { if (!isExpanded) e.currentTarget.style.background = 'transparent'; }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
-                        <span style={{
-                          fontSize: '0.65rem',
-                          fontWeight: 800,
-                          padding: '2px 8px',
-                          borderRadius: '4px',
-                          backgroundColor: 'rgba(139, 92, 246, 0.15)',
-                          color: 'var(--accent-primary)',
-                          flexShrink: 0,
-                          whiteSpace: 'nowrap'
-                        }}>
-                          {rule.category}
-                        </span>
-                        <span
-                          title={rule.learnedFrom}
-                          style={{
-                            fontSize: '0.65rem',
-                            color: 'var(--text-muted)',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            minWidth: 0
-                          }}
-                        >
-                          {rule.learnedFrom}
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleVoteKnowledge(rule.id);
-                          }}
-                          className="btn-flat"
-                          style={{
-                            padding: '4px 10px',
-                            fontSize: '0.7rem',
-                            gap: '5px',
-                            whiteSpace: 'nowrap',
-                            flexShrink: 0,
-                            display: 'inline-flex',
-                            alignItems: 'center'
-                          }}
-                          title="Votar solución como útil (+1 efectividad)"
-                        >
-                          <ThumbsUp size={11} color="#10b981" style={{ flexShrink: 0 }} />
-                          <span>{rule.helpfulCount} {rule.helpfulCount === 1 ? 'útil' : 'útiles'}</span>
-                        </button>
-                        <span style={{
-                          fontSize: '0.7rem',
-                          color: 'var(--text-muted)',
-                          transform: `rotate(${isExpanded ? 180 : 0}deg)`,
-                          transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-                          flexShrink: 0
-                        }}>
-                          ▾
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Contenido: resumen colapsado, completo al expandir (sin cortes) */}
-                    <div style={{
-                      padding: '14px 16px 18px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px',
-                      overflow: 'visible'
-                    }}
-                    >
-                      {/* Pregunta / Patrón - 2 líneas colapsado, completo expandido */}
-                      <div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '5px' }}>
-                          Problema
-                        </div>
-                        <h4 style={{
-                          fontSize: '0.9rem',
-                          fontWeight: 800,
-                          color: 'var(--text-primary)',
-                          margin: 0,
-                          lineHeight: 1.4,
-                          wordBreak: 'break-word',
-                          overflowWrap: 'anywhere',
-                          display: '-webkit-box',
-                          WebkitLineClamp: isExpanded ? 'unset' : 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden'
-                        }}>
-                          {rule.questionPattern}
-                        </h4>
-                      </div>
-
-                      {/* Solución: 2 líneas colapsado, completa expandido */}
-                      <div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-                          Solución
-                        </div>
-                        <p style={{
-                          fontSize: '0.8rem',
-                          color: 'var(--text-secondary)',
-                          lineHeight: 1.5,
-                          margin: 0,
-                          wordBreak: 'break-word',
-                          overflowWrap: 'anywhere',
-                          display: '-webkit-box',
-                          WebkitLineClamp: isExpanded ? 'unset' : 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden'
-                        }}>
-                          {rule.solutionText}
-                        </p>
-                      </div>
-
-                      {/* Contenido extendido: solo visible/interactivo al desplegar */}
-                      <div
-                        aria-hidden={!isExpanded}
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '10px',
-                          opacity: isExpanded ? 1 : 0,
-                          transform: isExpanded ? 'translateY(0)' : 'translateY(-6px)',
-                          transition: 'opacity 0.35s ease 0.08s, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                          pointerEvents: isExpanded ? 'auto' : 'none'
-                        }}
-                      >
-                        {/* Categoría + Triggers */}
-                        <div>
-                          <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-                            Categoría
-                          </div>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                            <span
-                              style={{
-                                fontSize: '0.68rem',
-                                padding: '3px 9px',
-                                borderRadius: '6px',
-                                backgroundColor: 'rgba(2, 132, 199, 0.1)',
-                                color: 'var(--accent-cyan)',
-                                border: '1px solid rgba(2, 132, 199, 0.25)',
-                                fontWeight: 600
-                              }}
-                            >
-                              {rule.category}
-                            </span>
-                            {triggers.map((kw, i) => (
-                              <span
-                                key={i}
-                                style={{
-                                  fontSize: '0.68rem',
-                                  padding: '3px 9px',
-                                  borderRadius: '6px',
-                                  backgroundColor: 'rgba(2, 132, 199, 0.1)',
-                                  color: 'var(--accent-cyan)',
-                                  border: '1px solid rgba(2, 132, 199, 0.25)',
-                                  fontWeight: 600
-                                }}
-                              >
-                                {kw}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Footer: origen y acción */}
-                        <div style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          marginTop: '4px',
-                          paddingTop: '10px',
-                          borderTop: '1px solid var(--border-acrylic)',
-                          fontSize: '0.65rem',
-                          color: 'var(--text-muted)'
-                        }}>
-                          <span>Origen: {rule.learnedFrom}</span>
-                          {rule.actionLabel && (
-                            <span style={{ color: '#10b981', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Check size={12} />
-                              <span>{rule.actionLabel}</span>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </OverlayCard>
-                );
-              })}
-            </div>
           </div>
         )}
       </div>
