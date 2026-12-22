@@ -13,7 +13,13 @@ import {
   CheckSquare,
   Square,
   FolderPlus,
-  Layers
+  Layers,
+  Download,
+  RefreshCw,
+  Play,
+  ExternalLink,
+  Activity,
+  CheckCircle2
 } from 'lucide-react';
 import type { Device, SupportTicket } from '../types';
 import { api } from '../services/api';
@@ -24,6 +30,18 @@ interface VeyonMonitorGridProps {
   isDeviceOnline: (d: Device) => boolean;
   onConnectRemote: (device: Device) => void;
   onNotify: (msg: string) => void;
+  searchQuery?: string;
+  remoteFilterMode?: 'stivie_only' | 'all';
+  onChangeFilterMode?: (mode: 'stivie_only' | 'all') => void;
+  stivieCount?: number;
+  allCount?: number;
+  onOpenInstaller?: () => void;
+  onSelectDeviceDetails?: (device: Device) => void;
+  onCheckConnection?: (device: Device) => void;
+  onRemoteAction?: (device: Device, action: 'update_stivie' | 'launch_stivie') => void;
+  onToggleStivie?: (device: Device, enable: boolean) => void;
+  checkingConnection?: boolean;
+  remoteLoading?: string | null;
 }
 
 export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
@@ -31,7 +49,19 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   tickets,
   isDeviceOnline,
   onConnectRemote,
-  onNotify
+  onNotify,
+  searchQuery = '',
+  remoteFilterMode = 'stivie_only',
+  onChangeFilterMode,
+  stivieCount,
+  allCount,
+  onOpenInstaller,
+  onSelectDeviceDetails,
+  onCheckConnection,
+  onRemoteAction,
+  onToggleStivie,
+  checkingConnection = false,
+  remoteLoading = null
 }) => {
   const [prefs, setPrefs] = useState<Record<string, { customName: string; categoryGroup: string }>>({});
   const [activeCategory, setActiveCategory] = useState<string>('ALL');
@@ -78,13 +108,18 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
     loadPrefs();
   }, [loadPrefs]);
 
-  // Solo equipos computacionales con agente o PC/Laptop/Server
+  // Solo equipos computacionales con agente o PC/Laptop/Server según filtro
   const monitorDevices = useMemo(() => {
-    return devices.filter(d => {
-      const t = (d.deviceType || '').toLowerCase();
-      return t === 'pc' || t === 'laptop' || t === 'server' || d.stivieInstalled === 1;
-    });
-  }, [devices]);
+    return devices
+      .filter(d => {
+        const t = (d.deviceType || '').toLowerCase();
+        const isComp = t === 'pc' || t === 'laptop' || t === 'server' || Boolean(d.stivieInstalled);
+        if (!isComp) return false;
+        if (remoteFilterMode === 'stivie_only') return Boolean(d.stivieInstalled);
+        return true;
+      })
+      .sort((a, b) => (a.hostname || '').localeCompare(b.hostname || '', 'es', { numeric: true, sensitivity: 'base' }));
+  }, [devices, remoteFilterMode]);
 
   const getDeviceCategory = useCallback((d: Device) => {
     const key = d.hostname.toUpperCase();
@@ -108,9 +143,25 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   }, [monitorDevices, getDeviceCategory]);
 
   const visibleDevices = useMemo(() => {
-    if (activeCategory === 'ALL') return monitorDevices;
-    return monitorDevices.filter(d => getDeviceCategory(d) === activeCategory);
-  }, [monitorDevices, activeCategory, getDeviceCategory]);
+    const q = searchQuery.trim().toLowerCase();
+    return monitorDevices.filter(d => {
+      if (activeCategory !== 'ALL' && getDeviceCategory(d) !== activeCategory) return false;
+      if (!q) return true;
+      const customName = (prefs[d.hostname.toUpperCase()]?.customName || '').toLowerCase();
+      return (
+        (d.hostname || '').toLowerCase().includes(q) ||
+        customName.includes(q) ||
+        (d.assignedUser || '').toLowerCase().includes(q) ||
+        (d.ipAddress || '').toLowerCase().includes(q) ||
+        getDeviceCategory(d).toLowerCase().includes(q)
+      );
+    });
+  }, [monitorDevices, activeCategory, getDeviceCategory, searchQuery, prefs]);
+
+  const editingDevice = useMemo(() => {
+    if (!editingHost) return null;
+    return devices.find(d => d.hostname.toUpperCase() === editingHost.toUpperCase()) || null;
+  }, [devices, editingHost]);
 
   // Monitoreo bajo demanda (auto-pausa tras 10 min para cuidar tu cuota de Cloudflare)
   useEffect(() => {
@@ -324,6 +375,35 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
 
         {/* Controles de Supervisión */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {onChangeFilterMode && (
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '3px',
+              background: 'var(--bg-canvas-subtle)',
+              padding: '3px',
+              borderRadius: '8px',
+              border: '1px solid var(--border-acrylic)'
+            }}>
+              <button
+                type="button"
+                onClick={() => onChangeFilterMode('stivie_only')}
+                className={`nav-tab-btn ${remoteFilterMode === 'stivie_only' ? 'nav-tab-active' : ''}`}
+                style={{ fontSize: '0.71rem', padding: '4px 8px', borderRadius: '6px' }}
+              >
+                STIVIE ({stivieCount ?? monitorDevices.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeFilterMode('all')}
+                className={`nav-tab-btn ${remoteFilterMode === 'all' ? 'nav-tab-active' : ''}`}
+                style={{ fontSize: '0.71rem', padding: '4px 8px', borderRadius: '6px' }}
+              >
+                Todos ({allCount ?? devices.length})
+              </button>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={toggleSelectAllVisible}
@@ -351,6 +431,26 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             {liveMonitor ? <Eye size={14} /> : <EyeOff size={14} />}
             <span>{liveMonitor ? 'Vista en Vivo: ON' : 'Vista en Vivo: OFF'}</span>
           </button>
+
+          {onOpenInstaller && (
+            <button
+              type="button"
+              onClick={onOpenInstaller}
+              className="btn-flat"
+              style={{
+                fontSize: '0.73rem',
+                fontWeight: 700,
+                padding: '6px 10px',
+                borderRadius: '8px',
+                borderColor: 'rgba(253, 186, 48, 0.4)',
+                color: 'var(--accent-primary)'
+              }}
+              title="Descargar instalador STIVIE o copiar comando PowerShell"
+            >
+              <Download size={14} />
+              <span>Instalar STIVIE</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -516,7 +616,49 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         </div>
       )}
 
-      {/* Grilla de Monitores estilo Veyon */}
+      {/* Grilla de Monitores estilo Veyon o estado vacío limpio */}
+      {visibleDevices.length === 0 ? (
+        <div
+          className="acrylic-panel"
+          style={{
+            padding: '34px 20px',
+            borderRadius: '16px',
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '10px'
+          }}
+        >
+          <Monitor size={30} color="var(--accent-cyan)" />
+          <div style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            {searchQuery.trim()
+              ? `No se encontraron equipos para "${searchQuery.trim()}"`
+              : 'No hay estaciones con STIVIE en esta vista'}
+          </div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', maxWidth: '460px' }}>
+            {searchQuery.trim()
+              ? 'Prueba con otro nombre, usuario o dirección IP.'
+              : 'Instala STIVIE en cualquier PC cliente o muestra todo el inventario para vincular equipos existentes.'}
+          </div>
+          {!searchQuery.trim() && (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+              {onOpenInstaller && (
+                <button type="button" onClick={onOpenInstaller} className="btn-flat btn-primary" style={{ fontSize: '0.76rem', padding: '7px 14px' }}>
+                  <Download size={14} />
+                  <span>Instalar STIVIE</span>
+                </button>
+              )}
+              {onChangeFilterMode && remoteFilterMode === 'stivie_only' && (
+                <button type="button" onClick={() => onChangeFilterMode('all')} className="btn-flat" style={{ fontSize: '0.76rem', padding: '7px 14px' }}>
+                  <Monitor size={14} />
+                  <span>Ver Todo el Inventario ({allCount ?? devices.length})</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
       <div
         style={{
           display: 'grid',
@@ -812,8 +954,9 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           );
         })}
       </div>
+      )}
 
-      {/* Modal rápido para editar nombre personalizado y categoría con transición acrílica del sistema */}
+      {/* Modal rápido para editar nombre personalizado, categoría y gestión STIVIE */}
       {(editingHost || closingEditModal) && (
         <div
           className={`modal-backdrop-acrylic ${closingEditModal ? 'closing' : ''}`}
@@ -883,6 +1026,90 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 }}
               />
             </div>
+
+            {editingDevice && (
+              <div style={{
+                padding: '10px 12px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--bg-canvas-subtle)',
+                border: '1px solid var(--border-acrylic)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
+              }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                  <span>IP: <strong style={{ color: 'var(--accent-cyan)', fontFamily: 'monospace' }}>{editingDevice.ipAddress || 'N/A'}</strong></span>
+                  <span>Usuario: <strong style={{ color: 'var(--text-primary)' }}>{editingDevice.assignedUser || 'Sin asignar'}</strong></span>
+                  <span>SO: <strong>{editingDevice.os || 'N/A'}</strong></span>
+                  <span>RAM: <strong>{editingDevice.ram || 'N/A'}</strong></span>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {onCheckConnection && (
+                    <button
+                      type="button"
+                      disabled={checkingConnection}
+                      onClick={() => onCheckConnection(editingDevice)}
+                      className="btn-flat"
+                      style={{ fontSize: '0.7rem', padding: '4px 9px', borderRadius: '7px' }}
+                    >
+                      <Activity size={12} className={checkingConnection ? 'spin-fast' : ''} />
+                      <span>{checkingConnection ? 'Verificando...' : 'Verificar Señal'}</span>
+                    </button>
+                  )}
+
+                  {onRemoteAction && editingDevice.stivieInstalled && (
+                    <button
+                      type="button"
+                      disabled={remoteLoading !== null}
+                      onClick={() => onRemoteAction(editingDevice, 'update_stivie')}
+                      className="btn-flat"
+                      style={{ fontSize: '0.7rem', padding: '4px 9px', borderRadius: '7px', color: 'var(--accent-primary)', borderColor: 'rgba(253, 186, 48, 0.4)' }}
+                    >
+                      <RefreshCw size={12} className={remoteLoading === 'update_stivie' ? 'spin-fast' : ''} />
+                      <span>Actualizar STIVIE</span>
+                    </button>
+                  )}
+
+                  {onRemoteAction && editingDevice.stivieInstalled && !isDeviceOnline(editingDevice) && (
+                    <button
+                      type="button"
+                      disabled={remoteLoading !== null}
+                      onClick={() => onRemoteAction(editingDevice, 'launch_stivie')}
+                      className="btn-flat"
+                      style={{ fontSize: '0.7rem', padding: '4px 9px', borderRadius: '7px', color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.4)' }}
+                    >
+                      <Play size={12} />
+                      <span>Lanzar STIVIE</span>
+                    </button>
+                  )}
+
+                  {onToggleStivie && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleStivie(editingDevice, !editingDevice.stivieInstalled)}
+                      className="btn-flat"
+                      style={{ fontSize: '0.7rem', padding: '4px 9px', borderRadius: '7px' }}
+                    >
+                      {editingDevice.stivieInstalled ? <EyeOff size={12} /> : <CheckCircle2 size={12} />}
+                      <span>{editingDevice.stivieInstalled ? 'Quitar de Mosaico' : 'Vincular a Mosaico'}</span>
+                    </button>
+                  )}
+
+                  {onSelectDeviceDetails && (
+                    <button
+                      type="button"
+                      onClick={() => { closeEditModal(); onSelectDeviceDetails(editingDevice); }}
+                      className="btn-flat"
+                      style={{ fontSize: '0.7rem', padding: '4px 9px', borderRadius: '7px' }}
+                    >
+                      <ExternalLink size={12} />
+                      <span>Inventario</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
               <button type="button" onClick={closeEditModal} className="btn-flat" style={{ fontSize: '0.76rem', padding: '6px 12px' }}>

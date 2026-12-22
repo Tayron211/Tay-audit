@@ -2,24 +2,15 @@ import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import {
   LayoutDashboard,
-  LayoutGrid,
   Ticket,
   CheckCircle2,
-  AlertTriangle,
   Monitor,
   User,
   Sparkles,
   Plus,
-  ScreenShare,
-  ExternalLink,
   RefreshCw,
-  Power,
-  RotateCw,
   Search,
   FileSpreadsheet,
-  EyeOff,
-  Activity,
-  Play,
   Download,
   Copy,
   Check,
@@ -299,23 +290,8 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
       (a.hostname || '').localeCompare(b.hostname || '', 'es', { numeric: true, sensitivity: 'base' })
     );
   }, [devices, remoteFilterMode]);
-  const [selectedRemoteDeviceId, setSelectedRemoteDeviceId] = useState<string>(() => {
-    try { return localStorage.getItem('tay_audit_remote_device_id') || ''; } catch { return ''; }
-  });
   const [remoteSearch, setRemoteSearch] = useState('');
-  const [remoteViewMode, setRemoteViewMode] = useState<'console' | 'veyon'>('veyon');
-  const [displayedRemoteView, setDisplayedRemoteView] = useState<'console' | 'veyon'>('veyon');
-  const [isRemoteViewFading, setIsRemoteViewFading] = useState(false);
-
-  const switchRemoteView = (next: 'console' | 'veyon') => {
-    if (next === remoteViewMode) return;
-    setRemoteViewMode(next);
-    setIsRemoteViewFading(true);
-    setTimeout(() => {
-      setDisplayedRemoteView(next);
-      setIsRemoteViewFading(false);
-    }, 160);
-  };
+  const [showStivieInstallerModal, setShowStivieInstallerModal] = useState(false);
   const [remoteLoading, setRemoteLoading] = useState<string | null>(null);
   const [rankingMode, setRankingMode] = useState<'hostname' | 'user'>('hostname');
   const [reconnectNotice, setReconnectNotice] = useState<{ hostname: string; at: number } | null>(null);
@@ -600,43 +576,6 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
     // Considerar en línea si transmitió en los últimos 180s (tolerando hasta -180s si el reloj local está desfasado)
     return diffSeconds >= -180 && diffSeconds <= 180;
   }, [clockTick]);
-
-  // Edad de la última señal, en formato corto y estable para cada estación
-  const formatSignalAge = useCallback((d: Device): string => {
-    if (!d.stivieInstalled) return 'sin STIVIE';
-    if (!d.lastAgentPing) return 'sin señal';
-    const pingTime = new Date(d.lastAgentPing).getTime();
-    if (isNaN(pingTime)) return 'sin señal';
-    const serverNowMs = clockTick + getServerClockOffsetMs();
-    const sec = Math.max(0, Math.round((serverNowMs - pingTime) / 1000));
-    if (sec <= 5) return 'ahora';
-    if (sec < 60) return `${sec}s`;
-    if (sec < 3600) return `${Math.round(sec / 60)} min`;
-    if (sec < 86400) return `${Math.round(sec / 3600)} h`;
-    return `${Math.round(sec / 86400)} d`;
-  }, [clockTick]);
-
-  const activeRemoteDevice = useMemo(() => {
-    if (selectedRemoteDeviceId) {
-      const found = interactiveDevices.find(d => d.id === selectedRemoteDeviceId);
-      if (found) return found;
-    }
-    // Estación estable por defecto (orden alfabético); la selección del usuario se conserva
-    return interactiveDevices[0] || null;
-  }, [interactiveDevices, selectedRemoteDeviceId]);
-
-  // Conservar la estación seleccionada aunque la lista se refresque o cambie el estado en línea
-  useEffect(() => {
-    if (supportSubTab !== 'remote' || interactiveDevices.length === 0) return;
-    if (selectedRemoteDeviceId && interactiveDevices.some(d => d.id === selectedRemoteDeviceId)) return;
-    const online = interactiveDevices.find(d => isDeviceOnline(d));
-    setSelectedRemoteDeviceId((online || interactiveDevices[0]).id);
-  }, [interactiveDevices, selectedRemoteDeviceId, isDeviceOnline, supportSubTab]);
-
-  useEffect(() => {
-    if (!selectedRemoteDeviceId) return;
-    try { localStorage.setItem('tay_audit_remote_device_id', selectedRemoteDeviceId); } catch {}
-  }, [selectedRemoteDeviceId]);
 
   // Aviso cuando una estación pasa de desconectada a reconectada (sin mover su posición)
   useEffect(() => {
@@ -1782,808 +1721,98 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
               </div>
 
               <div className="remote-console-search-group" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <div style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  background: 'var(--bg-canvas-subtle)',
-                  padding: '3px',
-                  borderRadius: '9px',
-                  border: '1px solid var(--border-acrylic)'
-                }}>
-                  <button
-                    type="button"
-                    onClick={() => switchRemoteView('veyon')}
-                    className={`nav-tab-btn ${remoteViewMode === 'veyon' ? 'nav-tab-active' : ''}`}
-                    style={{ fontSize: '0.74rem', padding: '5px 10px', borderRadius: '6px', transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)' }}
-                  >
-                    <LayoutGrid size={13} />
-                    <span>Mosaico</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => switchRemoteView('console')}
-                    className={`nav-tab-btn ${remoteViewMode === 'console' ? 'nav-tab-active' : ''}`}
-                    style={{ fontSize: '0.74rem', padding: '5px 10px', borderRadius: '6px', transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)' }}
-                  >
-                    <Monitor size={13} />
-                    <span>Consola</span>
-                  </button>
+                <div className="remote-console-search-box">
+                  <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                  <input
+                    type="text"
+                    value={remoteSearch}
+                    onChange={(e) => setRemoteSearch(e.target.value)}
+                    placeholder="Buscar PC por nombre, usuario o IP..."
+                    className="form-input"
+                    style={{ paddingLeft: '34px', height: '38px', fontSize: '0.8rem', width: '100%', boxSizing: 'border-box' }}
+                  />
                 </div>
-
-                {remoteViewMode === 'console' && (
-                  <div className="remote-console-search-box">
-                    <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
-                    <input
-                      type="text"
-                      value={remoteSearch}
-                      onChange={(e) => setRemoteSearch(e.target.value)}
-                      placeholder="Buscar PC por nombre, usuario o IP..."
-                      className="form-input"
-                      style={{ paddingLeft: '34px', height: '38px', fontSize: '0.8rem', width: '100%', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                )}
               </div>
             </div>
 
-            <div style={{
-              opacity: isRemoteViewFading ? 0 : 1,
-              transform: isRemoteViewFading ? 'translateY(4px)' : 'translateY(0)',
-              transition: 'opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
-            }}>
-            {displayedRemoteView === 'veyon' ? (
-              <VeyonMonitorGrid
-                devices={devices}
-                tickets={tickets}
-                isDeviceOnline={isDeviceOnline}
-                onConnectRemote={(dev) => handleExecuteRemoteAction(dev, 'remote_access')}
-                onNotify={(msg) => setActionFeedback(msg)}
-              />
-            ) : (
-              <>
+            <VeyonMonitorGrid
+              devices={devices}
+              tickets={tickets}
+              isDeviceOnline={isDeviceOnline}
+              onConnectRemote={(dev) => handleExecuteRemoteAction(dev, 'remote_access')}
+              onNotify={(msg) => setActionFeedback(msg)}
+              searchQuery={remoteSearch}
+              remoteFilterMode={remoteFilterMode}
+              onChangeFilterMode={setRemoteFilterMode}
+              stivieCount={stivieDevicesCount}
+              allCount={allInteractiveCount}
+              onOpenInstaller={() => setShowStivieInstallerModal(true)}
+              onSelectDeviceDetails={onSelectDevice}
+              onCheckConnection={handleCheckConnection}
+              onRemoteAction={(dev, act) => handleExecuteRemoteAction(dev, act)}
+              onToggleStivie={handleToggleStivie}
+              checkingConnection={checkingConnection}
+              remoteLoading={remoteLoading}
+            />
 
-            {/* Quick Station Selector Chips (Organized & Fully Responsive with Flex-Wrap) */}
-            <div className="remote-stations-selector-wrapper">
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '10px',
-                marginBottom: '10px'
-              }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em' }}>
-                    ESTACIONES INTERACTIVAS DISPONIBLES ({interactiveDevices.length}):
-                  </span>
-                  <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
-                    <span style={{ color: '#10b981', fontWeight: 800 }}>●</span> {interactiveDevices.filter(d => isDeviceOnline(d)).length} en línea
-                    <span style={{ margin: '0 5px' }}>·</span>
-                    el tiempo junto a cada estación es su última señal recibida
-                  </span>
-                </div>
-
-                {/* Selector de Modo: Solo con STIVIE vs Todo el Inventario */}
-                <div style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  background: 'var(--bg-canvas-subtle)',
-                  padding: '3px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-acrylic)'
-                }}>
-                  <button
-                    type="button"
-                    onClick={() => setRemoteFilterMode('stivie_only')}
-                    className="btn-flat"
-                    style={{
-                      padding: '3px 10px',
-                      borderRadius: '6px',
-                      fontSize: '0.72rem',
-                      fontWeight: remoteFilterMode === 'stivie_only' ? 800 : 600,
-                      backgroundColor: remoteFilterMode === 'stivie_only' ? 'var(--accent-primary)' : 'transparent',
-                      color: remoteFilterMode === 'stivie_only' ? 'var(--accent-contrast, #000000)' : 'var(--text-secondary)',
-                      border: 'none',
-                      boxShadow: 'none',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px'
-                    }}
-                    title="Mostrar únicamente equipos que tienen el asistente/agente STIVIE instalado"
-                  >
-                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-                    <span>Solo con STIVIE ({stivieDevicesCount})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRemoteFilterMode('all')}
-                    className="btn-flat"
-                    style={{
-                      padding: '3px 10px',
-                      borderRadius: '6px',
-                      fontSize: '0.72rem',
-                      fontWeight: remoteFilterMode === 'all' ? 800 : 600,
-                      backgroundColor: remoteFilterMode === 'all' ? 'var(--accent-primary)' : 'transparent',
-                      color: remoteFilterMode === 'all' ? 'var(--accent-contrast, #000000)' : 'var(--text-secondary)',
-                      border: 'none',
-                      boxShadow: 'none',
-                      cursor: 'pointer'
-                    }}
-                    title="Ver todas las PCs y servidores del inventario físico para poder vincularlas"
-                  >
-                    <span>Todo el Inventario ({allInteractiveCount})</span>
-                  </button>
-                </div>
-              </div>
-
-              {reconnectNotice && (
+            {showStivieInstallerModal && (
+              <div
+                className="modal-backdrop-acrylic"
+                style={{ zIndex: 10050, padding: '16px' }}
+                onClick={() => setShowStivieInstallerModal(false)}
+              >
                 <div
-                  className="remote-reconnect-banner"
-                  style={{
-                    position: 'fixed',
-                    left: '16px',
-                    bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
-                    zIndex: 1200,
-                    maxWidth: 'calc(100vw - 32px)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '7px 10px',
-                    borderRadius: '9px',
-                    backgroundColor: 'rgba(9, 13, 24, 0.92)',
-                    border: '1px solid rgba(16, 185, 129, 0.45)',
-                    color: '#e2e8f0',
-                    fontSize: '0.74rem',
-                    fontWeight: 600,
-                    boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
-                    backdropFilter: 'blur(14px)',
-                    WebkitBackdropFilter: 'blur(14px)'
-                  }}
+                  className="modal-window-acrylic"
+                  style={{ width: '100%', maxWidth: '560px', padding: '22px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}
+                  onClick={e => e.stopPropagation()}
                 >
-                  <RefreshCw size={14} color="#10b981" style={{ flexShrink: 0 }} />
-                  <span>
-                    <strong>{reconnectNotice.hostname}</strong> se reconectó
-                  </span>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.68rem', fontFamily: 'monospace' }}>
-                    {new Date(reconnectNotice.at).toLocaleTimeString()}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setReconnectNotice(null)}
-                    aria-label="Cerrar aviso de reconexión"
-                    style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '2px', display: 'flex' }}
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              )}
-
-              {interactiveDevices.length === 0 ? (
-                <div style={{
-                  padding: '26px 22px',
-                  borderRadius: '12px',
-                  border: '1px solid var(--border-acrylic)',
-                  backgroundColor: 'var(--bg-canvas-subtle)',
-                  textAlign: 'center',
-                  color: 'var(--text-secondary)'
-                }}>
-                  <div style={{
-                    width: '46px',
-                    height: '46px',
-                    borderRadius: '12px',
-                    background: 'rgba(56, 189, 248, 0.12)',
-                    color: 'var(--accent-cyan)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    margin: '0 auto 12px'
-                  }}>
-                    <Monitor size={24} />
-                  </div>
-
-                  <h4 style={{ margin: '0 0 6px 0', fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                    No hay estaciones cliente con STIVIE registradas en esta vista
-                  </h4>
-                  <p style={{ margin: '0 auto 16px', fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: '640px' }}>
-                    Para habilitar la consola remota en tiempo real y el diagnóstico asistido por IA, conecta cualquier PC cliente en la red LAN mediante cualquiera de las siguientes opciones:
-                  </p>
-
-                  {/* Opción 1: Comando Ultra-Rápido PowerShell con IP LAN Real */}
-                  <div style={{
-                    maxWidth: '720px',
-                    margin: '0 auto 16px',
-                    padding: '12px 16px',
-                    borderRadius: '10px',
-                    background: 'var(--bg-canvas)',
-                    border: '1px solid var(--border-acrylic)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '12px'
-                  }}>
-                    <div style={{ textAlign: 'left', minWidth: '240px', flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        <Terminal size={14} />
-                        <span>Método 1: Comando Directo en PowerShell (Red LAN)</span>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ width: '34px', height: '34px', borderRadius: '9px', background: 'rgba(56, 189, 248, 0.14)', color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Download size={18} />
                       </div>
-                      <code style={{
-                        display: 'block',
-                        fontFamily: 'Consolas, monospace',
-                        fontSize: '0.82rem',
-                        color: 'var(--text-primary)',
-                        marginTop: '4px',
-                        wordBreak: 'break-all'
-                      }}>
-                        {remotePowerShellCmd}
-                      </code>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
-                        Servidor destino detectado: {effectiveLanUrl} (sin localhost)
-                      </span>
+                      <div>
+                        <h4 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-primary)' }}>Instalar STIVIE en Equipo Cliente</h4>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Conecta cualquier PC al Mosaico en tiempo real</span>
+                      </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={copyRemoteCmd}
-                      className="btn-flat"
-                      style={{
-                        fontSize: '0.76rem',
-                        padding: '7px 14px',
-                        gap: '6px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        flexShrink: 0
-                      }}
-                      title="Copiar comando PowerShell con la IP de red local para ejecutarlo en cualquier PC remota"
-                    >
-                      {copiedRemoteCmd ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
-                      <span>{copiedRemoteCmd ? '¡Copiado!' : 'Copiar Comando'}</span>
+                    <button type="button" onClick={() => setShowStivieInstallerModal(false)} className="modal-close-btn" aria-label="Cerrar">
+                      <X size={16} />
                     </button>
                   </div>
 
-                  {/* Opción 2: Botones de Acción (Colores invertidos según requerimiento) */}
-                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                    {/* Descargar Instalador STIVIE ahora con estilo PRIMARIO (Destacado) */}
+                  <div style={{ padding: '12px 14px', borderRadius: '10px', background: 'var(--bg-canvas-subtle)', border: '1px solid var(--border-acrylic)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      <Terminal size={13} />
+                      <span>Opción 1: Comando Directo en PowerShell</span>
+                    </div>
+                    <code style={{ fontFamily: 'Consolas, monospace', fontSize: '0.8rem', color: 'var(--text-primary)', wordBreak: 'break-all' }}>
+                      {remotePowerShellCmd}
+                    </code>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.69rem', color: 'var(--text-muted)' }}>Servidor: {effectiveLanUrl}</span>
+                      <button type="button" onClick={copyRemoteCmd} className="btn-flat" style={{ fontSize: '0.74rem', padding: '5px 11px' }}>
+                        {copiedRemoteCmd ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
+                        <span>{copiedRemoteCmd ? '¡Copiado!' : 'Copiar Comando'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Opción 2: Descargar instalador automático (.bat)</span>
                     <a
                       href={api.getStivieInstallerUrl(effectiveLanUrl)}
                       download="stivie-installer.bat"
                       className="btn-flat btn-primary"
-                      style={{
-                        fontSize: '0.78rem',
-                        padding: '8px 18px',
-                        textDecoration: 'none',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        fontWeight: 700
-                      }}
-                      title="Descargar instalador permanente en segundo plano configurado con la IP LAN del servidor"
-                    >
-                      <Download size={14} />
-                      <span>Descargar Instalador STIVIE (.bat)</span>
-                    </a>
-
-                    {/* Ver Todo el Inventario ahora con estilo SECUNDARIO (btn-flat neutral) */}
-                    <button
-                      type="button"
-                      onClick={() => setRemoteFilterMode('all')}
-                      className="btn-flat"
-                      style={{
-                        fontSize: '0.78rem',
-                        padding: '8px 18px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        fontWeight: 600
-                      }}
-                      title="Ver todas las computadoras del inventario físico para vincularlas a la consola remota"
-                    >
-                      <Monitor size={14} />
-                      <span>Ver Todo el Inventario ({allInteractiveCount})</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="remote-stations-chips-grid">
-                  {interactiveDevices
-                    .filter(d =>
-                      !remoteSearch.trim() ||
-                      (d?.hostname && d.hostname.toLowerCase().includes(remoteSearch.toLowerCase())) ||
-                      (d?.assignedUser && d.assignedUser.toLowerCase().includes(remoteSearch.toLowerCase())) ||
-                      (d?.ipAddress && d.ipAddress.includes(remoteSearch))
-                    )
-                    .map(d => {
-                      const isSelected = activeRemoteDevice?.id === d.id;
-                      const isOnline = isDeviceOnline(d);
-                      const signalAge = formatSignalAge(d);
-
-                      return (
-                        <button
-                          key={d.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedRemoteDeviceId(d.id);
-                          }}
-                          className={`btn-flat remote-station-chip ${isSelected ? 'btn-primary' : ''}`}
-                          style={{
-                            padding: '6px 12px',
-                            borderRadius: '8px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '7px',
-                            backgroundColor: isSelected ? 'var(--accent-primary)' : 'var(--bg-canvas-subtle)',
-                            color: isSelected ? 'var(--accent-contrast, #000000)' : 'var(--text-primary)',
-                            borderColor: isSelected ? 'var(--accent-primary)' : 'var(--border-acrylic)',
-                            fontSize: '0.78rem',
-                            fontWeight: isSelected ? 800 : 600,
-                            boxShadow: 'none',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease'
-                          }}
-                          title={`${d.hostname} • ${d.assignedUser || 'Sin usuario'}\nEstado: ${isOnline ? 'En línea' : d.stivieInstalled ? 'Desconectada' : 'Sin STIVIE'}\nÚltima señal: ${d.lastAgentPing ? new Date(d.lastAgentPing).toLocaleString() : 'sin registro'} (${signalAge})`}
-                        >
-                          <span style={{
-                            width: '7px',
-                            height: '7px',
-                            borderRadius: '50%',
-                            backgroundColor: isOnline ? '#10b981' : d.stivieInstalled ? '#ef4444' : '#94a3b8',
-                            boxShadow: isOnline ? '0 0 6px #10b981' : 'none',
-                            flexShrink: 0
-                          }} />
-                          <span style={{ fontWeight: 700 }}>{d.hostname}</span>
-                          {d.assignedUser && (
-                            <span style={{
-                              opacity: 0.82,
-                              fontSize: '0.72rem',
-                              maxWidth: '160px',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap'
-                            }}>
-                              ({d.assignedUser})
-                            </span>
-                          )}
-                          <span
-                            title={`Última señal: ${d.lastAgentPing ? new Date(d.lastAgentPing).toLocaleString() : 'sin registro'}`}
-                            style={{
-                              fontSize: '0.64rem',
-                              fontFamily: 'JetBrains Mono, monospace',
-                              opacity: isSelected ? 0.85 : 0.6,
-                              flexShrink: 0,
-                              whiteSpace: 'nowrap'
-                            }}
-                          >
-                            · {signalAge}
-                          </span>
-                        </button>
-                      );
-                    })}
-                </div>
-              )}
-            </div>
-
-            {/* Active Workstation Control Center */}
-            {activeRemoteDevice ? (
-              <div className="active-workstation-panel" style={{
-                backgroundColor: 'var(--bg-canvas-subtle)',
-                border: '1px solid var(--border-acrylic)',
-                borderRadius: '12px',
-                padding: '20px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px'
-              }}>
-                {/* Station Telemetry Strip */}
-                <div className="station-telemetry-strip" style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                  borderBottom: '1px solid var(--border-acrylic)',
-                  paddingBottom: '14px'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{
-                      width: '42px',
-                      height: '42px',
-                      borderRadius: '10px',
-                      background: 'rgba(56, 189, 248, 0.15)',
-                      color: 'var(--accent-cyan)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      <Monitor size={22} />
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
-                          {activeRemoteDevice.hostname}
-                        </span>
-
-                        {/* Badge de Estado En Línea / Desconectada / Sin STIVIE */}
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          whiteSpace: 'nowrap',
-                          flexShrink: 0,
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          padding: '2.5px 8px',
-                          borderRadius: '6px',
-                          lineHeight: 1.2,
-                          backgroundColor: isDeviceOnline(activeRemoteDevice)
-                            ? 'rgba(16, 185, 129, 0.14)'
-                            : activeRemoteDevice.stivieInstalled
-                              ? 'rgba(239, 68, 68, 0.12)'
-                              : 'rgba(148, 163, 184, 0.14)',
-                          color: isDeviceOnline(activeRemoteDevice)
-                            ? 'var(--accent-emerald)'
-                            : activeRemoteDevice.stivieInstalled
-                              ? 'var(--accent-rose)'
-                              : 'var(--text-secondary)',
-                          border: isDeviceOnline(activeRemoteDevice)
-                            ? '1px solid rgba(16, 185, 129, 0.35)'
-                            : activeRemoteDevice.stivieInstalled
-                              ? '1px solid rgba(239, 68, 68, 0.3)'
-                              : '1px solid rgba(148, 163, 184, 0.3)'
-                        }}>
-                          <span style={{
-                            width: '6px',
-                            height: '6px',
-                            borderRadius: '50%',
-                            backgroundColor: isDeviceOnline(activeRemoteDevice)
-                              ? '#10b981'
-                              : activeRemoteDevice.stivieInstalled
-                                ? '#ef4444'
-                                : '#94a3b8',
-                            boxShadow: isDeviceOnline(activeRemoteDevice) ? '0 0 6px rgba(16, 185, 129, 0.6)' : 'none',
-                            flexShrink: 0
-                          }} />
-                          <span>
-                            {isDeviceOnline(activeRemoteDevice)
-                              ? 'En Línea (STIVIE Conectado)'
-                              : activeRemoteDevice.stivieInstalled
-                                ? 'Desconectada (STIVIE Inactivo)'
-                                : 'Sin STIVIE Instalado'}
-                          </span>
-                        </span>
-
-                        <span style={{
-                          fontSize: '0.74rem',
-                          fontWeight: 600,
-                          color: 'var(--text-secondary)',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
-                        }}>
-                          {(() => {
-                            const brand = (activeRemoteDevice.brand || '').trim();
-                            const model = (activeRemoteDevice.model || '').trim();
-                            if (!brand) return model || 'Equipo Corporativo';
-                            if (!model) return brand;
-                            if (model.toLowerCase().startsWith(brand.toLowerCase())) {
-                              return model;
-                            }
-                            return `${brand} ${model}`;
-                          })()}
-                        </span>
-                      </div>
-
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px', display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-                        <span>Usuario: <strong style={{ color: 'var(--text-primary)' }}>{activeRemoteDevice.assignedUser || 'No asignado'}</strong></span>
-                        <span>IP: <strong style={{ color: 'var(--accent-cyan)', fontFamily: 'monospace' }}>{activeRemoteDevice.ipAddress}</strong></span>
-                        <span>SO: <strong>{activeRemoteDevice.os}</strong></span>
-                        <span>RAM: <strong>{activeRemoteDevice.ram}</strong></span>
-                        {activeRemoteDevice.stivieInstalled ? (
-                          activeRemoteDevice.lastAgentPing ? (
-                            <span>Última Señal: <strong style={{ color: isDeviceOnline(activeRemoteDevice) ? 'var(--accent-emerald)' : 'var(--accent-rose)' }}>
-                              {(() => {
-                                const pingMs = new Date(activeRemoteDevice.lastAgentPing).getTime();
-                                const serverNowMs = clockTick + getServerClockOffsetMs();
-                                const sec = Math.max(0, Math.round((serverNowMs - pingMs) / 1000));
-                                if (sec <= 10) return 'Hace unos segundos (En vivo)';
-                                if (sec <= 60) return `Hace ${sec}s (En vivo)`;
-                                if (sec <= 180) return `Hace ${sec}s (Activo)`;
-                                const min = Math.round(sec / 60);
-                                return `Hace ${min} min (Desconectado)`;
-                              })()}
-                            </strong></span>
-                          ) : (
-                            <span>Estado STIVIE: <strong style={{ color: 'var(--accent-rose)' }}>Instalado (Sin latidos en vivo)</strong></span>
-                          )
-                        ) : (
-                          <span>Estado STIVIE: <strong style={{ color: 'var(--text-muted)' }}>No instalado (Requiere stivie-installer.bat)</strong></span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      disabled={checkingConnection}
-                      onClick={() => handleCheckConnection(activeRemoteDevice)}
-                      className="btn-flat"
-                      style={{
-                        fontSize: '0.75rem',
-                        padding: '6px 12px',
-                        color: isDeviceOnline(activeRemoteDevice) ? 'var(--accent-emerald)' : 'var(--text-secondary)',
-                        borderColor: isDeviceOnline(activeRemoteDevice) ? 'rgba(16, 185, 129, 0.35)' : 'var(--border-acrylic)'
-                      }}
-                      title="Comprobar conectividad de red real y presencia del proceso STIVIE sin simulaciones"
-                    >
-                      <Activity size={13} />
-                      <span>{checkingConnection ? 'Diagnosticando red...' : 'Verificar Conexión Real'}</span>
-                    </button>
-
-                    {activeRemoteDevice.stivieInstalled && (
-                      <button
-                        type="button"
-                        disabled={remoteLoading !== null}
-                        onClick={() => handleExecuteRemoteAction(activeRemoteDevice, 'update_stivie')}
-                        className="btn-flat"
-                        style={{
-                          fontSize: '0.75rem',
-                          padding: '6px 12px',
-                          color: 'var(--accent-primary)',
-                          borderColor: 'rgba(253, 186, 48, 0.45)',
-                          background: 'rgba(253, 186, 48, 0.08)'
-                        }}
-                        title="Enviar orden remota para que STIVIE descargue la última versión desde la nube y se reinicie automáticamente"
-                      >
-                        <RefreshCw size={13} className={remoteLoading === 'update_stivie' ? 'spin-fast' : ''} />
-                        <span>{remoteLoading === 'update_stivie' ? 'Actualizando...' : 'Actualizar STIVIE Remoto'}</span>
-                      </button>
-                    )}
-
-                    {activeRemoteDevice.stivieInstalled ? (
-                      <button
-                        type="button"
-                        onClick={() => handleToggleStivie(activeRemoteDevice, false)}
-                        className="btn-flat"
-                        style={{ fontSize: '0.75rem', padding: '6px 12px', color: 'var(--text-muted)' }}
-                        title="Ocultar de la consola remota sin borrar la máquina del inventario general"
-                      >
-                        <EyeOff size={13} />
-                        <span>Quitar de Consola</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleToggleStivie(activeRemoteDevice, true)}
-                        className="btn-flat btn-primary"
-                        style={{ fontSize: '0.75rem', padding: '6px 12px' }}
-                        title="Vincular a la consola remota de soporte"
-                      >
-                        <CheckCircle2 size={13} />
-                        <span>Vincular a Consola</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => onSelectDevice(activeRemoteDevice)}
-                      className="btn-flat"
-                      style={{ fontSize: '0.75rem', padding: '6px 12px' }}
-                      title="Ver ficha técnica completa en el Inventario General"
-                    >
-                      <ExternalLink size={13} />
-                      <span>Ver en Inventario</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Banner informativo si STIVIE aún no está instalado */}
-                {!activeRemoteDevice.stivieInstalled && (
-                  <div style={{
-                    padding: '12px 16px',
-                    borderRadius: '8px',
-                    backgroundColor: 'rgba(245, 158, 11, 0.08)',
-                    border: '1px solid rgba(245, 158, 11, 0.28)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '12px'
-                  }}>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', minWidth: '260px', flex: 1 }}>
-                      <strong style={{ color: 'var(--accent-amber)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                        <AlertTriangle size={14} />
-                        <span>STIVIE no está instalado en {activeRemoteDevice.hostname}:</span>
-                      </strong>
-                      <span style={{ display: 'block', marginTop: '2px', fontSize: '0.75rem' }}>
-                        Este equipo tiene que tener STIVIE instalado para recién emitir la señal de conectado y habilitar las acciones de control remoto en 1-clic.
-                      </span>
-                    </div>
-                    <a
-                      href={api.getStivieInstallerUrl()}
-                      download="stivie-installer.bat"
-                      className="btn-flat btn-primary"
-                      style={{ fontSize: '0.74rem', padding: '6px 14px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}
+                      style={{ fontSize: '0.76rem', padding: '7px 14px', textDecoration: 'none', fontWeight: 700 }}
                     >
                       <Download size={14} />
                       <span>Descargar stivie-installer.bat</span>
                     </a>
                   </div>
-                )}
-
-                {/* Banner informativo si STIVIE está instalado pero inactivo o cerrado */}
-                {activeRemoteDevice.stivieInstalled && !isDeviceOnline(activeRemoteDevice) && (
-                  <div style={{
-                    padding: '12px 16px',
-                    borderRadius: '8px',
-                    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                    border: '1px solid rgba(239, 68, 68, 0.28)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '12px'
-                  }}>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', minWidth: '260px', flex: 1 }}>
-                      <strong style={{ color: '#f87171', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                        <AlertTriangle size={14} />
-                        <span>STIVIE Inactivo en {activeRemoteDevice.hostname}:</span>
-                      </strong>
-                      <span style={{ display: 'block', marginTop: '2px', fontSize: '0.75rem' }}>
-                        El proceso STIVIE no está transmitiendo pings (fue cerrado o el equipo está suspendido/apagado). Puedes intentar levantarlo remotamente por red LAN o conectar por Escritorio Remoto (RDP).
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        disabled={remoteLoading !== null}
-                        onClick={() => handleExecuteRemoteAction(activeRemoteDevice, 'launch_stivie')}
-                        className="btn-flat btn-primary"
-                        style={{ fontSize: '0.74rem', padding: '6px 14px', gap: '6px', whiteSpace: 'nowrap' }}
-                        title="Intenta ejecutar STIVIE en la máquina remota vía WMI/PowerShell"
-                      >
-                        <Play size={13} />
-                        <span>{remoteLoading === 'launch_stivie' ? 'Iniciando...' : 'Lanzar STIVIE Remotamente'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={remoteLoading !== null}
-                        onClick={() => handleExecuteRemoteAction(activeRemoteDevice, 'remote_access')}
-                        className="btn-flat"
-                        style={{ fontSize: '0.74rem', padding: '6px 12px', gap: '6px', whiteSpace: 'nowrap' }}
-                        title="Abrir sesión de Escritorio Remoto de Windows para operar la máquina visualmente"
-                      >
-                        <ExternalLink size={13} />
-                        <span>Conectar (RDP)</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* 1-Click Action Icon Buttons */}
-                <div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', display: 'block', marginBottom: '8px' }}>
-                    ACCIONES EN 1-CLIC (ACCESO & CONTROL):
-                  </span>
-
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    flexWrap: 'wrap'
-                  }}>
-                    {/* Duplicar Pantalla */}
-                    <button
-                      type="button"
-                      disabled={remoteLoading !== null}
-                      onClick={() => handleExecuteRemoteAction(activeRemoteDevice, 'display_clone')}
-                      className="btn-flat btn-remote btn-remote--primary"
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '10px',
-                        padding: 0,
-                        justifyContent: 'center',
-                        background: 'rgba(139, 92, 246, 0.14)',
-                        borderColor: 'rgba(139, 92, 246, 0.4)',
-                        color: 'var(--accent-primary)',
-                        boxShadow: 'none'
-                      }}
-                      title="Duplicar Pantalla en 1 clic (Win + P)"
-                      aria-label="Duplicar Pantalla (Win + P)"
-                    >
-                      <ScreenShare size={20} />
-                    </button>
-
-                    {/* Acceso Remoto en Navegador vía STIVIE (o RDP fallback) */}
-                    <button
-                      type="button"
-                      disabled={remoteLoading !== null}
-                      onClick={() => handleExecuteRemoteAction(activeRemoteDevice, 'remote_access')}
-                      onDoubleClick={() => handleExecuteRemoteAction(activeRemoteDevice, 'remote_access')}
-                      className="btn-flat btn-remote btn-remote--cyan"
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '10px',
-                        padding: 0,
-                        justifyContent: 'center',
-                        background: 'rgba(56, 189, 248, 0.14)',
-                        borderColor: 'rgba(56, 189, 248, 0.4)',
-                        color: 'var(--accent-cyan)',
-                        boxShadow: 'none'
-                      }}
-                      title={activeRemoteDevice.stivieInstalled ? 'Asistencia Remota en Navegador vía STIVIE (con autorización del usuario)' : 'Escritorio Remoto Nativo (RDP / mstsc.exe)'}
-                      aria-label="Asistencia Remota"
-                    >
-                      <Monitor size={20} />
-                    </button>
-
-                    {/* Reiniciar Equipo */}
-                    <button
-                      type="button"
-                      disabled={remoteLoading !== null}
-                      onClick={() => handleExecuteRemoteAction(activeRemoteDevice, 'restart')}
-                      className="btn-flat btn-remote btn-remote--amber"
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '10px',
-                        padding: 0,
-                        justifyContent: 'center',
-                        background: 'rgba(245, 158, 11, 0.14)',
-                        borderColor: 'rgba(245, 158, 11, 0.4)',
-                        color: 'var(--accent-amber)',
-                        boxShadow: 'none'
-                      }}
-                      title="Reiniciar Equipo"
-                      aria-label="Reiniciar Equipo"
-                    >
-                      <RotateCw size={20} />
-                    </button>
-
-                    {/* Apagar Equipo */}
-                    <button
-                      type="button"
-                      disabled={remoteLoading !== null}
-                      onClick={() => handleExecuteRemoteAction(activeRemoteDevice, 'shutdown')}
-                      className="btn-flat btn-remote btn-remote--rose"
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '10px',
-                        padding: 0,
-                        justifyContent: 'center',
-                        background: 'rgba(239, 68, 68, 0.14)',
-                        borderColor: 'rgba(239, 68, 68, 0.4)',
-                        color: 'var(--accent-rose)',
-                        boxShadow: 'none'
-                      }}
-                      title="Apagar Equipo"
-                      aria-label="Apagar Equipo"
-                    >
-                      <Power size={20} />
-                    </button>
-                  </div>
                 </div>
               </div>
-            ) : interactiveDevices.length > 0 ? (
-              <div style={{ textAlign: 'center', padding: '36px 20px', color: 'var(--text-muted)' }}>
-                <Monitor size={36} color="var(--text-muted)" style={{ margin: '0 auto 10px', display: 'block' }} />
-                <div style={{ fontSize: '0.96rem', color: 'var(--text-primary)', fontWeight: 700 }}>
-                  Selecciona una estación arriba para iniciar el soporte remoto
-                </div>
-                <div style={{ fontSize: '0.78rem', marginTop: '4px', color: 'var(--text-secondary)' }}>
-                  Haz clic sobre cualquiera de las {interactiveDevices.length} estaciones disponibles en la barra superior para abrir su consola de operaciones en tiempo real.
-                </div>
-              </div>
-            ) : null}
-              </>
             )}
-            </div>
           </div>
         )}
       </div>
