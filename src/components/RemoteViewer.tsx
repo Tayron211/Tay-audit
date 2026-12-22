@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   Monitor,
   MousePointer2,
-  MousePointerClick,
   Eye,
   Maximize2,
   Minimize2,
@@ -14,7 +13,6 @@ import {
   RefreshCw,
   Hand,
   Keyboard,
-  ArrowUpDown,
   X,
   CornerDownLeft,
   Delete,
@@ -25,6 +23,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { UpnBrandLogo } from './Navbar';
+import { AnyDeskRadialMenu } from './AnyDeskRadialMenu';
 
 interface RemoteViewerProps {
   sessionId: string;
@@ -101,42 +100,6 @@ const vibrate = (ms: number) => {
   } catch {}
 };
 
-const TouchBarButton: React.FC<{
-  icon: React.ComponentType<{ size?: number }>;
-  label: string;
-  onClick: () => void;
-  active?: boolean;
-}> = ({ icon: Icon, label, onClick, active }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    aria-label={label}
-    style={{
-      minWidth: '46px',
-      height: '44px',
-      padding: '0 6px',
-      borderRadius: '11px',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: '2px',
-      backgroundColor: active ? 'rgba(253, 186, 48, 0.24)' : 'rgba(255, 255, 255, 0.06)',
-      border: active ? '1px solid #FDBA30' : '1px solid rgba(255, 255, 255, 0.09)',
-      color: active ? '#FDBA30' : '#e2e8f0',
-      fontSize: '0.54rem',
-      fontWeight: 800,
-      lineHeight: 1,
-      cursor: 'pointer',
-      WebkitTapHighlightColor: 'transparent',
-      touchAction: 'manipulation'
-    }}
-  >
-    <Icon size={17} />
-    <span>{label}</span>
-  </button>
-);
-
 const KeyboardKey: React.FC<{
   label: React.ReactNode;
   onPress: () => void;
@@ -195,7 +158,6 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const [showKeyboard, setShowKeyboard] = useState<boolean>(false);
   const [showTouchHint, setShowTouchHint] = useState<boolean>(true);
   const [toolbarOpen, setToolbarOpen] = useState<boolean>(false);
-  const [toolbarNonce, setToolbarNonce] = useState<number>(0);
   const [modifiers, setModifiers] = useState({ ctrl: false, alt: false, shift: false, win: false });
   const [kbNotice, setKbNotice] = useState<string | null>(null);
   const [hasTextCapability, setHasTextCapability] = useState<boolean>(false);
@@ -440,7 +402,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     if (!toolbarOpen) return;
     const t = setTimeout(() => setToolbarOpen(false), 8000);
     return () => clearTimeout(t);
-  }, [toolbarOpen, toolbarNonce]);
+  }, [toolbarOpen]);
 
   useEffect(() => {
     if (toolbarOpen) setShowTouchHint(false);
@@ -1121,11 +1083,6 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     }
   };
 
-  const toggleTouchMode = () => {
-    setTouchMode(prev => (prev === 'touchpad' ? 'direct' : 'touchpad'));
-    vibrate(10);
-  };
-
   const handleRightClick = () => {
     sendClickAt({ ...cursorRef.current }, 'r');
   };
@@ -1171,12 +1128,6 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
 
   const toggleModifier = (key: keyof typeof modifiers) => {
     setModifiers(prev => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  // Reinicia el temporizador de auto-ocultado al usar cualquier control
-  const panelAction = (fn: () => void) => () => {
-    fn();
-    setToolbarNonce(n => n + 1);
   };
 
   return (
@@ -1584,100 +1535,28 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         </div>
       )}
 
-      {/* Controles táctiles: botón flotante discreto + panel colapsable */}
+      {/* Menú radial estilo AnyDesk para dispositivos móviles */}
       {status === 'authorized' && isTouchDevice && !showKeyboard && (
-        <>
-          {toolbarOpen && (
-            <div
-              className="remote-touch-panel"
-              style={{
-                position: 'fixed',
-                right: 'calc(10px + env(safe-area-inset-right, 0px))',
-                bottom: 'calc(70px + env(safe-area-inset-bottom, 0px))',
-                zIndex: 72,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '7px',
-                borderRadius: '16px',
-                backgroundColor: 'rgba(9, 13, 24, 0.9)',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                boxShadow: '0 14px 40px rgba(0, 0, 0, 0.5)',
-                backdropFilter: 'blur(18px)',
-                WebkitBackdropFilter: 'blur(18px)'
-              }}
-            >
-              <div
-                title="Latencia estimada de ida y vuelta"
-                style={{
-                  fontSize: '0.5rem',
-                  fontWeight: 800,
-                  lineHeight: 1.2,
-                  color: latencyMs === 0 ? '#94a3b8' : (latencyMs < 120 ? '#34d399' : latencyMs < 220 ? '#fbbf24' : '#f87171')
-                }}
-              >
-                {latencyMs > 0 ? `${latencyMs} ms` : '— ms'}
-              </div>
-              <TouchBarButton
-                icon={Hand}
-                label={touchMode === 'touchpad' ? 'Touchpad' : 'Directo'}
-                onClick={panelAction(toggleTouchMode)}
-                active
-              />
-              <TouchBarButton icon={MousePointerClick} label="Der." onClick={panelAction(handleRightClick)} />
-              <TouchBarButton
-                icon={ArrowUpDown}
-                label="Scroll"
-                onClick={panelAction(() => setScrollLock(prev => !prev))}
-                active={scrollLock}
-              />
-              <TouchBarButton
-                icon={Keyboard}
-                label="Teclado"
-                onClick={panelAction(() => setShowKeyboard(true))}
-              />
-              <TouchBarButton
-                icon={isFullscreen ? Minimize2 : Maximize2}
-                label="Pantalla"
-                onClick={panelAction(toggleFullscreen)}
-                active={isFullscreen}
-              />
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setToolbarOpen(prev => !prev)}
-            aria-label="Controles táctiles"
-            aria-expanded={toolbarOpen}
-            className="remote-touch-fab"
-            style={{
-              position: 'fixed',
-              right: 'calc(10px + env(safe-area-inset-right, 0px))',
-              bottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
-              zIndex: 73,
-              width: '50px',
-              height: '50px',
-              borderRadius: '50%',
-              backgroundColor: 'rgba(9, 13, 24, 0.78)',
-              border: '1.5px solid rgba(253, 186, 48, 0.55)',
-              color: '#FDBA30',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 8px 22px rgba(0, 0, 0, 0.42)',
-              opacity: toolbarOpen ? 0.96 : 0.7,
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              touchAction: 'manipulation',
-              WebkitTapHighlightColor: 'transparent',
-              transition: 'opacity 0.2s ease, transform 0.15s ease'
-            }}
-          >
-            {toolbarOpen ? <X size={20} /> : <MousePointer2 size={21} />}
-          </button>
-        </>
+        <AnyDeskRadialMenu
+          open={toolbarOpen}
+          onToggleOpen={() => { vibrate(8); setToolbarOpen(prev => !prev); }}
+          onClose={() => setToolbarOpen(false)}
+          touchMode={touchMode}
+          onSetTouchMode={(mode) => { vibrate(8); setTouchMode(mode); }}
+          scrollLock={scrollLock}
+          onToggleScrollLock={() => { vibrate(8); setScrollLock(prev => !prev); }}
+          controlEnabled={controlEnabled}
+          onToggleControl={() => { vibrate(8); setControlEnabled(prev => !prev); }}
+          nativeScale={nativeScale}
+          onToggleNativeScale={() => { vibrate(8); setNativeScale(prev => !prev); }}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={() => { vibrate(8); toggleFullscreen(); }}
+          onOpenKeyboard={() => { vibrate(8); setShowKeyboard(true); }}
+          onRightClick={() => { vibrate(8); handleRightClick(); }}
+          onQuickAction={() => { vibrate(8); setShowKeyboard(true); }}
+          onEndSession={handleEndSession}
+          latencyMs={latencyMs}
+        />
       )}
 
       {/* Teclado en pantalla con atajos y texto Unicode */}
