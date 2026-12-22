@@ -378,10 +378,14 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
 
   const handleContextMenu = (e: React.MouseEvent, key: string) => {
     e.preventDefault();
-    // En móvil, mantener presionado dispara onContextMenu justo después del timer: evitar doble toggle
+    // Si el timer de long-press ya abrió/cerró el menú recién, ignorar contextmenu sintético
     if (longPressFiredRef.current || Date.now() - lastLongPressAtRef.current < 900) {
       return;
     }
+    // Si contextmenu llegó antes que el timer (ej. ~390ms en Android), cancelar el timer pendiente
+    cancelLongPress();
+    longPressFiredRef.current = true;
+    lastLongPressAtRef.current = Date.now();
     toggleQuickMenu(key);
   };
 
@@ -1200,7 +1204,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 onMouseEnter={() => setHoveredHost(key)}
                 onMouseLeave={() => setHoveredHost(null)}
                 onClick={() => {
-                  if (longPressFiredRef.current) {
+                  if (longPressFiredRef.current || Date.now() - lastLongPressAtRef.current < 700) {
                     longPressFiredRef.current = false;
                     return;
                   }
@@ -1458,7 +1462,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               <div
                 className={`veyon-screen-frame ${online ? 'is-online' : ''} ${online && thumb ? 'has-thumb' : ''}`}
                 onClick={() => {
-                  if (longPressFiredRef.current) {
+                  if (longPressFiredRef.current || Date.now() - lastLongPressAtRef.current < 700) {
                     longPressFiredRef.current = false;
                     return;
                   }
