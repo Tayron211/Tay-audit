@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Search,
   Barcode,
@@ -188,6 +188,29 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
     const start = (currentPage - 1) * pageSize;
     return filteredList.slice(start, start + pageSize);
   }, [filteredList, currentPage, pageSize]);
+
+  const cardsGridRef = useRef<HTMLDivElement>(null);
+  const [cardCols, setCardCols] = useState<number>(() => {
+    if (typeof window === 'undefined' || window.innerWidth <= 1024) return 1;
+    return Math.max(1, Math.floor((window.innerWidth - 64 + 12) / 372));
+  });
+
+  useEffect(() => {
+    const el = cardsGridRef.current;
+    if (!el) return;
+    const updateCols = () => {
+      if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
+        setCardCols(1);
+        return;
+      }
+      const w = el.clientWidth;
+      if (w > 0) setCardCols(Math.max(1, Math.floor((w + 12) / 372)));
+    };
+    updateCols();
+    const ro = new ResizeObserver(updateCols);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [viewMode, filteredList.length]);
 
   const handlePageChange = (newPage: number) => {
     setCurrentPage(newPage);
@@ -1268,41 +1291,57 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
         </div>
       </div>
 
-      {/* 3. VISTA MÓVIL Y TABLET RESPONSIVA (100% FLUIDA, SIN CORTES LATERALES) */}
+      {/* 3. VISTA MÓVIL Y TABLET RESPONSIVA + FICHAS MASONRY EN DESKTOP */}
       <div
+        ref={cardsGridRef}
         className={`mobile-inventory-cards ${viewMode === 'table' ? 'force-hidden' : ''} ${viewMode === 'cards' ? 'force-visible' : ''}`}
         style={{ width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}
       >
         {filteredList.length === 0 ? (
-          <div className="acrylic-card" style={{ padding: '24px 16px', textAlign: 'center', borderRadius: '8px' }}>
+          <div className="acrylic-card" style={{ padding: '24px 16px', textAlign: 'center', borderRadius: '8px', width: '100%' }}>
             <Monitor size={28} color="var(--text-muted)" style={{ margin: '0 auto 6px auto', opacity: 0.5 }} />
             <h3 style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
               No se encontraron equipos
             </h3>
           </div>
         ) : (
-          paginatedList.map((device) => {
-            const isExpanded = expandedIds.has(device.id);
-            const smartCategory = detectSmartCategory(device);
-            const { icon: CatIcon, color: catColor } = getCategoryIcon(smartCategory);
-            const sb = getDeviceStatusBadge(device.status);
+          Array.from({ length: cardCols }, (_, colIdx) => (
+            <div
+              key={colIdx}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                width: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px'
+              }}
+            >
+              {paginatedList
+                .filter((_, idx) => idx % cardCols === colIdx)
+                .map((device) => {
+                  const isExpanded = expandedIds.has(device.id);
+                  const smartCategory = detectSmartCategory(device);
+                  const { icon: CatIcon, color: catColor } = getCategoryIcon(smartCategory);
+                  const sb = getDeviceStatusBadge(device.status);
 
-            return (
-              <div
-                key={`mob-${device.id}`}
-                id={`inventory-card-mob-${device.id}`}
-                data-category={smartCategory}
-                className="inventory-card"
-                style={{
-                  borderRadius: '8px',
-                  border: isExpanded ? '1px solid var(--accent-primary)' : '1px solid var(--border-acrylic)',
-                  borderLeft: `2px solid ${catColor || '#FDBA30'}`,
-                  background: isExpanded ? 'var(--bg-canvas-subtle)' : 'var(--bg-acrylic-card)',
-                  padding: '8px 10px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px'
-                }}
+                  return (
+                    <div
+                      key={`mob-${device.id}`}
+                      id={`inventory-card-mob-${device.id}`}
+                      data-category={smartCategory}
+                      className="inventory-card"
+                      style={{
+                        marginBottom: 0,
+                        borderRadius: '8px',
+                        border: isExpanded ? '1px solid var(--accent-primary)' : '1px solid var(--border-acrylic)',
+                        borderLeft: `2px solid ${catColor || '#FDBA30'}`,
+                        background: isExpanded ? 'var(--bg-canvas-subtle)' : 'var(--bg-acrylic-card)',
+                        padding: '8px 10px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px'
+                      }}
               >
                 {/* Cabecera Móvil: Icono, Hostname, Estado y Botones */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
@@ -1435,8 +1474,10 @@ export const AuditListView: React.FC<AuditListViewProps> = ({
                   </div>
                 </div>
               </div>
-            );
-          })
+                  );
+                })}
+            </div>
+          ))
         )}
       </div>
 
