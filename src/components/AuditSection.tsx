@@ -158,27 +158,42 @@ export const AuditSection: React.FC<AuditSectionProps> = ({
           </button>
         </div>
 
-        {/* Botón Registrar: Siempre alineado al extremo derecho */}
-        <button
-          type="button"
-          onClick={onOpenAuditModal}
-          className="btn-flat btn-primary audit-register-btn"
+        {/* Botón Registrar visible con transición suave solo en Lista de Equipos */}
+        <div
+          aria-hidden={activeView !== 'list'}
           style={{
-            padding: '6px 13px',
-            fontSize: '0.76rem',
-            fontWeight: 800,
-            gap: '6px',
-            borderRadius: '8px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            boxShadow: '0 2px 8px var(--accent-glow)',
-            flexShrink: 0
+            maxWidth: activeView === 'list' ? '140px' : '0px',
+            opacity: activeView === 'list' ? 1 : 0,
+            transform: activeView === 'list' ? 'translateX(0)' : 'translateX(6px)',
+            marginLeft: activeView === 'list' ? '0px' : '-8px',
+            overflow: 'hidden',
+            pointerEvents: activeView === 'list' ? 'auto' : 'none',
+            flexShrink: 0,
+            transition: 'max-width 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), margin-left 0.24s cubic-bezier(0.16, 1, 0.3, 1)'
           }}
-          title="Registrar nuevo equipo en inventario"
         >
-          <Plus size={14} />
-          <span>Registrar</span>
-        </button>
+          <button
+            type="button"
+            tabIndex={activeView === 'list' ? 0 : -1}
+            onClick={onOpenAuditModal}
+            className="btn-flat btn-primary audit-register-btn"
+            style={{
+              padding: '6px 13px',
+              fontSize: '0.76rem',
+              fontWeight: 800,
+              gap: '6px',
+              borderRadius: '8px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              boxShadow: '0 2px 8px var(--accent-glow)',
+              whiteSpace: 'nowrap'
+            }}
+            title="Registrar nuevo equipo en inventario"
+          >
+            <Plus size={14} />
+            <span>Registrar</span>
+          </button>
+        </div>
       </div>
 
       {/* CONTENEDOR CON TRANSICIÓN SUAVE DE FADE AL APARECER Y DESAPARECER */}
