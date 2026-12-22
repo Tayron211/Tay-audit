@@ -905,15 +905,12 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                     style={{
                       position: 'absolute',
                       inset: 0,
-                      backgroundColor: 'rgba(9, 13, 24, 0.88)',
-                      backdropFilter: 'blur(6px)',
-                      WebkitBackdropFilter: 'blur(6px)',
+                      backgroundColor: 'rgba(15, 23, 42, 0.92)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: '6px',
                       padding: '6px',
-                      animation: 'veyonBarIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards',
                       zIndex: 10
                     }}
                   >
@@ -931,14 +928,13 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
-                            backgroundColor: quickConfirmAction === 'restart' ? 'rgba(245, 158, 11, 0.22)' : 'rgba(239, 68, 68, 0.24)',
-                            border: quickConfirmAction === 'restart' ? '1px solid rgba(245, 158, 11, 0.55)' : '1px solid rgba(239, 68, 68, 0.55)',
-                            color: quickConfirmAction === 'restart' ? '#fbbf24' : '#f87171',
-                            transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1)'
+                            backgroundColor: quickConfirmAction === 'restart' ? 'rgba(245, 158, 11, 0.24)' : 'rgba(239, 68, 68, 0.26)',
+                            border: quickConfirmAction === 'restart' ? '1.5px solid rgba(251, 191, 36, 0.7)' : '1.5px solid rgba(248, 113, 113, 0.7)',
+                            color: quickConfirmAction === 'restart' ? '#fbbf24' : '#f87171'
                           }}
                           title={`Confirmar ${quickConfirmAction === 'restart' ? 'Reinicio' : 'Apagado'}`}
                         >
-                          <Check size={16} color={quickConfirmAction === 'restart' ? '#fbbf24' : '#f87171'} />
+                          <Check size={16} color={quickConfirmAction === 'restart' ? '#fbbf24' : '#f87171'} fill="none" strokeWidth={2.4} />
                         </button>
                         <button
                           type="button"
@@ -952,14 +948,13 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
-                            backgroundColor: 'rgba(148, 163, 184, 0.18)',
-                            border: '1px solid rgba(148, 163, 184, 0.4)',
-                            color: '#cbd5e1',
-                            transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1)'
+                            backgroundColor: 'rgba(148, 163, 184, 0.2)',
+                            border: '1.5px solid rgba(203, 213, 225, 0.5)',
+                            color: '#e2e8f0'
                           }}
                           title="Cancelar"
                         >
-                          <X size={16} color="#cbd5e1" />
+                          <X size={16} color="#e2e8f0" fill="none" strokeWidth={2.4} />
                         </button>
                       </>
                     ) : (
@@ -968,106 +963,101 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                           type="button"
                           onClick={() => { setQuickMenuHost(null); onConnectRemote(d); }}
                           style={{
-                            width: '31px',
-                            height: '31px',
+                            width: '32px',
+                            height: '32px',
                             padding: 0,
                             borderRadius: '8px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
-                            backgroundColor: 'rgba(16, 185, 129, 0.2)',
-                            border: '1px solid rgba(16, 185, 129, 0.5)',
-                            color: '#34d399',
-                            transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1)'
+                            backgroundColor: 'rgba(16, 185, 129, 0.22)',
+                            border: '1.5px solid rgba(52, 211, 153, 0.65)',
+                            color: '#34d399'
                           }}
                           title="Conectar Remoto"
                         >
-                          <Monitor size={15} color="#34d399" />
+                          <Monitor size={16} color="#34d399" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleSingleCommand(key, 'display_clone')}
                           style={{
-                            width: '31px',
-                            height: '31px',
+                            width: '32px',
+                            height: '32px',
                             padding: 0,
                             borderRadius: '8px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
-                            backgroundColor: 'rgba(56, 189, 248, 0.2)',
-                            border: '1px solid rgba(56, 189, 248, 0.5)',
-                            color: '#38bdf8',
-                            transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1)'
+                            backgroundColor: 'rgba(56, 189, 248, 0.22)',
+                            border: '1.5px solid rgba(56, 189, 248, 0.65)',
+                            color: '#38bdf8'
                           }}
                           title="Duplicar Pantalla"
                         >
-                          <ScreenShare size={15} color="#38bdf8" />
+                          <ScreenShare size={16} color="#38bdf8" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           onClick={() => setQuickConfirmAction('restart')}
                           style={{
-                            width: '31px',
-                            height: '31px',
+                            width: '32px',
+                            height: '32px',
                             padding: 0,
                             borderRadius: '8px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
-                            backgroundColor: 'rgba(245, 158, 11, 0.2)',
-                            border: '1px solid rgba(245, 158, 11, 0.5)',
-                            color: '#fbbf24',
-                            transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1)'
+                            backgroundColor: 'rgba(245, 158, 11, 0.22)',
+                            border: '1.5px solid rgba(251, 191, 36, 0.65)',
+                            color: '#fbbf24'
                           }}
                           title="Reiniciar Equipo"
                         >
-                          <RotateCw size={15} color="#fbbf24" />
+                          <RotateCw size={16} color="#fbbf24" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           onClick={() => setQuickConfirmAction('shutdown')}
                           style={{
-                            width: '31px',
-                            height: '31px',
+                            width: '32px',
+                            height: '32px',
                             padding: 0,
                             borderRadius: '8px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
-                            backgroundColor: 'rgba(239, 68, 68, 0.2)',
-                            border: '1px solid rgba(239, 68, 68, 0.5)',
-                            color: '#f87171',
-                            transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1)'
+                            backgroundColor: 'rgba(239, 68, 68, 0.22)',
+                            border: '1.5px solid rgba(248, 113, 113, 0.65)',
+                            color: '#f87171'
                           }}
                           title="Apagar Equipo"
                         >
-                          <Power size={15} color="#f87171" />
+                          <Power size={16} color="#f87171" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           onClick={() => { setQuickMenuHost(null); setQuickConfirmAction(null); }}
                           style={{
-                            width: '27px',
-                            height: '27px',
+                            width: '28px',
+                            height: '28px',
                             padding: 0,
                             borderRadius: '7px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
-                            backgroundColor: 'rgba(148, 163, 184, 0.18)',
-                            border: '1px solid rgba(148, 163, 184, 0.38)',
-                            color: '#cbd5e1',
-                            transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1)'
+                            backgroundColor: 'rgba(148, 163, 184, 0.2)',
+                            border: '1.5px solid rgba(203, 213, 225, 0.45)',
+                            color: '#e2e8f0'
                           }}
                           title="Cerrar"
                         >
-                          <X size={13} color="#cbd5e1" />
+                          <X size={14} color="#e2e8f0" fill="none" strokeWidth={2.4} />
                         </button>
                       </>
                     )}
