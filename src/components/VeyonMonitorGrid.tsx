@@ -347,13 +347,216 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   const lastBatchCountRef = React.useRef<number>(2);
   if (selectedCount >= 2) lastBatchCountRef.current = selectedCount;
   const displayBatchCount = selectedCount >= 2 ? selectedCount : lastBatchCountRef.current;
-  const openTicketsByHost = useMemo(() => {
-    const map = new Set<string>();
+  const openTicketCountByHost = useMemo(() => {
+    const map = new Map<string, number>();
     tickets.forEach(t => {
-      if (t.status !== 'resuelto' && t.hostname) map.add(t.hostname.toUpperCase());
+      if (t.status !== 'resuelto' && t.hostname) {
+        const k = t.hostname.toUpperCase();
+        map.set(k, (map.get(k) || 0) + 1);
+      }
     });
     return map;
   }, [tickets]);
+
+  const renderQuickOverlay = (d: Device, key: string, catName: string) => {
+    if (quickMenuHost !== key) return null;
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundColor: 'rgba(15, 23, 42, 0.92)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '7px',
+          padding: '6px',
+          animation: 'veyonQuickFade 0.18s ease forwards',
+          zIndex: 10
+        }}
+      >
+        {quickConfirmAction ? (
+          <>
+            <button
+              type="button"
+              className="veyon-quick-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); handleSingleCommand(key, quickConfirmAction); }}
+              style={{
+                width: '34px',
+                height: '34px',
+                padding: 0,
+                borderRadius: '9px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                backgroundColor: quickConfirmAction === 'restart' ? 'rgba(245, 158, 11, 0.24)' : 'rgba(239, 68, 68, 0.26)',
+                border: quickConfirmAction === 'restart' ? '1.5px solid rgba(251, 191, 36, 0.7)' : '1.5px solid rgba(248, 113, 113, 0.7)',
+                color: quickConfirmAction === 'restart' ? '#fbbf24' : '#f87171',
+                animation: 'veyonQuickBtnIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) backwards'
+              }}
+              title={`Confirmar ${quickConfirmAction === 'restart' ? 'Reinicio' : 'Apagado'}`}
+            >
+              <Check size={16} color={quickConfirmAction === 'restart' ? '#fbbf24' : '#f87171'} fill="none" strokeWidth={2.4} />
+            </button>
+            <button
+              type="button"
+              className="veyon-quick-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); setQuickConfirmAction(null); }}
+              style={{
+                width: '34px',
+                height: '34px',
+                padding: 0,
+                borderRadius: '9px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                backgroundColor: 'rgba(148, 163, 184, 0.2)',
+                border: '1.5px solid rgba(203, 213, 225, 0.5)',
+                color: '#e2e8f0',
+                animation: 'veyonQuickBtnIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) 40ms backwards'
+              }}
+              title="Cancelar"
+            >
+              <X size={16} color="#e2e8f0" fill="none" strokeWidth={2.4} />
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="veyon-quick-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setQuickMenuHost(null);
+                setQuickConfirmAction(null);
+                setEditingHost(key);
+                setEditName(prefs[key]?.customName || '');
+                setEditCategory(prefs[key]?.categoryGroup || catName);
+                setIsNewCategoryMode(false);
+              }}
+              style={{
+                position: 'absolute',
+                top: '6px',
+                right: '6px',
+                width: '22px',
+                height: '22px',
+                padding: 0,
+                borderRadius: '6px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                border: '1px solid rgba(255, 255, 255, 0.35)',
+                color: '#ffffff',
+                animation: 'veyonQuickBtnIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) backwards'
+              }}
+              title="Personalizar y Gestión STIVIE"
+            >
+              <Edit3 size={12} color="#ffffff" fill="none" strokeWidth={2.2} />
+            </button>
+            <button
+              type="button"
+              className="veyon-quick-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); setQuickMenuHost(null); onConnectRemote(d); }}
+              style={{
+                width: '32px',
+                height: '32px',
+                padding: 0,
+                borderRadius: '8px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                backgroundColor: 'rgba(16, 185, 129, 0.22)',
+                border: '1.5px solid rgba(52, 211, 153, 0.65)',
+                color: '#34d399',
+                animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0ms backwards'
+              }}
+              title="Conectar Remoto"
+            >
+              <Monitor size={16} color="#34d399" fill="none" strokeWidth={2.2} />
+            </button>
+            <button
+              type="button"
+              className="veyon-quick-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); handleSingleCommand(key, 'display_clone'); }}
+              style={{
+                width: '32px',
+                height: '32px',
+                padding: 0,
+                borderRadius: '8px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                backgroundColor: 'rgba(56, 189, 248, 0.22)',
+                border: '1.5px solid rgba(56, 189, 248, 0.65)',
+                color: '#38bdf8',
+                animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 35ms backwards'
+              }}
+              title="Duplicar Pantalla"
+            >
+              <ScreenShare size={16} color="#38bdf8" fill="none" strokeWidth={2.2} />
+            </button>
+            <button
+              type="button"
+              className="veyon-quick-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); setQuickConfirmAction('restart'); }}
+              style={{
+                width: '32px',
+                height: '32px',
+                padding: 0,
+                borderRadius: '8px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                backgroundColor: 'rgba(245, 158, 11, 0.22)',
+                border: '1.5px solid rgba(251, 191, 36, 0.65)',
+                color: '#fbbf24',
+                animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 70ms backwards'
+              }}
+              title="Reiniciar Equipo"
+            >
+              <RotateCw size={16} color="#fbbf24" fill="none" strokeWidth={2.2} />
+            </button>
+            <button
+              type="button"
+              className="veyon-quick-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); setQuickConfirmAction('shutdown'); }}
+              style={{
+                width: '32px',
+                height: '32px',
+                padding: 0,
+                borderRadius: '8px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                backgroundColor: 'rgba(239, 68, 68, 0.22)',
+                border: '1.5px solid rgba(248, 113, 113, 0.65)',
+                color: '#f87171',
+                animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 105ms backwards'
+              }}
+              title="Apagar Equipo"
+            >
+              <Power size={16} color="#f87171" fill="none" strokeWidth={2.2} />
+            </button>
+          </>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div style={{
@@ -826,6 +1029,188 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             </div>
           )}
         </div>
+      ) : !liveMonitor ? (
+        /* Vista tipo Lista por defecto cuando En Vivo está apagado */
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            padding: '14px',
+            borderRadius: '16px',
+            backgroundColor: 'var(--bg-acrylic)',
+            border: '1px solid var(--border-acrylic)',
+            animation: 'veyonQuickFade 0.2s ease forwards'
+          }}
+        >
+          {visibleDevices.map((d) => {
+            const key = d.hostname.toUpperCase();
+            const online = isDeviceOnline(d);
+            const isSelected = selectedHosts.has(key);
+            const isHovered = hoveredHost === key;
+            const openCount = openTicketCountByHost.get(key) || 0;
+            const displayName = getDeviceDisplayName(d);
+            const catName = getDeviceCategory(d);
+
+            return (
+              <div
+                key={d.id}
+                onDoubleClick={() => onConnectRemote(d)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setQuickConfirmAction(null);
+                  setQuickMenuHost(prev => (prev === key ? null : key));
+                }}
+                onPointerDown={() => startLongPress(key)}
+                onPointerUp={cancelLongPress}
+                onPointerLeave={() => { cancelLongPress(); setHoveredHost(null); }}
+                onPointerCancel={cancelLongPress}
+                onMouseEnter={() => setHoveredHost(key)}
+                onMouseLeave={() => setHoveredHost(null)}
+                onClick={() => {
+                  if (longPressFiredRef.current) {
+                    longPressFiredRef.current = false;
+                    return;
+                  }
+                  if (quickMenuHost === key) {
+                    setQuickMenuHost(null);
+                    setQuickConfirmAction(null);
+                    return;
+                  }
+                  if (multiSelectMode) {
+                    toggleSelect(d.hostname);
+                  } else {
+                    selectSingle(d.hostname);
+                  }
+                }}
+                style={{
+                  position: 'relative',
+                  overflow: 'hidden',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '10px 14px',
+                  padding: '11px 14px',
+                  borderRadius: '12px',
+                  backgroundColor: isSelected
+                    ? 'rgba(253, 186, 48, 0.14)'
+                    : isHovered
+                      ? 'var(--bg-canvas-subtle)'
+                      : 'var(--bg-canvas-subtle)',
+                  border: isSelected
+                    ? '1.5px solid var(--accent-primary)'
+                    : isHovered
+                      ? '1.5px solid var(--border-acrylic-hover, var(--border-acrylic))'
+                      : '1px solid var(--border-acrylic)',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.18s ease, border-color 0.18s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+                  transform: isHovered ? 'translateX(2px)' : 'translateX(0)'
+                }}
+                title="Clic para seleccionar • Doble clic para conectar • Mantener presionado para acciones"
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 220px' }}>
+                  {multiSelectMode && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSelect(d.hostname);
+                      }}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        padding: '2px',
+                        color: isSelected ? '#FDBA30' : 'var(--text-muted)',
+                        display: 'inline-flex',
+                        cursor: 'pointer'
+                      }}
+                      aria-label={`Seleccionar ${displayName}`}
+                    >
+                      {isSelected ? <CheckSquare size={16} /> : <Square size={16} />}
+                    </button>
+                  )}
+
+                  <span
+                    style={{
+                      width: '9px',
+                      height: '9px',
+                      borderRadius: '50%',
+                      flexShrink: 0,
+                      backgroundColor: online ? '#10b981' : d.stivieInstalled ? '#94a3b8' : '#f59e0b',
+                      boxShadow: online ? '0 0 8px rgba(16, 185, 129, 0.7)' : 'none'
+                    }}
+                  />
+
+                  <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                        {displayName}
+                      </span>
+                      {displayName !== d.hostname && (
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                          {d.hostname}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                      <span>{d.assignedUser || 'Sin usuario'}</span>
+                      <span>·</span>
+                      <span style={{ fontFamily: 'monospace', color: 'var(--accent-cyan)' }}>{d.ipAddress || 'N/A'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '3px 9px',
+                    borderRadius: '999px',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    backgroundColor: online
+                      ? 'rgba(16, 185, 129, 0.14)'
+                      : d.stivieInstalled
+                        ? 'rgba(148, 163, 184, 0.14)'
+                        : 'rgba(245, 158, 11, 0.14)',
+                    border: online
+                      ? '1px solid rgba(16, 185, 129, 0.38)'
+                      : d.stivieInstalled
+                        ? '1px solid rgba(148, 163, 184, 0.3)'
+                        : '1px solid rgba(245, 158, 11, 0.38)',
+                    color: online ? '#10b981' : d.stivieInstalled ? 'var(--text-secondary)' : '#f59e0b'
+                  }}>
+                    <Monitor size={12} fill="none" strokeWidth={2.2} />
+                    <span>{online ? 'STIVIE activo' : d.stivieInstalled ? 'STIVIE inactivo' : 'Sin STIVIE'}</span>
+                  </span>
+
+                  {openCount > 0 && (
+                    <span style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '3px 9px',
+                      borderRadius: '999px',
+                      fontSize: '0.7rem',
+                      fontWeight: 800,
+                      backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                      border: '1px solid rgba(239, 68, 68, 0.4)',
+                      color: '#ef4444'
+                    }}>
+                      <AlertTriangle size={12} fill="none" strokeWidth={2.2} />
+                      <span>{openCount} {openCount === 1 ? 'ticket activo' : 'tickets activos'}</span>
+                    </span>
+                  )}
+                </div>
+
+                {renderQuickOverlay(d, key, catName)}
+              </div>
+            );
+          })}
+        </div>
       ) : (
       <div
         style={{
@@ -835,7 +1220,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           padding: '16px',
           borderRadius: '16px',
           backgroundColor: 'var(--bg-acrylic)',
-          border: '1px solid var(--border-acrylic)'
+          border: '1px solid var(--border-acrylic)',
+          animation: 'veyonQuickFade 0.22s ease forwards'
         }}
       >
         {visibleDevices.map((d, idx) => {
@@ -843,7 +1229,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           const online = isDeviceOnline(d);
           const isSelected = selectedHosts.has(key);
           const isHovered = hoveredHost === key;
-          const hasAlert = openTicketsByHost.has(key);
+          const hasAlert = (openTicketCountByHost.get(key) || 0) > 0;
           const thumb = thumbs[key]?.img;
           const displayName = getDeviceDisplayName(d);
           const catName = getDeviceCategory(d);
@@ -984,203 +1370,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                   }}
                 />
 
-                {/* Menú rápido de SOLO ICONOS al mantener presionado (mantener presionado de nuevo para cerrar) */}
-                {quickMenuHost === key && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '7px',
-                      padding: '6px',
-                      animation: 'veyonQuickFade 0.18s ease forwards',
-                      zIndex: 10
-                    }}
-                  >
-                    {quickConfirmAction ? (
-                      <>
-                        <button
-                          type="button"
-                          className="veyon-quick-btn"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => { e.stopPropagation(); handleSingleCommand(key, quickConfirmAction); }}
-                          style={{
-                            width: '34px',
-                            height: '34px',
-                            padding: 0,
-                            borderRadius: '9px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            backgroundColor: quickConfirmAction === 'restart' ? 'rgba(245, 158, 11, 0.24)' : 'rgba(239, 68, 68, 0.26)',
-                            border: quickConfirmAction === 'restart' ? '1.5px solid rgba(251, 191, 36, 0.7)' : '1.5px solid rgba(248, 113, 113, 0.7)',
-                            color: quickConfirmAction === 'restart' ? '#fbbf24' : '#f87171',
-                            animation: 'veyonQuickBtnIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) backwards'
-                          }}
-                          title={`Confirmar ${quickConfirmAction === 'restart' ? 'Reinicio' : 'Apagado'}`}
-                        >
-                          <Check size={16} color={quickConfirmAction === 'restart' ? '#fbbf24' : '#f87171'} fill="none" strokeWidth={2.4} />
-                        </button>
-                        <button
-                          type="button"
-                          className="veyon-quick-btn"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => { e.stopPropagation(); setQuickConfirmAction(null); }}
-                          style={{
-                            width: '34px',
-                            height: '34px',
-                            padding: 0,
-                            borderRadius: '9px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            backgroundColor: 'rgba(148, 163, 184, 0.2)',
-                            border: '1.5px solid rgba(203, 213, 225, 0.5)',
-                            color: '#e2e8f0',
-                            animation: 'veyonQuickBtnIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) 40ms backwards'
-                          }}
-                          title="Cancelar"
-                        >
-                          <X size={16} color="#e2e8f0" fill="none" strokeWidth={2.4} />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="veyon-quick-btn"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setQuickMenuHost(null);
-                            setQuickConfirmAction(null);
-                            setEditingHost(key);
-                            setEditName(prefs[key]?.customName || '');
-                            setEditCategory(prefs[key]?.categoryGroup || catName);
-                            setIsNewCategoryMode(false);
-                          }}
-                          style={{
-                            position: 'absolute',
-                            top: '6px',
-                            right: '6px',
-                            width: '22px',
-                            height: '22px',
-                            padding: 0,
-                            borderRadius: '6px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            backgroundColor: 'rgba(255, 255, 255, 0.14)',
-                            border: '1px solid rgba(255, 255, 255, 0.35)',
-                            color: '#ffffff',
-                            animation: 'veyonQuickBtnIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) backwards'
-                          }}
-                          title="Personalizar y Gestión STIVIE"
-                        >
-                          <Edit3 size={12} color="#ffffff" fill="none" strokeWidth={2.2} />
-                        </button>
-                        <button
-                          type="button"
-                          className="veyon-quick-btn"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => { e.stopPropagation(); setQuickMenuHost(null); onConnectRemote(d); }}
-                          style={{
-                            width: '32px',
-                            height: '32px',
-                            padding: 0,
-                            borderRadius: '8px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            backgroundColor: 'rgba(16, 185, 129, 0.22)',
-                            border: '1.5px solid rgba(52, 211, 153, 0.65)',
-                            color: '#34d399',
-                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0ms backwards'
-                          }}
-                          title="Conectar Remoto"
-                        >
-                          <Monitor size={16} color="#34d399" fill="none" strokeWidth={2.2} />
-                        </button>
-                        <button
-                          type="button"
-                          className="veyon-quick-btn"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => { e.stopPropagation(); handleSingleCommand(key, 'display_clone'); }}
-                          style={{
-                            width: '32px',
-                            height: '32px',
-                            padding: 0,
-                            borderRadius: '8px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            backgroundColor: 'rgba(56, 189, 248, 0.22)',
-                            border: '1.5px solid rgba(56, 189, 248, 0.65)',
-                            color: '#38bdf8',
-                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 35ms backwards'
-                          }}
-                          title="Duplicar Pantalla"
-                        >
-                          <ScreenShare size={16} color="#38bdf8" fill="none" strokeWidth={2.2} />
-                        </button>
-                        <button
-                          type="button"
-                          className="veyon-quick-btn"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => { e.stopPropagation(); setQuickConfirmAction('restart'); }}
-                          style={{
-                            width: '32px',
-                            height: '32px',
-                            padding: 0,
-                            borderRadius: '8px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            backgroundColor: 'rgba(245, 158, 11, 0.22)',
-                            border: '1.5px solid rgba(251, 191, 36, 0.65)',
-                            color: '#fbbf24',
-                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 70ms backwards'
-                          }}
-                          title="Reiniciar Equipo"
-                        >
-                          <RotateCw size={16} color="#fbbf24" fill="none" strokeWidth={2.2} />
-                        </button>
-                        <button
-                          type="button"
-                          className="veyon-quick-btn"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => { e.stopPropagation(); setQuickConfirmAction('shutdown'); }}
-                          style={{
-                            width: '32px',
-                            height: '32px',
-                            padding: 0,
-                            borderRadius: '8px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            backgroundColor: 'rgba(239, 68, 68, 0.22)',
-                            border: '1.5px solid rgba(248, 113, 113, 0.65)',
-                            color: '#f87171',
-                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 105ms backwards'
-                          }}
-                          title="Apagar Equipo"
-                        >
-                          <Power size={16} color="#f87171" fill="none" strokeWidth={2.2} />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
+                {renderQuickOverlay(d, key, catName)}
               </div>
 
               {/* Base/Pie del monitor */}
