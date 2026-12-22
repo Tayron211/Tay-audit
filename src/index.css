@@ -4380,13 +4380,12 @@ div.desktop-inventory-table.force-visible {
 .card-drawer-accordion {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-    visibility 0.35s;
+  transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease,
+    visibility 0.22s;
   opacity: 0;
   visibility: hidden;
   overflow: hidden;
-  will-change: grid-template-rows, opacity;
 }
 
 .card-drawer-accordion.is-expanded {
@@ -4398,32 +4397,22 @@ div.desktop-inventory-table.force-visible {
 .card-drawer-inner {
   min-height: 0;
   overflow: hidden;
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-  transform: translateY(-8px);
+  contain: layout style;
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, -4px, 0);
   opacity: 0;
 }
 
 .card-drawer-accordion.is-expanded>.card-drawer-inner {
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0);
   opacity: 1;
 }
 
-/* Staggered micro-animation for spec cards inside inventory drawer */
-.card-drawer-accordion.is-expanded .inventory-card-drawer .acrylic-card {
-  animation: cardSpecFadeUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes cardSpecFadeUp {
-  0% {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* Evita blurs costosos en GPU durante el despliegue del drawer a 120fps */
+.inventory-card-drawer .acrylic-card {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
 }
 
 /* Smooth expansion and state transitions for inventory card rows */
