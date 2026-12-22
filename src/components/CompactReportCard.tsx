@@ -28,8 +28,8 @@ interface CompactReportCardProps {
   onDuplicateScreen: (hostname: string) => Promise<void>;
   onSelectDevice?: (device: Device) => void;
 }
-/** Alto fijo de toda tarjeta colapsada: garantiza una grilla perfectamente simétrica sin espacio vacío inferior. */
-const COLLAPSED_HEIGHT = 208;
+/** Alto mínimo simétrico de tarjeta colapsada sin recortar contenido. */
+const COLLAPSED_MIN_HEIGHT = 216;
 
 export const CompactReportCard: React.FC<CompactReportCardProps> = ({
   ticket,
@@ -57,7 +57,7 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
   // Expansión fluida en el flujo del documento: la tarjeta empuja naturalmente a las de abajo
   const cardRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  const [contentHeight, setContentHeight] = useState<number>(COLLAPSED_HEIGHT);
+  const [contentHeight, setContentHeight] = useState<number>(COLLAPSED_MIN_HEIGHT);
 
   useLayoutEffect(() => {
     const el = measureRef.current;
@@ -75,7 +75,7 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
         ? Math.max(measureRef.current.scrollHeight, measureRef.current.offsetHeight)
         : contentHeight;
       scrollElementIntoView(cardRef.current, {
-        targetHeight: Math.max(contentHeight, measured, COLLAPSED_HEIGHT),
+        targetHeight: Math.max(contentHeight, measured, COLLAPSED_MIN_HEIGHT),
         delay: 50
       });
     }
@@ -88,7 +88,7 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
         ? Math.max(measureRef.current.scrollHeight, measureRef.current.offsetHeight)
         : contentHeight;
       scrollElementIntoView(cardRef.current, {
-        targetHeight: Math.max(contentHeight, measured, COLLAPSED_HEIGHT),
+        targetHeight: Math.max(contentHeight, measured, COLLAPSED_MIN_HEIGHT),
         delay: 70
       });
     }
@@ -207,9 +207,12 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
       className="acrylic-card report-recuadro"
       style={{
         position: 'relative',
-        height: isExpanded ? `${Math.max(contentHeight, COLLAPSED_HEIGHT)}px` : `${COLLAPSED_HEIGHT}px`,
+        minHeight: `${COLLAPSED_MIN_HEIGHT}px`,
+        height: isExpanded ? `${Math.max(contentHeight, COLLAPSED_MIN_HEIGHT)}px` : 'auto',
         overflow: 'hidden',
         minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
         borderRadius: '12px',
         border: `1px solid ${isExpanded ? 'var(--accent-primary)' : 'var(--border-acrylic)'}`,
         transition: 'height 0.38s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease, border-color 0.3s ease',
@@ -221,7 +224,7 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
         zIndex: isExpanded ? 5 : 1
       }}
     >
-      <div ref={measureRef} data-auto-scroll-measure="true" style={{ display: 'flex', flexDirection: 'column', minHeight: `${COLLAPSED_HEIGHT}px` }}>
+      <div ref={measureRef} data-auto-scroll-measure="true" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: `${COLLAPSED_MIN_HEIGHT}px` }}>
         {/* Header: Categoría + Estado + Expandir (siempre visible) */}
         <div style={{
           display: 'flex',
@@ -404,11 +407,11 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
             </div>
           </div>
 
-          {/* Contenido extendido: solo interactivo al desplegar */}
+          {/* Contenido extendido: solo ocupa espacio e interactividad al desplegar */}
           <div
             aria-hidden={!isExpanded}
             style={{
-              display: 'flex',
+              display: isExpanded ? 'flex' : 'none',
               flexDirection: 'column',
               gap: '10px',
               opacity: isExpanded ? 1 : 0,
