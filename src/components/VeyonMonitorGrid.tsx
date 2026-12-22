@@ -62,6 +62,10 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   const [batchCatInput, setBatchCatInput] = useState<string>('');
   const [showBatchCat, setShowBatchCat] = useState<boolean>(false);
   const [confirmPower, setConfirmPower] = useState<'restart' | 'shutdown' | null>(null);
+  const [quickMenuHost, setQuickMenuHost] = useState<string | null>(null);
+  const [quickConfirmAction, setQuickConfirmAction] = useState<'restart' | 'shutdown' | null>(null);
+  const longPressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFiredRef = React.useRef<boolean>(false);
 
   const loadPrefs = useCallback(async () => {
     try {
@@ -183,6 +187,39 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
       onNotify(err?.message || 'Error enviando comando masivo');
     } finally {
       setBusyAction(null);
+    }
+  };
+
+  const handleSingleCommand = async (hostname: string, action: 'display_clone' | 'restart' | 'shutdown') => {
+    setBusyAction(action);
+    setQuickConfirmAction(null);
+    setQuickMenuHost(null);
+    try {
+      await api.triggerRemoteActionBatch([hostname], action);
+      const label = action === 'display_clone' ? 'Duplicar pantalla' : action === 'restart' ? 'Reinicio' : 'Apagado';
+      onNotify(`Comando "${label}" enviado a ${hostname}.`);
+    } catch (err: any) {
+      onNotify(err?.message || 'Error enviando comando');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const startLongPress = (key: string) => {
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    longPressFiredRef.current = false;
+    longPressTimerRef.current = setTimeout(() => {
+      longPressFiredRef.current = true;
+      setQuickConfirmAction(null);
+      setQuickMenuHost(key);
+      try { navigator.vibrate?.(12); } catch {}
+    }, 420);
+  };
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
     }
   };
 
@@ -317,8 +354,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         </div>
       </div>
 
-      {/* Barra de Acciones Masivas (solo visible cuando hay equipos seleccionados) */}
-      {selectedCount > 0 && (
+      {/* Barra de Acciones Masivas (solo visible cuando hay selección múltiple: 2 o más equipos) */}
+      {selectedCount >= 2 && (
         <div
           className="acrylic-card"
           style={{
@@ -505,6 +542,15 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             <div
               key={d.id}
               onDoubleClick={() => onConnectRemote(d)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setQuickConfirmAction(null);
+                setQuickMenuHost(key);
+              }}
+              onPointerDown={() => startLongPress(key)}
+              onPointerUp={cancelLongPress}
+              onPointerLeave={() => { cancelLongPress(); setHoveredHost(null); }}
+              onPointerCancel={cancelLongPress}
               onMouseEnter={() => setHoveredHost(key)}
               onMouseLeave={() => setHoveredHost(null)}
               style={{
@@ -543,7 +589,18 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             >
               {/* Marco de Monitor estilo Veyon */}
               <div
-                onClick={() => toggleSelect(d.hostname)}
+                onClick={() => {
+                  if (longPressFiredRef.current) {
+                    longPressFiredRef.current = false;
+                    return;
+                  }
+                  if (quickMenuHost === key) {
+                    setQuickMenuHost(null);
+                    setQuickConfirmAction(null);
+                    return;
+                  }
+                  toggleSelect(d.hostname);
+                }}
                 style={{
                   width: '100%',
                   aspectRatio: '16 / 10',
@@ -635,6 +692,99 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                     boxShadow: online ? '0 0 6px #10b981' : 'none'
                   }}
                 />
+
+                {/* Menú rápido de SOLO ICONOS al mantener presionado */}
+                {quickMenuHost === key && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      backgroundColor: 'rgba(9, 13, 24, 0.88)',
+                      backdropFilter: 'blur(6px)',
+                      WebkitBackdropFilter: 'blur(6px)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      padding: '6px',
+                      animation: 'veyonBarIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                      zIndex: 10
+                    }}
+                  >
+                    {quickConfirmAction ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleSingleCommand(key, quickConfirmAction)}
+                          className="btn-flat btn-danger"
+                          style={{ width: '34px', height: '34px', padding: 0, borderRadius: '9px', justifyContent: 'center' }}
+                          title={`Confirmar ${quickConfirmAction === 'restart' ? 'Reinicio' : 'Apagado'}`}
+                        >
+                          <Check size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQuickConfirmAction(null)}
+                          className="btn-flat"
+                          style={{ width: '34px', height: '34px', padding: 0, borderRadius: '9px', justifyContent: 'center' }}
+                          title="Cancelar"
+                        >
+                          <X size={16} />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => { setQuickMenuHost(null); onConnectRemote(d); }}
+                          className="btn-flat"
+                          style={{ width: '30px', height: '30px', padding: 0, borderRadius: '8px', justifyContent: 'center', color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.4)' }}
+                          title="Conectar Remoto"
+                        >
+                          <Monitor size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSingleCommand(key, 'display_clone')}
+                          className="btn-flat"
+                          style={{ width: '30px', height: '30px', padding: 0, borderRadius: '8px', justifyContent: 'center', color: '#38bdf8', borderColor: 'rgba(56, 189, 248, 0.4)' }}
+                          title="Duplicar Pantalla"
+                        >
+                          <ScreenShare size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQuickConfirmAction('restart')}
+                          className="btn-flat"
+                          style={{ width: '30px', height: '30px', padding: 0, borderRadius: '8px', justifyContent: 'center', color: '#f59e0b', borderColor: 'rgba(245, 158, 11, 0.4)' }}
+                          title="Reiniciar Equipo"
+                        >
+                          <RotateCw size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQuickConfirmAction('shutdown')}
+                          className="btn-flat"
+                          style={{ width: '30px', height: '30px', padding: 0, borderRadius: '8px', justifyContent: 'center', color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.4)' }}
+                          title="Apagar Equipo"
+                        >
+                          <Power size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setQuickMenuHost(null); setQuickConfirmAction(null); }}
+                          className="btn-flat"
+                          style={{ width: '26px', height: '26px', padding: 0, borderRadius: '7px', justifyContent: 'center', color: '#94a3b8' }}
+                          title="Cerrar"
+                        >
+                          <X size={13} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Base/Pie del monitor */}
