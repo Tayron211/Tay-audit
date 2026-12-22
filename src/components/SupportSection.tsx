@@ -1750,6 +1750,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
               onCheckConnection={handleCheckConnection}
               onRemoteAction={(dev, act) => handleExecuteRemoteAction(dev, act)}
               onToggleStivie={handleToggleStivie}
+              onUpdateTicketStatus={handleUpdateStatus}
               checkingConnection={checkingConnection}
               remoteLoading={remoteLoading}
             />

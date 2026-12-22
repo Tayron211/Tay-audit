@@ -19,7 +19,8 @@ import {
   Play,
   ExternalLink,
   Activity,
-  CheckCircle2
+  CheckCircle2,
+  Clock
 } from 'lucide-react';
 import type { Device, SupportTicket } from '../types';
 import { api } from '../services/api';
@@ -40,6 +41,7 @@ interface VeyonMonitorGridProps {
   onCheckConnection?: (device: Device) => void;
   onRemoteAction?: (device: Device, action: 'update_stivie' | 'launch_stivie') => void;
   onToggleStivie?: (device: Device, enable: boolean) => void;
+  onUpdateTicketStatus?: (ticketId: string, status: 'abierto' | 'en_progreso' | 'resuelto', notes?: string) => Promise<void>;
   checkingConnection?: boolean;
   remoteLoading?: string | null;
 }
@@ -59,6 +61,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   onCheckConnection,
   onRemoteAction,
   onToggleStivie,
+  onUpdateTicketStatus,
   checkingConnection = false,
   remoteLoading = null
 }) => {
@@ -71,6 +74,11 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [editingHost, setEditingHost] = useState<string | null>(null);
   const [closingEditModal, setClosingEditModal] = useState<boolean>(false);
+  const [ticketsModalHost, setTicketsModalHost] = useState<string | null>(null);
+  const [closingTicketsModal, setClosingTicketsModal] = useState<boolean>(false);
+  const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(null);
+  const [ticketSolutionText, setTicketSolutionText] = useState<string>('');
+  const [ticketActionBusyId, setTicketActionBusyId] = useState<string | null>(null);
   const [hoveredHost, setHoveredHost] = useState<string | null>(null);
   const [mounted, setMounted] = useState<boolean>(false);
 
@@ -86,6 +94,44 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
       setClosingEditModal(false);
       setEditingHost(null);
     }, 190);
+  };
+
+  const closeTicketsModal = () => {
+    if (closingTicketsModal || !ticketsModalHost) return;
+    setClosingTicketsModal(true);
+    setTimeout(() => {
+      setClosingTicketsModal(false);
+      setTicketsModalHost(null);
+      setResolvingTicketId(null);
+      setTicketSolutionText('');
+    }, 190);
+  };
+
+  const modalHostTickets = useMemo(() => {
+    if (!ticketsModalHost) return [];
+    const target = ticketsModalHost.toUpperCase();
+    return tickets
+      .filter(t => t.status !== 'resuelto' && (t.hostname || '').toUpperCase() === target)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [tickets, ticketsModalHost]);
+
+  const handleModalTicketAction = async (ticketId: string, status: 'en_progreso' | 'resuelto', notes?: string) => {
+    setTicketActionBusyId(ticketId);
+    try {
+      if (onUpdateTicketStatus) {
+        await onUpdateTicketStatus(ticketId, status, notes);
+      } else {
+        await api.updateTicket(ticketId, { status, solutionNotes: notes });
+      }
+      if (status === 'resuelto') {
+        setResolvingTicketId(null);
+        setTicketSolutionText('');
+      }
+    } catch {
+      onNotify('No se pudo actualizar el ticket');
+    } finally {
+      setTicketActionBusyId(null);
+    }
   };
   const [editName, setEditName] = useState<string>('');
   const [editCategory, setEditCategory] = useState<string>('');
@@ -1188,21 +1234,34 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                   </span>
 
                   {openCount > 0 && (
-                    <span style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '3px 9px',
-                      borderRadius: '999px',
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                      backgroundColor: 'rgba(239, 68, 68, 0.14)',
-                      border: '1px solid rgba(239, 68, 68, 0.4)',
-                      color: '#ef4444'
-                    }}>
+                    <button
+                      type="button"
+                      className="veyon-batch-btn"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setTicketsModalHost(key);
+                        setResolvingTicketId(null);
+                        setTicketSolutionText('');
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '3px 10px',
+                        borderRadius: '999px',
+                        fontSize: '0.7rem',
+                        fontWeight: 800,
+                        backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                        border: '1px solid rgba(239, 68, 68, 0.45)',
+                        color: '#ef4444',
+                        cursor: 'pointer'
+                      }}
+                      title="Ver y atender tickets activos de este equipo"
+                    >
                       <AlertTriangle size={12} fill="none" strokeWidth={2.2} />
-                      <span>{openCount} {openCount === 1 ? 'ticket activo' : 'tickets activos'}</span>
-                    </span>
+                      <span style={{ color: '#ef4444' }}>{openCount} {openCount === 1 ? 'ticket activo' : 'tickets activos'}</span>
+                    </button>
                   )}
                 </div>
 
@@ -1645,6 +1704,235 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               </button>
             </div>
           </form>
+        </div>,
+        document.body
+      )}
+
+      {/* Modal de tickets activos del equipo para atenderlos directamente */}
+      {(ticketsModalHost || closingTicketsModal) && createPortal(
+        <div
+          className={`modal-backdrop-acrylic ${closingTicketsModal ? 'closing' : ''}`}
+          style={{ zIndex: 10055, padding: '16px' }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className={`modal-window-acrylic ${closingTicketsModal ? 'closing' : ''}`}
+            style={{
+              width: '100%',
+              maxWidth: '580px',
+              maxHeight: '85vh',
+              borderRadius: '18px',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column'
+            }}
+          >
+            <div
+              className="modal-header-acrylic"
+              style={{
+                padding: '14px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <div style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '9px',
+                  background: 'rgba(239, 68, 68, 0.14)',
+                  color: '#ef4444',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}>
+                  <AlertTriangle size={17} fill="none" strokeWidth={2.2} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.96rem', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    Tickets activos de {ticketsModalHost}
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                    {modalHostTickets.length} {modalHostTickets.length === 1 ? 'incidencia pendiente' : 'incidencias pendientes'}
+                  </div>
+                </div>
+              </div>
+              <button type="button" onClick={closeTicketsModal} className="modal-close-btn" aria-label="Cerrar">
+                <X size={16} />
+              </button>
+            </div>
+
+            <div
+              className="modal-body-scrollable"
+              style={{
+                padding: '16px 20px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px'
+              }}
+            >
+              {modalHostTickets.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '28px 16px', color: 'var(--text-secondary)' }}>
+                  <CheckCircle2 size={32} color="#10b981" style={{ margin: '0 auto 8px', display: 'block' }} />
+                  <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '0.9rem' }}>
+                    Todos los tickets fueron atendidos
+                  </div>
+                </div>
+              ) : (
+                modalHostTickets.map(t => {
+                  const isInProgress = t.status === 'en_progreso';
+                  const isResolving = resolvingTicketId === t.id;
+                  const isBusy = ticketActionBusyId === t.id;
+
+                  return (
+                    <div
+                      key={t.id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '12px',
+                        backgroundColor: 'var(--bg-canvas-subtle)',
+                        border: '1px solid var(--border-acrylic)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <span style={{
+                            fontFamily: 'JetBrains Mono, monospace',
+                            fontSize: '0.7rem',
+                            fontWeight: 800,
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            backgroundColor: 'rgba(253, 186, 48, 0.16)',
+                            color: '#d97706',
+                            border: '1px solid rgba(253, 186, 48, 0.4)'
+                          }}>
+                            {String(t.id).toUpperCase()}
+                          </span>
+                          <span style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            backgroundColor: isInProgress ? 'rgba(245, 158, 11, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                            color: isInProgress ? '#f59e0b' : '#ef4444',
+                            border: isInProgress ? '1px solid rgba(245, 158, 11, 0.35)' : '1px solid rgba(239, 68, 68, 0.35)'
+                          }}>
+                            {isInProgress ? 'EN ATENCIÓN' : 'ABIERTO'}
+                          </span>
+                          <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                            {t.category || 'General'}
+                          </span>
+                        </div>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                          <Clock size={11} />
+                          <span>{new Date(t.createdAt).toLocaleDateString()} {new Date(t.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </span>
+                      </div>
+
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.4, wordBreak: 'break-word' }}>
+                        {t.description}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', paddingTop: '4px' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                          Reportado por: <strong>{t.userName || 'Usuario'}</strong>
+                        </span>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          {t.status === 'abierto' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleModalTicketAction(t.id, 'en_progreso')}
+                              className="btn-flat"
+                              style={{ fontSize: '0.72rem', padding: '5px 10px', borderRadius: '8px', color: '#f59e0b', borderColor: 'rgba(245, 158, 11, 0.45)' }}
+                            >
+                              <Clock size={12} />
+                              <span>Tomar Caso</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => {
+                              if (isResolving) {
+                                setResolvingTicketId(null);
+                                setTicketSolutionText('');
+                              } else {
+                                setResolvingTicketId(t.id);
+                                setTicketSolutionText('');
+                              }
+                            }}
+                            className="btn-flat btn-primary"
+                            style={{ fontSize: '0.72rem', padding: '5px 12px', borderRadius: '8px', fontWeight: 800 }}
+                          >
+                            <Check size={12} />
+                            <span>{isResolving ? 'Cancelar' : 'Resolver'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {isResolving && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            handleModalTicketAction(t.id, 'resuelto', ticketSolutionText.trim() || 'Caso atendido y resuelto desde Mosaico TI.');
+                          }}
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                            paddingTop: '8px',
+                            borderTop: '1px solid var(--border-acrylic)'
+                          }}
+                        >
+                          <textarea
+                            rows={2}
+                            autoFocus
+                            value={ticketSolutionText}
+                            onChange={(e) => setTicketSolutionText(e.target.value)}
+                            placeholder="Describe brevemente la solución aplicada..."
+                            className="form-input"
+                            style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', fontSize: '0.78rem', borderRadius: '8px', resize: 'vertical' }}
+                          />
+                          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                            <button
+                              type="submit"
+                              disabled={isBusy}
+                              className="btn-flat btn-primary"
+                              style={{ fontSize: '0.74rem', padding: '6px 14px', fontWeight: 800 }}
+                            >
+                              <CheckCircle2 size={13} />
+                              <span>{isBusy ? 'Guardando...' : 'Confirmar Solución'}</span>
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div
+              className="modal-footer-acrylic"
+              style={{
+                padding: '12px 20px',
+                display: 'flex',
+                justifyContent: 'flex-end'
+              }}
+            >
+              <button type="button" onClick={closeTicketsModal} className="btn-flat" style={{ fontSize: '0.78rem', padding: '7px 14px' }}>
+                Cerrar
+              </button>
+            </div>
+          </div>
         </div>,
         document.body
       )}
