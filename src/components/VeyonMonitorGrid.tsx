@@ -290,7 +290,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
     longPressTimerRef.current = setTimeout(() => {
       longPressFiredRef.current = true;
       setQuickConfirmAction(null);
-      setQuickMenuHost(key);
+      setQuickMenuHost(prev => (prev === key ? null : key));
       try { navigator.vibrate?.(12); } catch {}
     }, 420);
   };
@@ -855,7 +855,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               onContextMenu={(e) => {
                 e.preventDefault();
                 setQuickConfirmAction(null);
-                setQuickMenuHost(key);
+                setQuickMenuHost(prev => (prev === key ? null : key));
               }}
               onPointerDown={() => startLongPress(key)}
               onPointerUp={cancelLongPress}
@@ -984,11 +984,9 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                   }}
                 />
 
-                {/* Menú rápido de SOLO ICONOS al mantener presionado */}
+                {/* Menú rápido de SOLO ICONOS al mantener presionado (mantener presionado de nuevo para cerrar) */}
                 {quickMenuHost === key && (
                   <div
-                    onClick={(e) => e.stopPropagation()}
-                    onPointerDown={(e) => e.stopPropagation()}
                     style={{
                       position: 'absolute',
                       inset: 0,
@@ -996,8 +994,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: '4px',
-                      padding: '4px',
+                      gap: '7px',
+                      padding: '6px',
                       animation: 'veyonQuickFade 0.18s ease forwards',
                       zIndex: 10
                     }}
@@ -1007,7 +1005,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                         <button
                           type="button"
                           className="veyon-quick-btn"
-                          onClick={() => handleSingleCommand(key, quickConfirmAction)}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => { e.stopPropagation(); handleSingleCommand(key, quickConfirmAction); }}
                           style={{
                             width: '34px',
                             height: '34px',
@@ -1029,7 +1028,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                         <button
                           type="button"
                           className="veyon-quick-btn"
-                          onClick={() => setQuickConfirmAction(null)}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => { e.stopPropagation(); setQuickConfirmAction(null); }}
                           style={{
                             width: '34px',
                             height: '34px',
@@ -1054,7 +1054,9 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                         <button
                           type="button"
                           className="veyon-quick-btn"
-                          onClick={() => {
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setQuickMenuHost(null);
                             setQuickConfirmAction(null);
                             setEditingHost(key);
@@ -1086,10 +1088,11 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                         <button
                           type="button"
                           className="veyon-quick-btn"
-                          onClick={() => { setQuickMenuHost(null); onConnectRemote(d); }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => { e.stopPropagation(); setQuickMenuHost(null); onConnectRemote(d); }}
                           style={{
-                            width: '31px',
-                            height: '31px',
+                            width: '32px',
+                            height: '32px',
                             padding: 0,
                             borderRadius: '8px',
                             display: 'inline-flex',
@@ -1103,15 +1106,16 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                           }}
                           title="Conectar Remoto"
                         >
-                          <Monitor size={15} color="#34d399" fill="none" strokeWidth={2.2} />
+                          <Monitor size={16} color="#34d399" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           className="veyon-quick-btn"
-                          onClick={() => handleSingleCommand(key, 'display_clone')}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => { e.stopPropagation(); handleSingleCommand(key, 'display_clone'); }}
                           style={{
-                            width: '31px',
-                            height: '31px',
+                            width: '32px',
+                            height: '32px',
                             padding: 0,
                             borderRadius: '8px',
                             display: 'inline-flex',
@@ -1125,15 +1129,16 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                           }}
                           title="Duplicar Pantalla"
                         >
-                          <ScreenShare size={15} color="#38bdf8" fill="none" strokeWidth={2.2} />
+                          <ScreenShare size={16} color="#38bdf8" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           className="veyon-quick-btn"
-                          onClick={() => setQuickConfirmAction('restart')}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => { e.stopPropagation(); setQuickConfirmAction('restart'); }}
                           style={{
-                            width: '31px',
-                            height: '31px',
+                            width: '32px',
+                            height: '32px',
                             padding: 0,
                             borderRadius: '8px',
                             display: 'inline-flex',
@@ -1147,15 +1152,16 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                           }}
                           title="Reiniciar Equipo"
                         >
-                          <RotateCw size={15} color="#fbbf24" fill="none" strokeWidth={2.2} />
+                          <RotateCw size={16} color="#fbbf24" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           className="veyon-quick-btn"
-                          onClick={() => setQuickConfirmAction('shutdown')}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => { e.stopPropagation(); setQuickConfirmAction('shutdown'); }}
                           style={{
-                            width: '31px',
-                            height: '31px',
+                            width: '32px',
+                            height: '32px',
                             padding: 0,
                             borderRadius: '8px',
                             display: 'inline-flex',
@@ -1169,29 +1175,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                           }}
                           title="Apagar Equipo"
                         >
-                          <Power size={15} color="#f87171" fill="none" strokeWidth={2.2} />
-                        </button>
-                        <button
-                          type="button"
-                          className="veyon-quick-btn"
-                          onClick={() => { setQuickMenuHost(null); setQuickConfirmAction(null); }}
-                          style={{
-                            width: '27px',
-                            height: '27px',
-                            padding: 0,
-                            borderRadius: '7px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            backgroundColor: 'rgba(148, 163, 184, 0.2)',
-                            border: '1.5px solid rgba(203, 213, 225, 0.45)',
-                            color: '#e2e8f0',
-                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 140ms backwards'
-                          }}
-                          title="Cerrar"
-                        >
-                          <X size={13} color="#e2e8f0" fill="none" strokeWidth={2.4} />
+                          <Power size={16} color="#f87171" fill="none" strokeWidth={2.2} />
                         </button>
                       </>
                     )}
