@@ -365,7 +365,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         style={{
           position: 'absolute',
           inset: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.92)',
+          backgroundColor: '#0f172a',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
