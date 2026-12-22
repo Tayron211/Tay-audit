@@ -649,6 +649,30 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         .veyon-quick-btn:active {
           box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.2);
         }
+        .veyon-screen-frame {
+          background-color: #273449;
+          border: 3px solid #475569;
+          box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+        }
+        .veyon-screen-frame.is-online {
+          background-color: #1e293b;
+          border-color: #64748b;
+        }
+        .veyon-screen-frame.has-thumb {
+          background-color: #0f172a;
+        }
+        [data-mode="light"] .veyon-screen-frame {
+          background-color: #e2e8f0;
+          border: 3px solid #94a3b8;
+          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+        }
+        [data-mode="light"] .veyon-screen-frame.is-online {
+          background-color: #f8fafc;
+          border-color: #64748b;
+        }
+        [data-mode="light"] .veyon-screen-frame.has-thumb {
+          background-color: #0f172a;
+        }
         .veyon-batch-btn {
           display: inline-flex;
           align-items: center;
@@ -1381,6 +1405,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             >
               {/* Marco de Monitor estilo Veyon */}
               <div
+                className={`veyon-screen-frame ${online ? 'is-online' : ''} ${online && thumb ? 'has-thumb' : ''}`}
                 onClick={() => {
                   if (longPressFiredRef.current) {
                     longPressFiredRef.current = false;
@@ -1401,14 +1426,11 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                   width: '100%',
                   aspectRatio: '16 / 10',
                   borderRadius: '6px',
-                  border: `3px solid ${online ? '#334155' : '#1e293b'}`,
-                  backgroundColor: online ? (thumb ? '#000000' : '#0f172a') : '#475569',
                   overflow: 'hidden',
                   position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 6px 16px rgba(0, 0, 0, 0.35)'
+                  justifyContent: 'center'
                 }}
               >
                 {online && thumb ? (
