@@ -1902,6 +1902,25 @@ exit
 };
 
 export const App: React.FC = () => {
+  const [inAppRemoteSessionId, setInAppRemoteSessionId] = useState<string | null>(null);
+  const [remoteOverlayVisible, setRemoteOverlayVisible] = useState(false);
+
+  useEffect(() => {
+    const onOpenRemote = (e: Event) => {
+      const sid = (e as CustomEvent<{ sessionId?: string }>)?.detail?.sessionId;
+      if (!sid) return;
+      setInAppRemoteSessionId(sid);
+      requestAnimationFrame(() => setRemoteOverlayVisible(true));
+    };
+    window.addEventListener('tay:open-remote-session', onOpenRemote);
+    return () => window.removeEventListener('tay:open-remote-session', onOpenRemote);
+  }, []);
+
+  const handleCloseInAppRemote = () => {
+    setRemoteOverlayVisible(false);
+    setTimeout(() => setInAppRemoteSessionId(null), 220);
+  };
+
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const savedTheme = localStorage.getItem('tay_audit_theme') || 'upn';
@@ -1928,7 +1947,26 @@ export const App: React.FC = () => {
     return <StivieClientApp />;
   }
 
-  return <MainApp />;
+  return (
+    <>
+      <MainApp />
+      {inAppRemoteSessionId && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            backgroundColor: 'var(--bg-canvas)',
+            opacity: remoteOverlayVisible ? 1 : 0,
+            transform: remoteOverlayVisible ? 'scale(1)' : 'scale(0.98)',
+            transition: 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
+          }}
+        >
+          <RemoteViewer sessionId={inAppRemoteSessionId} onClose={handleCloseInAppRemote} />
+        </div>
+      )}
+    </>
+  );
 };
 
 export default App;

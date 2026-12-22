@@ -14,7 +14,8 @@ import {
   Hand,
   X,
   CornerDownLeft,
-  Delete
+  Delete,
+  ArrowLeft
 } from 'lucide-react';
 import { api } from '../services/api';
 import { UpnBrandLogo } from './Navbar';
@@ -22,6 +23,7 @@ import { AnyDeskRadialMenu } from './AnyDeskRadialMenu';
 
 interface RemoteViewerProps {
   sessionId: string;
+  onClose?: () => void;
 }
 
 const RELAY_WS_URL = 'wss://tay-audit-relay.slipknot211.workers.dev';
@@ -129,7 +131,7 @@ const KeyboardKey: React.FC<{
   </button>
 );
 
-export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
+export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId, onClose }) => {
   const [activeSessionId, setActiveSessionId] = useState<string>(sessionId);
   const [status, setStatus] = useState<'pending' | 'authorized' | 'rejected' | 'ended' | 'error'>('pending');
   const [hostname, setHostname] = useState<string>('Equipo Remoto');
@@ -1032,6 +1034,17 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     setStatus('ended');
   };
 
+  const handleCloseViewer = async () => {
+    if (status === 'pending' || status === 'authorized') {
+      await handleEndSession();
+    }
+    if (onClose) {
+      onClose();
+    } else {
+      window.close();
+    }
+  };
+
   const handleUpdateAndRetry = async () => {
     if (!hostname || updatingRemoteAgent) return;
     setUpdatingRemoteAgent(true);
@@ -1138,10 +1151,13 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         userSelect: 'none'
       }}
     >
-      {/* Barra Superior de Sesión Remota (Respeta Modo Claro / Oscuro) */}
+      {/* Barra Superior de Sesión Remota (Respeta Modo Claro / Oscuro y Safe Area móvil) */}
       <header className="remote-viewer-header" style={{
-        height: '46px',
-        padding: '0 14px',
+        minHeight: '48px',
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 6px)',
+        paddingBottom: '6px',
+        paddingLeft: 'max(12px, env(safe-area-inset-left, 12px))',
+        paddingRight: 'max(12px, env(safe-area-inset-right, 12px))',
         backgroundColor: 'var(--bg-acrylic)',
         backdropFilter: 'blur(18px)',
         WebkitBackdropFilter: 'blur(18px)',
@@ -1149,10 +1165,37 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: '12px',
-        flexShrink: 0
+        gap: '10px',
+        flexShrink: 0,
+        width: '100%',
+        boxSizing: 'border-box'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 0%' }}>
+          {onClose && (
+            <button
+              type="button"
+              onClick={handleCloseViewer}
+              className="btn-flat remote-back-btn"
+              title="Volver a la app"
+              aria-label="Volver a la app"
+              style={{
+                width: '36px',
+                height: '36px',
+                minWidth: '36px',
+                padding: 0,
+                borderRadius: '10px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                backgroundColor: 'var(--bg-canvas-subtle)',
+                borderColor: 'var(--border-acrylic)',
+                color: 'var(--text-primary)'
+              }}
+            >
+              <ArrowLeft size={17} />
+            </button>
+          )}
           <div className="remote-brand-badge" style={{
             width: '34px',
             height: '34px',
@@ -1165,10 +1208,10 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           }}>
             <UpnBrandLogo size={18} color="var(--accent-contrast, #09090b)" />
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span className="remote-viewer-title" style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
-                Asistencia Remota • {hostname}
+          <div style={{ minWidth: 0, flex: '1 1 0%', overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+              <span className="remote-viewer-title" style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)', fontFamily: "'Space Grotesk', sans-serif", whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {isTouchDevice ? hostname : `Asistencia Remota • ${hostname}`}
               </span>
               {status === 'authorized' && (
                 <span
@@ -1185,16 +1228,18 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                 />
               )}
               {status === 'pending' && (
-                <span style={{
-                  fontSize: '0.68rem',
+                <span className="remote-pending-pill" style={{
+                  fontSize: '0.64rem',
                   fontWeight: 800,
-                  padding: '2px 8px',
+                  padding: '2px 7px',
                   borderRadius: '999px',
                   backgroundColor: 'rgba(245, 158, 11, 0.16)',
                   color: 'var(--accent-primary, #ffb800)',
-                  border: '1px solid var(--accent-primary, #ffb800)'
+                  border: '1px solid var(--accent-primary, #ffb800)',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0
                 }}>
-                  ESPERANDO AUTORIZACIÓN
+                  ESPERANDO
                 </span>
               )}
             </div>
@@ -1210,7 +1255,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           </div>
         </div>
 
-        <div className="remote-viewer-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="remote-viewer-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           {status === 'authorized' && (
             <>
               <button
@@ -1385,8 +1430,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
             <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
               El usuario en <strong style={{ color: 'var(--text-primary)' }}>{hostname}</strong> rechazó la solicitud de asistencia remota en STIVIE.
             </p>
-            <button type="button" onClick={() => window.close()} className="btn-flat btn-primary">
-              Cerrar Pestaña
+            <button type="button" onClick={handleCloseViewer} className="btn-flat btn-primary">
+              {onClose ? 'Volver al Panel' : 'Cerrar Pestaña'}
             </button>
           </div>
         )}
@@ -1415,8 +1460,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                 </>
               )}
             </p>
-            <button type="button" onClick={() => window.close()} className="btn-flat btn-primary">
-              Cerrar Pestaña
+            <button type="button" onClick={handleCloseViewer} className="btn-flat btn-primary">
+              {onClose ? 'Volver al Panel' : 'Cerrar Pestaña'}
             </button>
           </div>
         )}

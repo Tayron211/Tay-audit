@@ -7108,14 +7108,14 @@ html.dark .user-dropdown-window,
 
 @media (max-width: 760px) {
   .remote-viewer-header {
-    height: auto !important;
-    padding: 7px 10px !important;
-    flex-wrap: wrap;
+    min-height: 50px !important;
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) max(10px, env(safe-area-inset-right, 10px)) 6px max(10px, env(safe-area-inset-left, 10px)) !important;
+    flex-wrap: nowrap !important;
     gap: 8px !important;
   }
   .remote-viewer-title {
-    font-size: 0.78rem !important;
-    max-width: 54vw;
+    font-size: 0.82rem !important;
+    max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -7124,12 +7124,20 @@ html.dark .user-dropdown-window,
     display: none !important;
   }
   .remote-viewer-header-actions {
-    gap: 4px !important;
+    gap: 6px !important;
     margin-left: auto;
+    flex-shrink: 0 !important;
   }
   .remote-viewer-header-actions .btn-flat {
-    padding: 6px 9px !important;
-    font-size: 0.70rem !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    padding: 0 10px !important;
+    font-size: 0.72rem !important;
+    border-radius: 10px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
   }
   .remote-touch-panel {
     gap: 4px !important;
@@ -7145,12 +7153,16 @@ html.dark .user-dropdown-window,
     gap: 3px !important;
     padding: 5px !important;
   }
+  .remote-viewer-header-actions .btn-flat span {
+    display: none !important;
+  }
+  .remote-viewer-header-actions .btn-flat {
+    width: 36px !important;
+    padding: 0 !important;
+  }
 }
 @media (max-width: 760px) {
   .remote-brand-badge {
-    display: none !important;
-  }
-  .remote-viewer-header-actions .btn-flat span {
     display: none !important;
   }
 }

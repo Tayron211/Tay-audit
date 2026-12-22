@@ -606,15 +606,20 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
       return;
     }
     setRemoteLoading(action);
-    const pendingTab = (action === 'remote_access' && device.stivieInstalled) ? window.open('about:blank', '_blank') : null;
+    const isNativeApp = typeof window !== 'undefined' && (Boolean((window as any)?.Capacitor?.isNativePlatform?.()) || window.location.protocol === 'capacitor:' || window.location.protocol === 'file:');
+    const pendingTab = (!isNativeApp && action === 'remote_access' && device.stivieInstalled) ? window.open('about:blank', '_blank') : null;
     try {
       if (action === 'remote_access' && device.stivieInstalled) {
         const sess = await api.createRemoteSession(device.hostname, 'Soporte TI');
-        const targetUrl = `${window.location.origin}/?view=remote&session=${encodeURIComponent(sess.sessionId)}`;
-        if (pendingTab) {
-          pendingTab.location.href = targetUrl;
+        if (isNativeApp) {
+          window.dispatchEvent(new CustomEvent('tay:open-remote-session', { detail: { sessionId: sess.sessionId } }));
         } else {
-          window.open(targetUrl, '_blank');
+          const targetUrl = `${window.location.origin}/?view=remote&session=${encodeURIComponent(sess.sessionId)}`;
+          if (pendingTab) {
+            pendingTab.location.href = targetUrl;
+          } else {
+            window.open(targetUrl, '_blank');
+          }
         }
         setActionFeedback(`Solicitud enviada a STIVIE en ${device.hostname}. Esperando autorización del usuario...`);
         return;

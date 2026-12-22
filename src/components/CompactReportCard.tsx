@@ -97,14 +97,19 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
         setRemoteFeedback(`¡Comando de duplicación nativa enviado a ${ticket.hostname}!`);
       } else if (action === 'remote_access') {
         if (matchedDev?.stivieInstalled) {
-          const pendingTab = window.open('about:blank', '_blank');
+          const isNativeApp = typeof window !== 'undefined' && (Boolean((window as any)?.Capacitor?.isNativePlatform?.()) || window.location.protocol === 'capacitor:' || window.location.protocol === 'file:');
+          const pendingTab = !isNativeApp ? window.open('about:blank', '_blank') : null;
           try {
             const sess = await api.createRemoteSession(ticket.hostname, 'Soporte TI');
-            const targetUrl = `${window.location.origin}/?view=remote&session=${encodeURIComponent(sess.sessionId)}`;
-            if (pendingTab) {
-              pendingTab.location.href = targetUrl;
+            if (isNativeApp) {
+              window.dispatchEvent(new CustomEvent('tay:open-remote-session', { detail: { sessionId: sess.sessionId } }));
             } else {
-              window.open(targetUrl, '_blank');
+              const targetUrl = `${window.location.origin}/?view=remote&session=${encodeURIComponent(sess.sessionId)}`;
+              if (pendingTab) {
+                pendingTab.location.href = targetUrl;
+              } else {
+                window.open(targetUrl, '_blank');
+              }
             }
             setRemoteFeedback(`Solicitud de asistencia remota enviada a STIVIE en ${ticket.hostname}`);
           } catch (err) {
