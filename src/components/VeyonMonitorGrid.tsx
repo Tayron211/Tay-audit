@@ -203,6 +203,14 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
     };
   }, [liveMonitor, visibleDevices, isDeviceOnline, onNotify]);
 
+  const selectSingle = (hostname: string) => {
+    const key = hostname.toUpperCase();
+    setSelectedHosts(prev => {
+      if (prev.size === 1 && prev.has(key)) return new Set();
+      return new Set([key]);
+    });
+  };
+
   const toggleSelect = (hostname: string) => {
     const key = hostname.toUpperCase();
     setSelectedHosts(prev => {
@@ -752,7 +760,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                     setQuickConfirmAction(null);
                     return;
                   }
-                  toggleSelect(d.hostname);
+                  selectSingle(d.hostname);
                 }}
                 style={{
                   width: '100%',
