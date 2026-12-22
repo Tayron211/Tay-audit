@@ -641,13 +641,15 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           backdrop-filter: blur(10px) saturate(165%);
         }
         .veyon-quick-btn {
-          transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+          transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
         }
         .veyon-quick-btn:hover {
-          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+          transform: translateY(-3px) !important;
+          box-shadow: 0 6px 16px rgba(0, 0, 0, 0.26) !important;
         }
         .veyon-quick-btn:active {
-          box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.2);
+          transform: translateY(1px) !important;
+          box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.22) !important;
         }
         .veyon-screen-frame {
           background-color: #273449;
