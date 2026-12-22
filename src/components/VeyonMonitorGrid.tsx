@@ -1189,153 +1189,194 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             className={`modal-window-acrylic ${closingEditModal ? 'closing' : ''}`}
             style={{
               width: '100%',
-              maxWidth: '390px',
-              padding: '20px',
+              maxWidth: '470px',
               borderRadius: '18px',
+              overflow: 'hidden',
               display: 'flex',
-              flexDirection: 'column',
-              gap: '12px'
+              flexDirection: 'column'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                Personalizar {editingHost}
-              </span>
+            <div
+              className="modal-header-acrylic"
+              style={{
+                padding: '14px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <div style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  background: 'rgba(253, 186, 48, 0.14)',
+                  color: 'var(--accent-primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}>
+                  <Edit3 size={16} />
+                </div>
+                <span style={{ fontWeight: 800, fontSize: '0.96rem', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  Personalizar {editingHost}
+                </span>
+              </div>
               <button type="button" onClick={closeEditModal} className="modal-close-btn" aria-label="Cerrar">
                 <X size={16} />
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                Nombre personalizado
-              </label>
-              <input
-                type="text"
-                autoFocus
-                value={editName}
-                onChange={e => setEditName(e.target.value)}
-                placeholder={`Ej: Micro 05 - 01 (dejar vacío para ${editingHost})`}
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-acrylic)',
-                  backgroundColor: 'var(--bg-canvas-subtle)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem'
-                }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                Categoría / Lista
-              </label>
-              <input
-                type="text"
-                value={editCategory}
-                onChange={e => setEditCategory(e.target.value)}
-                placeholder="Ej: Laboratorio 05, Oficinas, Aulas..."
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-acrylic)',
-                  backgroundColor: 'var(--bg-canvas-subtle)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem'
-                }}
-              />
-            </div>
-
-            {editingDevice && (
-              <div style={{
-                padding: '10px 12px',
-                borderRadius: '10px',
-                backgroundColor: 'var(--bg-canvas-subtle)',
-                border: '1px solid var(--border-acrylic)',
+            <div
+              className="modal-body-scrollable"
+              style={{
+                padding: '18px 20px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '8px'
-              }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-                  <span>IP: <strong style={{ color: 'var(--accent-cyan)', fontFamily: 'monospace' }}>{editingDevice.ipAddress || 'N/A'}</strong></span>
-                  <span>Usuario: <strong style={{ color: 'var(--text-primary)' }}>{editingDevice.assignedUser || 'Sin asignar'}</strong></span>
-                  <span>SO: <strong>{editingDevice.os || 'N/A'}</strong></span>
-                  <span>RAM: <strong>{editingDevice.ram || 'N/A'}</strong></span>
-                </div>
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {onCheckConnection && (
-                    <button
-                      type="button"
-                      disabled={checkingConnection}
-                      onClick={() => onCheckConnection(editingDevice)}
-                      className="btn-flat"
-                      style={{ fontSize: '0.7rem', padding: '4px 9px', borderRadius: '7px' }}
-                    >
-                      <Activity size={12} className={checkingConnection ? 'spin-fast' : ''} />
-                      <span>{checkingConnection ? 'Verificando...' : 'Verificar Señal'}</span>
-                    </button>
-                  )}
-
-                  {onRemoteAction && editingDevice.stivieInstalled && (
-                    <button
-                      type="button"
-                      disabled={remoteLoading !== null}
-                      onClick={() => onRemoteAction(editingDevice, 'update_stivie')}
-                      className="btn-flat"
-                      style={{ fontSize: '0.7rem', padding: '4px 9px', borderRadius: '7px', color: 'var(--accent-primary)', borderColor: 'rgba(253, 186, 48, 0.4)' }}
-                    >
-                      <RefreshCw size={12} className={remoteLoading === 'update_stivie' ? 'spin-fast' : ''} />
-                      <span>Actualizar STIVIE</span>
-                    </button>
-                  )}
-
-                  {onRemoteAction && editingDevice.stivieInstalled && !isDeviceOnline(editingDevice) && (
-                    <button
-                      type="button"
-                      disabled={remoteLoading !== null}
-                      onClick={() => onRemoteAction(editingDevice, 'launch_stivie')}
-                      className="btn-flat"
-                      style={{ fontSize: '0.7rem', padding: '4px 9px', borderRadius: '7px', color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.4)' }}
-                    >
-                      <Play size={12} />
-                      <span>Lanzar STIVIE</span>
-                    </button>
-                  )}
-
-                  {onToggleStivie && (
-                    <button
-                      type="button"
-                      onClick={() => onToggleStivie(editingDevice, !editingDevice.stivieInstalled)}
-                      className="btn-flat"
-                      style={{ fontSize: '0.7rem', padding: '4px 9px', borderRadius: '7px' }}
-                    >
-                      {editingDevice.stivieInstalled ? <EyeOff size={12} /> : <CheckCircle2 size={12} />}
-                      <span>{editingDevice.stivieInstalled ? 'Quitar de Mosaico' : 'Vincular a Mosaico'}</span>
-                    </button>
-                  )}
-
-                  {onSelectDeviceDetails && (
-                    <button
-                      type="button"
-                      onClick={() => { closeEditModal(); onSelectDeviceDetails(editingDevice); }}
-                      className="btn-flat"
-                      style={{ fontSize: '0.7rem', padding: '4px 9px', borderRadius: '7px' }}
-                    >
-                      <ExternalLink size={12} />
-                      <span>Inventario</span>
-                    </button>
-                  )}
-                </div>
+                gap: '14px'
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  Nombre personalizado
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={editName}
+                  onChange={e => setEditName(e.target.value)}
+                  placeholder={`Ej: Micro 05 - 01 (dejar vacío para ${editingHost})`}
+                  className="form-input"
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '9px 12px',
+                    borderRadius: '10px',
+                    fontSize: '0.84rem'
+                  }}
+                />
               </div>
-            )}
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button type="button" onClick={closeEditModal} className="btn-flat" style={{ fontSize: '0.76rem', padding: '6px 12px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  Categoría / Lista
+                </label>
+                <input
+                  type="text"
+                  value={editCategory}
+                  onChange={e => setEditCategory(e.target.value)}
+                  placeholder="Ej: Laboratorio 05, Oficinas, Aulas..."
+                  className="form-input"
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '9px 12px',
+                    borderRadius: '10px',
+                    fontSize: '0.84rem'
+                  }}
+                />
+              </div>
+
+              {editingDevice && (
+                <div style={{
+                  padding: '12px 14px',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--bg-canvas-subtle)',
+                  border: '1px solid var(--border-acrylic)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px'
+                }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '6px 12px', fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
+                    <span>IP: <strong style={{ color: 'var(--accent-cyan)', fontFamily: 'monospace' }}>{editingDevice.ipAddress || 'N/A'}</strong></span>
+                    <span>Usuario: <strong style={{ color: 'var(--text-primary)' }}>{editingDevice.assignedUser || 'Sin asignar'}</strong></span>
+                    <span>SO: <strong style={{ color: 'var(--text-primary)' }}>{editingDevice.os || 'N/A'}</strong></span>
+                    <span>RAM: <strong style={{ color: 'var(--text-primary)' }}>{editingDevice.ram || 'N/A'}</strong></span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
+                    {onCheckConnection && (
+                      <button
+                        type="button"
+                        disabled={checkingConnection}
+                        onClick={() => onCheckConnection(editingDevice)}
+                        className="btn-flat"
+                        style={{ fontSize: '0.72rem', padding: '5px 10px', borderRadius: '8px' }}
+                      >
+                        <Activity size={13} className={checkingConnection ? 'spin-fast' : ''} />
+                        <span>{checkingConnection ? 'Verificando...' : 'Verificar Señal'}</span>
+                      </button>
+                    )}
+
+                    {onRemoteAction && editingDevice.stivieInstalled && (
+                      <button
+                        type="button"
+                        disabled={remoteLoading !== null}
+                        onClick={() => onRemoteAction(editingDevice, 'update_stivie')}
+                        className="btn-flat"
+                        style={{ fontSize: '0.72rem', padding: '5px 10px', borderRadius: '8px', color: 'var(--accent-primary)', borderColor: 'rgba(253, 186, 48, 0.45)' }}
+                      >
+                        <RefreshCw size={13} className={remoteLoading === 'update_stivie' ? 'spin-fast' : ''} />
+                        <span>Actualizar STIVIE</span>
+                      </button>
+                    )}
+
+                    {onRemoteAction && editingDevice.stivieInstalled && !isDeviceOnline(editingDevice) && (
+                      <button
+                        type="button"
+                        disabled={remoteLoading !== null}
+                        onClick={() => onRemoteAction(editingDevice, 'launch_stivie')}
+                        className="btn-flat"
+                        style={{ fontSize: '0.72rem', padding: '5px 10px', borderRadius: '8px', color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.45)' }}
+                      >
+                        <Play size={13} />
+                        <span>Lanzar STIVIE</span>
+                      </button>
+                    )}
+
+                    {onToggleStivie && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleStivie(editingDevice, !editingDevice.stivieInstalled)}
+                        className="btn-flat"
+                        style={{ fontSize: '0.72rem', padding: '5px 10px', borderRadius: '8px' }}
+                      >
+                        {editingDevice.stivieInstalled ? <EyeOff size={13} /> : <CheckCircle2 size={13} />}
+                        <span>{editingDevice.stivieInstalled ? 'Quitar de Mosaico' : 'Vincular a Mosaico'}</span>
+                      </button>
+                    )}
+
+                    {onSelectDeviceDetails && (
+                      <button
+                        type="button"
+                        onClick={() => { closeEditModal(); onSelectDeviceDetails(editingDevice); }}
+                        className="btn-flat"
+                        style={{ fontSize: '0.72rem', padding: '5px 10px', borderRadius: '8px' }}
+                      >
+                        <ExternalLink size={13} />
+                        <span>Inventario</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div
+              className="modal-footer-acrylic"
+              style={{
+                padding: '12px 20px',
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '10px'
+              }}
+            >
+              <button type="button" onClick={closeEditModal} className="btn-flat" style={{ fontSize: '0.78rem', padding: '7px 14px' }}>
                 Cancelar
               </button>
-              <button type="submit" className="btn-flat btn-primary" style={{ fontSize: '0.76rem', padding: '6px 14px', fontWeight: 800 }}>
+              <button type="submit" className="btn-flat btn-primary" style={{ fontSize: '0.78rem', padding: '7px 16px', fontWeight: 800 }}>
                 <Check size={14} />
                 <span>Guardar</span>
               </button>
