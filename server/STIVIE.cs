@@ -2283,31 +2283,71 @@ namespace StivieDesktop {
                 }
             }
 
-            // Determinar qué tiles enviar: <=6 bloques en PNG sin pérdida al instante; >6 en JPEG 86Q y refinar a PNG al detenerse
-            System.Collections.Generic.List<int> sendIndices = null;
+            // Determinar qué enviar: 1-4 bloques individuales en PNG; >4 bloques se fusionan en 1 rectángulo delimitador (1 solo decode en navegador = 0 caídas de FPS)
+            System.Collections.Generic.List<GdiRectangle> sendRects = new System.Collections.Generic.List<GdiRectangle>();
             bool sendAsPng = false;
 
             if (dirtyIndices.Count > 0) {
-                sendIndices = dirtyIndices;
-                sendAsPng = dirtyIndices.Count <= 6;
-                for (int i = 0; i < dirtyIndices.Count; i++) {
-                    int idx = dirtyIndices[i];
-                    prevTileHashes[idx] = curHashes[idx];
-                    pendingCrispTiles[idx] = !sendAsPng;
-                }
-            } else if (needCrispRefine) {
-                sendIndices = new System.Collections.Generic.List<int>();
-                for (int i = 0; i < totalTiles; i++) {
-                    if (pendingCrispTiles[i]) {
-                        sendIndices.Add(i);
-                        pendingCrispTiles[i] = false;
+                sendAsPng = dirtyIndices.Count <= 4;
+                if (sendAsPng) {
+                    for (int i = 0; i < dirtyIndices.Count; i++) {
+                        int idx = dirtyIndices[i];
+                        prevTileHashes[idx] = curHashes[idx];
+                        pendingCrispTiles[idx] = false;
+                        int r = idx / cols;
+                        int c = idx % cols;
+                        int tx = c * tileSize;
+                        int ty = r * tileSize;
+                        sendRects.Add(new GdiRectangle(tx, ty, Math.Min(tileSize, activeW - tx), Math.Min(tileSize, activeH - ty)));
+                    }
+                } else {
+                    int minX = activeW, minY = activeH, maxR = 0, maxB = 0;
+                    for (int i = 0; i < dirtyIndices.Count; i++) {
+                        int idx = dirtyIndices[i];
+                        prevTileHashes[idx] = curHashes[idx];
+                        pendingCrispTiles[idx] = true;
+                        int r = idx / cols;
+                        int c = idx % cols;
+                        int tx = c * tileSize;
+                        int ty = r * tileSize;
+                        int rx = Math.Min(activeW, tx + tileSize);
+                        int by = Math.Min(activeH, ty + tileSize);
+                        if (tx < minX) minX = tx;
+                        if (ty < minY) minY = ty;
+                        if (rx > maxR) maxR = rx;
+                        if (by > maxB) maxB = by;
+                    }
+                    if (maxR > minX && maxB > minY) {
+                        sendRects.Add(new GdiRectangle(minX, minY, maxR - minX, maxB - minY));
                     }
                 }
-                if (sendIndices.Count == 0) return null;
+            } else if (needCrispRefine) {
+                int minX = activeW, minY = activeH, maxR = 0, maxB = 0;
+                int crispCount = 0;
+                for (int i = 0; i < totalTiles; i++) {
+                    if (pendingCrispTiles[i]) {
+                        pendingCrispTiles[i] = false;
+                        crispCount++;
+                        int r = i / cols;
+                        int c = i % cols;
+                        int tx = c * tileSize;
+                        int ty = r * tileSize;
+                        int rx = Math.Min(activeW, tx + tileSize);
+                        int by = Math.Min(activeH, ty + tileSize);
+                        if (tx < minX) minX = tx;
+                        if (ty < minY) minY = ty;
+                        if (rx > maxR) maxR = rx;
+                        if (by > maxB) maxB = by;
+                    }
+                }
+                if (crispCount == 0 || maxR <= minX || maxB <= minY) return null;
+                sendRects.Add(new GdiRectangle(minX, minY, maxR - minX, maxB - minY));
                 sendAsPng = true;
             } else {
                 return null;
             }
+
+            if (sendRects.Count == 0) return null;
 
             using (MemoryStream pkt = new MemoryStream()) {
                 // Magic header: 'T','Y','T','1'
@@ -2317,19 +2357,12 @@ namespace StivieDesktop {
                 pkt.WriteByte((byte)'1');
                 WriteUInt16LE(pkt, activeW);
                 WriteUInt16LE(pkt, activeH);
-                WriteUInt16LE(pkt, sendIndices.Count);
+                WriteUInt16LE(pkt, sendRects.Count);
 
-                for (int k = 0; k < sendIndices.Count; k++) {
-                    int idx = sendIndices[k];
-                    int r = idx / cols;
-                    int c = idx % cols;
-                    int tx = c * tileSize;
-                    int ty = r * tileSize;
-                    int tw = Math.Min(tileSize, activeW - tx);
-                    int th = Math.Min(tileSize, activeH - ty);
-
+                for (int k = 0; k < sendRects.Count; k++) {
+                    GdiRectangle rect = sendRects[k];
                     byte[] tileBytes;
-                    using (GdiBitmap sub = activeBmp.Clone(new GdiRectangle(tx, ty, tw, th), GdiPixelFormat.Format24bppRgb))
+                    using (GdiBitmap sub = activeBmp.Clone(rect, GdiPixelFormat.Format24bppRgb))
                     using (MemoryStream tms = new MemoryStream()) {
                         if (sendAsPng) sub.Save(tms, GdiImageFormat.Png);
                         else if (jpgCodec != null) sub.Save(tms, jpgCodec, encTile);
@@ -2337,10 +2370,10 @@ namespace StivieDesktop {
                         tileBytes = tms.ToArray();
                     }
 
-                    WriteUInt16LE(pkt, tx);
-                    WriteUInt16LE(pkt, ty);
-                    WriteUInt16LE(pkt, tw);
-                    WriteUInt16LE(pkt, th);
+                    WriteUInt16LE(pkt, rect.X);
+                    WriteUInt16LE(pkt, rect.Y);
+                    WriteUInt16LE(pkt, rect.Width);
+                    WriteUInt16LE(pkt, rect.Height);
                     WriteUInt32LE(pkt, tileBytes.Length);
                     pkt.Write(tileBytes, 0, tileBytes.Length);
                 }
@@ -2560,22 +2593,7 @@ namespace StivieDesktop {
                                             pendingFrame = null;
                                         }
                                         if (toSend != null && toSend.Length > 0) {
-                                            // Ventana deslizante de 3 paquetes en vuelo para evitar frenar por latencia RTT de red
-                                            int waited = 0;
-                                            while (remoteStreamActive && activeRemoteSessionId == sessionId && ws.Connected
-                                                && Volatile.Read(ref ackMode) == 1
-                                                && Volatile.Read(ref framesInFlight) >= 3
-                                                && waited < 140) {
-                                                Thread.Sleep(2);
-                                                waited += 2;
-                                                if ((DateTime.UtcNow.Ticks - lastAckTicks) > TimeSpan.TicksPerSecond * 2) {
-                                                    Interlocked.Exchange(ref framesInFlight, 0);
-                                                    break;
-                                                }
-                                            }
-                                            // Si el visor sigue sin confirmar, no enviar delta sin confirmación para no perder bloques
                                             if (!ws.SendBinary(toSend)) break;
-                                            Interlocked.Increment(ref framesInFlight);
                                             lastFrameSentAt = DateTime.UtcNow;
                                         }
                                     }
