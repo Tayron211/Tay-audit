@@ -520,14 +520,15 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                backgroundColor: 'rgba(16, 185, 129, 0.28)',
-                border: '1.5px solid rgba(16, 185, 129, 0.85)',
-                color: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.92)',
+                border: '1.5px solid #059669',
+                color: '#ffffff',
+                boxShadow: '0 2px 8px rgba(16, 185, 129, 0.35)',
                 animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0ms backwards'
               }}
               title="Conectar Remoto"
             >
-              <Monitor size={16} color="#10b981" fill="none" strokeWidth={2.3} />
+              <Monitor size={16} color="#ffffff" fill="none" strokeWidth={2.3} />
             </button>
             <button
               type="button"
@@ -543,14 +544,15 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                backgroundColor: 'rgba(14, 165, 233, 0.28)',
-                border: '1.5px solid rgba(14, 165, 233, 0.85)',
-                color: '#0ea5e9',
+                backgroundColor: 'rgba(14, 165, 233, 0.92)',
+                border: '1.5px solid #0284c7',
+                color: '#ffffff',
+                boxShadow: '0 2px 8px rgba(14, 165, 233, 0.35)',
                 animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 35ms backwards'
               }}
               title="Duplicar Pantalla"
             >
-              <ScreenShare size={16} color="#0ea5e9" fill="none" strokeWidth={2.3} />
+              <ScreenShare size={16} color="#ffffff" fill="none" strokeWidth={2.3} />
             </button>
             <button
               type="button"
@@ -566,14 +568,15 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                backgroundColor: 'rgba(245, 158, 11, 0.28)',
-                border: '1.5px solid rgba(245, 158, 11, 0.85)',
-                color: '#f59e0b',
+                backgroundColor: 'rgba(245, 158, 11, 0.94)',
+                border: '1.5px solid #d97706',
+                color: '#ffffff',
+                boxShadow: '0 2px 8px rgba(245, 158, 11, 0.35)',
                 animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 70ms backwards'
               }}
               title="Reiniciar Equipo"
             >
-              <RotateCw size={16} color="#f59e0b" fill="none" strokeWidth={2.3} />
+              <RotateCw size={16} color="#ffffff" fill="none" strokeWidth={2.3} />
             </button>
             <button
               type="button"
@@ -589,14 +592,15 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                backgroundColor: 'rgba(239, 68, 68, 0.28)',
-                border: '1.5px solid rgba(239, 68, 68, 0.85)',
-                color: '#ef4444',
+                backgroundColor: 'rgba(239, 68, 68, 0.92)',
+                border: '1.5px solid #dc2626',
+                color: '#ffffff',
+                boxShadow: '0 2px 8px rgba(239, 68, 68, 0.35)',
                 animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 105ms backwards'
               }}
               title="Apagar Equipo"
             >
-              <Power size={16} color="#ef4444" fill="none" strokeWidth={2.3} />
+              <Power size={16} color="#ffffff" fill="none" strokeWidth={2.3} />
             </button>
           </>
         )}
@@ -1364,10 +1368,10 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                     ? '0 8px 20px rgba(0, 0, 0, 0.18)'
                     : 'none',
                 transform: mounted
-                  ? isHovered
-                    ? 'translateY(-3px) scale(1.015)'
-                    : 'translateY(0) scale(1)'
-                  : 'translateY(8px) scale(0.97)',
+                  ? (isHovered && quickMenuHost !== key)
+                    ? 'translateY(-2px)'
+                    : 'none'
+                  : 'translateY(8px)',
                 opacity: mounted ? 1 : 0,
                 cursor: 'pointer',
                 transition: `transform 0.24s cubic-bezier(0.16, 1, 0.3, 1) ${Math.min(idx, 12) * 20}ms, opacity 0.24s ease ${Math.min(idx, 12) * 20}ms, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease`,
