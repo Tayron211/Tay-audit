@@ -250,7 +250,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
     sendWatch();
     fetchThumbs();
     const watchTimer = setInterval(sendWatch, 18000);
-    const thumbTimer = setInterval(fetchThumbs, 4500);
+    const thumbTimer = setInterval(fetchThumbs, 2000);
 
     return () => {
       active = false;

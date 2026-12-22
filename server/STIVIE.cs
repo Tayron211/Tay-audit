@@ -1982,7 +1982,7 @@ namespace StivieDesktop {
                                 }
                             }
                         } catch { }
-                        Thread.Sleep(5000);
+                        Thread.Sleep(2000);
                     }
                 } finally {
                     Interlocked.Exchange(ref monitorThreadRunning, 0);
