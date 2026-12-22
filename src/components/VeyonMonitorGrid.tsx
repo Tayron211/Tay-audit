@@ -408,16 +408,14 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
     if (quickMenuHost !== key) return null;
     return (
       <div
+        className="veyon-quick-overlay"
         style={{
           position: 'absolute',
           inset: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.22)',
-          backdropFilter: 'blur(6px)',
-          WebkitBackdropFilter: 'blur(6px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '7px',
+          gap: '8px',
           padding: '6px',
           animation: 'veyonQuickFade 0.18s ease forwards',
           zIndex: 10
@@ -522,14 +520,14 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                backgroundColor: 'rgba(16, 185, 129, 0.22)',
-                border: '1.5px solid rgba(52, 211, 153, 0.65)',
-                color: '#34d399',
+                backgroundColor: 'rgba(16, 185, 129, 0.28)',
+                border: '1.5px solid rgba(16, 185, 129, 0.85)',
+                color: '#10b981',
                 animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0ms backwards'
               }}
               title="Conectar Remoto"
             >
-              <Monitor size={16} color="#34d399" fill="none" strokeWidth={2.2} />
+              <Monitor size={16} color="#10b981" fill="none" strokeWidth={2.3} />
             </button>
             <button
               type="button"
@@ -545,14 +543,14 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                backgroundColor: 'rgba(56, 189, 248, 0.22)',
-                border: '1.5px solid rgba(56, 189, 248, 0.65)',
-                color: '#38bdf8',
+                backgroundColor: 'rgba(14, 165, 233, 0.28)',
+                border: '1.5px solid rgba(14, 165, 233, 0.85)',
+                color: '#0ea5e9',
                 animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 35ms backwards'
               }}
               title="Duplicar Pantalla"
             >
-              <ScreenShare size={16} color="#38bdf8" fill="none" strokeWidth={2.2} />
+              <ScreenShare size={16} color="#0ea5e9" fill="none" strokeWidth={2.3} />
             </button>
             <button
               type="button"
@@ -568,14 +566,14 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                backgroundColor: 'rgba(245, 158, 11, 0.22)',
-                border: '1.5px solid rgba(251, 191, 36, 0.65)',
-                color: '#fbbf24',
+                backgroundColor: 'rgba(245, 158, 11, 0.28)',
+                border: '1.5px solid rgba(245, 158, 11, 0.85)',
+                color: '#f59e0b',
                 animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 70ms backwards'
               }}
               title="Reiniciar Equipo"
             >
-              <RotateCw size={16} color="#fbbf24" fill="none" strokeWidth={2.2} />
+              <RotateCw size={16} color="#f59e0b" fill="none" strokeWidth={2.3} />
             </button>
             <button
               type="button"
@@ -591,14 +589,14 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                backgroundColor: 'rgba(239, 68, 68, 0.22)',
-                border: '1.5px solid rgba(248, 113, 113, 0.65)',
-                color: '#f87171',
+                backgroundColor: 'rgba(239, 68, 68, 0.28)',
+                border: '1.5px solid rgba(239, 68, 68, 0.85)',
+                color: '#ef4444',
                 animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 105ms backwards'
               }}
               title="Apagar Equipo"
             >
-              <Power size={16} color="#f87171" fill="none" strokeWidth={2.2} />
+              <Power size={16} color="#ef4444" fill="none" strokeWidth={2.3} />
             </button>
           </>
         )}
@@ -628,16 +626,24 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           from { opacity: 0; transform: translateY(8px); }
           to { opacity: 1; transform: translateY(0); }
         }
+        .veyon-quick-overlay {
+          background-color: rgba(15, 23, 42, 0.46);
+          -webkit-backdrop-filter: blur(10px) saturate(150%);
+          backdrop-filter: blur(10px) saturate(150%);
+        }
+        [data-mode="light"] .veyon-quick-overlay {
+          background-color: rgba(255, 255, 255, 0.62);
+          -webkit-backdrop-filter: blur(10px) saturate(165%);
+          backdrop-filter: blur(10px) saturate(165%);
+        }
         .veyon-quick-btn {
-          transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), filter 0.18s ease, box-shadow 0.18s ease !important;
+          transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
         }
         .veyon-quick-btn:hover {
-          transform: translateY(-2px) !important;
-          filter: brightness(1.18);
-          box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
         }
         .veyon-quick-btn:active {
-          transform: scale(0.94) !important;
+          box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.2);
         }
         .veyon-batch-btn {
           display: inline-flex;

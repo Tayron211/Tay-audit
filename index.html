@@ -16,11 +16,50 @@
     <title>Tay-Audit | Auditoría & Inventario TI Inteligente</title>
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <!-- Fonts Institucionales UPN Oficiales (Plus Jakarta Sans, Space Grotesk, JetBrains Mono) -->
+    <!-- Fonts Institucionales Locales Precargadas (cero salto tipográfico en Splash Screen) -->
+    <link rel="preload" as="font" href="/fonts/SpaceGrotesk-Bold.ttf" type="font/ttf" crossorigin />
+    <link rel="preload" as="font" href="/fonts/PlusJakartaSans-Bold.ttf" type="font/ttf" crossorigin />
+    <link rel="preload" as="font" href="/fonts/PlusJakartaSans-SemiBold.ttf" type="font/ttf" crossorigin />
+    <link rel="preload" as="font" href="/fonts/PlusJakartaSans-Regular.ttf" type="font/ttf" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+      @font-face {
+        font-family: 'Space Grotesk';
+        font-style: normal;
+        font-weight: 500 800;
+        font-display: block;
+        src: url('/fonts/SpaceGrotesk-Bold.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Plus Jakarta Sans';
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url('/fonts/PlusJakartaSans-Regular.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Plus Jakarta Sans';
+        font-style: normal;
+        font-weight: 600;
+        font-display: block;
+        src: url('/fonts/PlusJakartaSans-SemiBold.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Plus Jakarta Sans';
+        font-style: normal;
+        font-weight: 700;
+        font-display: block;
+        src: url('/fonts/PlusJakartaSans-Bold.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Plus Jakarta Sans';
+        font-style: normal;
+        font-weight: 800;
+        font-display: block;
+        src: url('/fonts/PlusJakartaSans-ExtraBold.ttf') format('truetype');
+      }
       @keyframes splashProgress {
         0% { left: 0%; width: 0%; opacity: 0.5; }
         50% { left: 25%; width: 60%; opacity: 1; }
