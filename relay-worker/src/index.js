@@ -11,7 +11,7 @@ export class RemoteRelayDO {
     }
 
     const url = new URL(request.url);
-    const role = url.searchParams.get('role') || 'viewer';
+    const role = url.searchParams.get('role') === 'host' ? 'host' : 'viewer';
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     server.accept();
@@ -23,6 +23,8 @@ export class RemoteRelayDO {
       this.hostSocket = server;
 
       server.addEventListener('message', (event) => {
+        const size = typeof event.data === 'string' ? event.data.length : (event.data?.byteLength || 0);
+        if (size > 2 * 1024 * 1024) return;
         for (const v of this.viewerSockets) {
           try {
             v.send(event.data);
@@ -49,6 +51,8 @@ export class RemoteRelayDO {
       }
 
       server.addEventListener('message', (event) => {
+        const size = typeof event.data === 'string' ? event.data.length : (event.data?.byteLength || 0);
+        if (size > 65536) return;
         if (this.hostSocket) {
           try {
             this.hostSocket.send(event.data);
@@ -86,7 +90,9 @@ export class MonitorRoomDO {
 
     if (url.pathname === '/monitor/thumb' && request.method === 'POST') {
       const host = (url.searchParams.get('host') || '').trim().toUpperCase();
-      if (!host) return new Response('Missing host', { status: 400, headers: cors });
+      if (!host || !/^[A-Z0-9._-]{1,64}$/.test(host)) {
+        return new Response('Invalid host', { status: 400, headers: cors });
+      }
 
       const buf = await request.arrayBuffer();
       if (!buf || buf.byteLength === 0 || buf.byteLength > 120000) {
@@ -134,20 +140,29 @@ export class MonitorRoomDO {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const secHeaders = {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Robots-Tag': 'noindex, nofollow, noarchive'
+    };
     if (url.pathname === '/health') {
       return new Response(JSON.stringify({ ok: true, service: 'tay-audit-relay' }), {
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+        headers: secHeaders
       });
     }
     if (url.pathname.startsWith('/monitor/')) {
-      const room = url.searchParams.get('room') || 'all';
+      const room = (url.searchParams.get('room') || 'all').trim();
+      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(room)) {
+        return new Response('Invalid room', { status: 400 });
+      }
       const id = env.MONITOR.idFromName(room);
       const stub = env.MONITOR.get(id);
       return stub.fetch(request);
     }
-    const session = url.searchParams.get('session');
-    if (!session) {
-      return new Response('Missing session', { status: 400 });
+    const session = (url.searchParams.get('session') || '').trim();
+    if (!session || !/^[a-zA-Z0-9_-]{8,96}$/.test(session)) {
+      return new Response('Invalid session', { status: 400 });
     }
     const id = env.RELAY.idFromName(session);
     const stub = env.RELAY.get(id);

@@ -2,6 +2,12 @@ name = "tay-audit-relay"
 main = "src/index.js"
 compatibility_date = "2025-04-01"
 
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
 [durable_objects]
 bindings = [
   { name = "RELAY", class_name = "RemoteRelayDO" },

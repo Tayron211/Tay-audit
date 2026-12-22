@@ -33,6 +33,10 @@
   # Restricción de permisos de hardware en navegador (Cámara permitida solo para el escáner QR institucional)
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
 
+  # Bloquear indexación, caché y copia por crawlers o agentes externos
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex
+  Cross-Origin-Opener-Policy: same-origin
+
   # Forzar navegación segura y cifrada HTTPS en todo momento
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
 

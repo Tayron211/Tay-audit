@@ -13,8 +13,11 @@ const CORS_HEADERS = {
   'X-Frame-Options': 'DENY',
   'X-XSS-Protection': '1; mode=block',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload'
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
+  'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet'
 };
+
+const BLOCKED_SCRAPER_UA_RE = /(httrack|webcopier|sitesucker|teleport|offline\s*explorer|scrapy|python-requests|aiohttp|go-http-client|gptbot|ccbot|claudebot|bytespider|perplexitybot|amazonbot|omgilibot)/i;
 
 function sanitizeInput(str, maxLen = 2000) {
   if (typeof str !== 'string') return '';
@@ -1247,6 +1250,11 @@ export async function onRequest(context) {
 
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+
+  const ua = request.headers.get('User-Agent') || '';
+  if (BLOCKED_SCRAPER_UA_RE.test(ua)) {
+    return new Response('Forbidden', { status: 403, headers: { 'X-Robots-Tag': 'noindex, nofollow' } });
   }
 
   const url = new URL(request.url);

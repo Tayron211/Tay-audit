@@ -14,6 +14,14 @@ if (typeof window !== 'undefined') {
     e.preventDefault();
     (window as any).__pwaInstallPrompt = e;
   });
+
+  // Protección contra copia/descarga directa de código fuente desde el navegador
+  window.addEventListener('keydown', (e) => {
+    const key = (e.key || '').toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && (key === 'u' || key === 's')) {
+      e.preventDefault();
+    }
+  });
 }
 
 createRoot(document.getElementById('root')!).render(
