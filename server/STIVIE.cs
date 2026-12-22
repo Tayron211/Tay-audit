@@ -2153,6 +2153,200 @@ namespace StivieDesktop {
             }
         }
 
+        private static void WriteUInt16LE(Stream s, int val) {
+            s.WriteByte((byte)(val & 0xFF));
+            s.WriteByte((byte)((val >> 8) & 0xFF));
+        }
+
+        private static void WriteUInt32LE(Stream s, int val) {
+            s.WriteByte((byte)(val & 0xFF));
+            s.WriteByte((byte)((val >> 8) & 0xFF));
+            s.WriteByte((byte)((val >> 16) & 0xFF));
+            s.WriteByte((byte)((val >> 24) & 0xFF));
+        }
+
+        private static byte[] CaptureDirtyOrFullPacket(
+            GdiRectangle bounds,
+            int maxWidth,
+            GdiImageCodecInfo jpgCodec,
+            GdiEncoderParameters encFast,
+            GdiEncoderParameters encTile,
+            ref GdiBitmap rawBmp,
+            ref GdiGraphics rawGraphics,
+            ref GdiBitmap scaledBmp,
+            ref GdiGraphics scaledGraphics,
+            ref int lastW,
+            ref int lastH,
+            ref long[] prevTileHashes,
+            ref bool[] pendingCrispTiles,
+            bool forceFull,
+            bool needCrispRefine,
+            out bool hadMotion
+        ) {
+            hadMotion = false;
+            int targetW = bounds.Width > maxWidth ? maxWidth : bounds.Width;
+            int targetH = (int)Math.Round(bounds.Height * (targetW / (double)bounds.Width));
+
+            if (rawBmp == null || lastW != bounds.Width || lastH != bounds.Height) {
+                if (rawGraphics != null) rawGraphics.Dispose();
+                if (rawBmp != null) rawBmp.Dispose();
+                if (scaledGraphics != null) scaledGraphics.Dispose();
+                if (scaledBmp != null) scaledBmp.Dispose();
+                rawBmp = new GdiBitmap(bounds.Width, bounds.Height, GdiPixelFormat.Format24bppRgb);
+                rawGraphics = GdiGraphics.FromImage(rawBmp);
+                if (targetW < bounds.Width) {
+                    scaledBmp = new GdiBitmap(targetW, targetH, GdiPixelFormat.Format24bppRgb);
+                    scaledGraphics = GdiGraphics.FromImage(scaledBmp);
+                    scaledGraphics.InterpolationMode = GdiInterpolation.HighQualityBicubic;
+                } else {
+                    scaledBmp = null;
+                    scaledGraphics = null;
+                }
+                lastW = bounds.Width;
+                lastH = bounds.Height;
+                prevTileHashes = null;
+                pendingCrispTiles = null;
+            }
+
+            rawGraphics.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bounds.Size, GdiCopyPixelOp.SourceCopy);
+
+            GdiBitmap activeBmp = rawBmp;
+            int activeW = bounds.Width;
+            int activeH = bounds.Height;
+            if (scaledBmp != null && scaledGraphics != null) {
+                scaledGraphics.DrawImage(rawBmp, 0, 0, targetW, targetH);
+                activeBmp = scaledBmp;
+                activeW = targetW;
+                activeH = targetH;
+            }
+
+            const int tileSize = 128;
+            int cols = (activeW + tileSize - 1) / tileSize;
+            int rows = (activeH + tileSize - 1) / tileSize;
+            int totalTiles = cols * rows;
+            long[] curHashes = new long[totalTiles];
+
+            System.Drawing.Imaging.BitmapData bdata = activeBmp.LockBits(
+                new GdiRectangle(0, 0, activeW, activeH),
+                System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                GdiPixelFormat.Format24bppRgb
+            );
+            try {
+                int stride = bdata.Stride;
+                IntPtr scan0 = bdata.Scan0;
+                for (int r = 0; r < rows; r++) {
+                    int ty = r * tileSize;
+                    int th = Math.Min(tileSize, activeH - ty);
+                    for (int c = 0; c < cols; c++) {
+                        int tx = c * tileSize;
+                        int tw = Math.Min(tileSize, activeW - tx);
+                        long h = 17;
+                        for (int y = ty; y < ty + th; y += 8) {
+                            int rowBase = y * stride;
+                            for (int x = tx; x < tx + tw - 1; x += 8) {
+                                int off = rowBase + x * 3;
+                                int val = Marshal.ReadInt32(scan0, off);
+                                h = h * 31 + val;
+                            }
+                        }
+                        curHashes[r * cols + c] = h;
+                    }
+                }
+            } finally {
+                activeBmp.UnlockBits(bdata);
+            }
+
+            bool fullReset = forceFull || prevTileHashes == null || prevTileHashes.Length != totalTiles || pendingCrispTiles == null || pendingCrispTiles.Length != totalTiles;
+            System.Collections.Generic.List<int> dirtyIndices = new System.Collections.Generic.List<int>();
+
+            if (!fullReset) {
+                for (int i = 0; i < totalTiles; i++) {
+                    if (curHashes[i] != prevTileHashes[i]) {
+                        dirtyIndices.Add(i);
+                    }
+                }
+            }
+
+            if (dirtyIndices.Count > 0) {
+                hadMotion = true;
+            }
+
+            // Si cambió más del 45% de la pantalla o es keyframe inicial: enviar cuadro completo
+            if (fullReset || dirtyIndices.Count > (totalTiles * 45) / 100) {
+                prevTileHashes = curHashes;
+                pendingCrispTiles = new bool[totalTiles];
+                using (MemoryStream ms = new MemoryStream()) {
+                    if (needCrispRefine) activeBmp.Save(ms, GdiImageFormat.Png);
+                    else if (jpgCodec != null) activeBmp.Save(ms, jpgCodec, encFast);
+                    else activeBmp.Save(ms, GdiImageFormat.Jpeg);
+                    return ms.ToArray();
+                }
+            }
+
+            // Determinar qué tiles enviar: los que cambiaron ahora, o los pendientes de refinado PNG al detenerse
+            System.Collections.Generic.List<int> sendIndices = null;
+            bool sendAsPng = false;
+
+            if (dirtyIndices.Count > 0) {
+                sendIndices = dirtyIndices;
+                for (int i = 0; i < dirtyIndices.Count; i++) {
+                    int idx = dirtyIndices[i];
+                    prevTileHashes[idx] = curHashes[idx];
+                    pendingCrispTiles[idx] = true;
+                }
+            } else if (needCrispRefine) {
+                sendIndices = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < totalTiles; i++) {
+                    if (pendingCrispTiles[i]) {
+                        sendIndices.Add(i);
+                        pendingCrispTiles[i] = false;
+                    }
+                }
+                if (sendIndices.Count == 0) return null;
+                sendAsPng = true;
+            } else {
+                return null;
+            }
+
+            using (MemoryStream pkt = new MemoryStream()) {
+                // Magic header: 'T','Y','T','1'
+                pkt.WriteByte((byte)'T');
+                pkt.WriteByte((byte)'Y');
+                pkt.WriteByte((byte)'T');
+                pkt.WriteByte((byte)'1');
+                WriteUInt16LE(pkt, activeW);
+                WriteUInt16LE(pkt, activeH);
+                WriteUInt16LE(pkt, sendIndices.Count);
+
+                for (int k = 0; k < sendIndices.Count; k++) {
+                    int idx = sendIndices[k];
+                    int r = idx / cols;
+                    int c = idx % cols;
+                    int tx = c * tileSize;
+                    int ty = r * tileSize;
+                    int tw = Math.Min(tileSize, activeW - tx);
+                    int th = Math.Min(tileSize, activeH - ty);
+
+                    byte[] tileBytes;
+                    using (GdiBitmap sub = activeBmp.Clone(new GdiRectangle(tx, ty, tw, th), GdiPixelFormat.Format24bppRgb))
+                    using (MemoryStream tms = new MemoryStream()) {
+                        if (sendAsPng) sub.Save(tms, GdiImageFormat.Png);
+                        else if (jpgCodec != null) sub.Save(tms, jpgCodec, encTile);
+                        else sub.Save(tms, GdiImageFormat.Jpeg);
+                        tileBytes = tms.ToArray();
+                    }
+
+                    WriteUInt16LE(pkt, tx);
+                    WriteUInt16LE(pkt, ty);
+                    WriteUInt16LE(pkt, tw);
+                    WriteUInt16LE(pkt, th);
+                    WriteUInt32LE(pkt, tileBytes.Length);
+                    pkt.Write(tileBytes, 0, tileBytes.Length);
+                }
+                return pkt.ToArray();
+            }
+        }
+
         private static byte[] CaptureScreenJpegBytes(
             GdiRectangle bounds,
             int maxWidth,
@@ -2275,10 +2469,12 @@ namespace StivieDesktop {
                 GdiImageCodecInfo jpgCodec = GetJpegEncoder();
                 GdiEncoderParameters encFast = new GdiEncoderParameters(1);
                 encFast.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 76L);
-                GdiEncoderParameters encCrisp = new GdiEncoderParameters(1);
-                encCrisp.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 95L);
+                GdiEncoderParameters encTile = new GdiEncoderParameters(1);
+                encTile.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 84L);
 
                 long lastHash = 0;
+                long[] prevTileHashes = null;
+                bool[] pendingCrispTiles = null;
                 DateTime lastFrameSentAt = DateTime.MinValue;
                 DateTime lastMotionAt = DateTime.UtcNow;
                 DateTime lastStatusCheckAt = DateTime.UtcNow;
@@ -2376,10 +2572,7 @@ namespace StivieDesktop {
                                                     break;
                                                 }
                                             }
-                                            // Si el visor sigue sin confirmar, descarta el cuadro viejo en vez de acumular latencia
-                                            if (Volatile.Read(ref ackMode) == 1 && Volatile.Read(ref framesInFlight) >= 3) {
-                                                continue;
-                                            }
+                                            // Si el visor sigue sin confirmar, no enviar delta sin confirmación para no perder bloques
                                             if (!ws.SendBinary(toSend)) break;
                                             Interlocked.Increment(ref framesInFlight);
                                             lastFrameSentAt = DateTime.UtcNow;
@@ -2391,21 +2584,28 @@ namespace StivieDesktop {
 
                                 while (remoteStreamActive && activeRemoteSessionId == sessionId && ws.Connected) {
                                     try {
+                                        bool txBusy;
+                                        lock (frameLock) { txBusy = pendingFrame != null; }
+                                        if (txBusy) {
+                                            Thread.Sleep(2);
+                                            continue;
+                                        }
+
                                         GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
                                         double idleMs = (DateTime.UtcNow - lastMotionAt).TotalMilliseconds;
                                         bool needCrispRefine = !crispSentForCurrentIdle && idleMs >= 160;
                                         bool forceKeepalive = crispSentForCurrentIdle && (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 1500;
-                                        bool force = forceNextFrame || needCrispRefine;
+                                        bool force = forceNextFrame;
 
-                                        GdiEncoderParameters activeEnc = needCrispRefine ? encCrisp : encFast;
-                                        long prevHash = lastHash;
-                                        byte[] jpgBytes = CaptureScreenJpegBytes(
-                                            bounds, 1920, jpgCodec, activeEnc,
+                                        bool hadMotion;
+                                        byte[] pktBytes = CaptureDirtyOrFullPacket(
+                                            bounds, 1920, jpgCodec, encFast, encTile,
                                             ref rawBmp, ref rawGraphics, ref scaledBmp, ref scaledGraphics,
-                                            ref lastW, ref lastH, ref lastHash, force, needCrispRefine
+                                            ref lastW, ref lastH, ref prevTileHashes, ref pendingCrispTiles,
+                                            force, needCrispRefine, out hadMotion
                                         );
-                                        if (jpgBytes != null && jpgBytes.Length > 0) {
-                                            if (lastHash != prevHash) {
+                                        if (pktBytes != null && pktBytes.Length > 0) {
+                                            if (hadMotion) {
                                                 lastMotionAt = DateTime.UtcNow;
                                                 crispSentForCurrentIdle = false;
                                             } else if (needCrispRefine) {
@@ -2413,7 +2613,7 @@ namespace StivieDesktop {
                                             }
                                             forceNextFrame = false;
                                             lock (frameLock) {
-                                                pendingFrame = jpgBytes;
+                                                pendingFrame = pktBytes;
                                             }
                                             frameSignal.Set();
                                         } else if (forceKeepalive) {

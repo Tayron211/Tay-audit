@@ -209,7 +209,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const wsRef = useRef<WebSocket | null>(null);
   const wsConnectedRef = useRef<boolean>(false);
   const wsActiveFramesRef = useRef<boolean>(false);
-  const pendingBlobRef = useRef<Blob | null>(null);
+  const blobQueueRef = useRef<Blob[]>([]);
   const decodingRef = useRef<boolean>(false);
   const [hasFirstFrame, setHasFirstFrame] = useState<boolean>(false);
   const [transportMode, setTransportMode] = useState<'WS' | 'HTTP'>('HTTP');
@@ -334,9 +334,62 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     if (decodingRef.current) return;
     decodingRef.current = true;
     try {
-      while (pendingBlobRef.current) {
-        const blob = pendingBlobRef.current;
-        pendingBlobRef.current = null;
+      while (blobQueueRef.current.length > 0) {
+        const blob = blobQueueRef.current.shift()!;
+        const header4 = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+        if (
+          header4.length === 4 &&
+          header4[0] === 0x54 &&
+          header4[1] === 0x59 &&
+          header4[2] === 0x54 &&
+          header4[3] === 0x31
+        ) {
+          const buf = await blob.arrayBuffer();
+          const view = new DataView(buf);
+          const screenW = view.getUint16(4, true);
+          const screenH = view.getUint16(6, true);
+          const tileCount = view.getUint16(8, true);
+          let offset = 10;
+          const tileJobs: Array<Promise<{ x: number; y: number; bmp: ImageBitmap }>> = [];
+
+          for (let i = 0; i < tileCount && offset + 12 <= buf.byteLength; i++) {
+            const x = view.getUint16(offset, true);
+            const y = view.getUint16(offset + 2, true);
+            const dataLen = view.getUint32(offset + 8, true);
+            offset += 12;
+            if (offset + dataLen > buf.byteLength) break;
+            const tileBlob = blob.slice(offset, offset + dataLen);
+            offset += dataLen;
+            tileJobs.push(createImageBitmap(tileBlob).then((bmp) => ({ x, y, bmp })));
+          }
+
+          const decodedTiles = await Promise.all(tileJobs);
+          const canvas = canvasRef.current;
+          if (canvas && decodedTiles.length > 0) {
+            if (screenW > 0 && screenH > 0 && (canvas.width !== screenW || canvas.height !== screenH)) {
+              canvas.width = screenW;
+              canvas.height = screenH;
+            }
+            const ctx = canvas.getContext('2d', { alpha: false });
+            if (ctx) {
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              for (let i = 0; i < decodedTiles.length; i++) {
+                ctx.drawImage(decodedTiles[i].bmp, decodedTiles[i].x, decodedTiles[i].y);
+              }
+            }
+          }
+          for (let i = 0; i < decodedTiles.length; i++) {
+            decodedTiles[i].bmp.close();
+          }
+          if (!hasFirstFrameRef.current) {
+            hasFirstFrameRef.current = true;
+            setHasFirstFrame(true);
+          }
+          frameCounterRef.current += 1;
+          continue;
+        }
+
         const bmp = await createImageBitmap(blob);
         scheduleBitmapDraw(bmp);
         frameCounterRef.current += 1;
@@ -505,7 +558,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
               transportReportedRef.current = true;
               setTransportMode('WS');
             }
-            pendingBlobRef.current = event.data;
+            blobQueueRef.current.push(event.data);
             sendFrameAck();
             processPendingBlobs();
             return;
@@ -578,7 +631,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
         try { wsRef.current.close(); } catch {}
         wsRef.current = null;
       }
-      pendingBlobRef.current = null;
+      blobQueueRef.current = [];
     };
   }, [activeSessionId, status, processPendingBlobs, drawDataUrlToCanvas, sendFrameAck]);
 
