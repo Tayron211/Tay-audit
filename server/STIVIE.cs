@@ -2220,7 +2220,7 @@ namespace StivieDesktop {
                 activeH = targetH;
             }
 
-            const int tileSize = 128;
+            const int tileSize = 96;
             int cols = (activeW + tileSize - 1) / tileSize;
             int rows = (activeH + tileSize - 1) / tileSize;
             int totalTiles = cols * rows;
@@ -2241,9 +2241,9 @@ namespace StivieDesktop {
                         int tx = c * tileSize;
                         int tw = Math.Min(tileSize, activeW - tx);
                         long h = 17;
-                        for (int y = ty; y < ty + th; y += 8) {
+                        for (int y = ty; y < ty + th; y += 6) {
                             int rowBase = y * stride;
-                            for (int x = tx; x < tx + tw - 1; x += 8) {
+                            for (int x = tx; x < tx + tw - 1; x += 6) {
                                 int off = rowBase + x * 3;
                                 int val = Marshal.ReadInt32(scan0, off);
                                 h = h * 31 + val;
@@ -2271,8 +2271,8 @@ namespace StivieDesktop {
                 hadMotion = true;
             }
 
-            // Si cambió más del 45% de la pantalla o es keyframe inicial: enviar cuadro completo
-            if (fullReset || dirtyIndices.Count > (totalTiles * 45) / 100) {
+            // Si cambió más del 70% de la pantalla o es keyframe inicial: enviar cuadro completo nítido
+            if (fullReset || dirtyIndices.Count > (totalTiles * 70) / 100) {
                 prevTileHashes = curHashes;
                 pendingCrispTiles = new bool[totalTiles];
                 using (MemoryStream ms = new MemoryStream()) {
@@ -2283,16 +2283,17 @@ namespace StivieDesktop {
                 }
             }
 
-            // Determinar qué tiles enviar: los que cambiaron ahora, o los pendientes de refinado PNG al detenerse
+            // Determinar qué tiles enviar: <=12 bloques en PNG sin pérdida al instante; >12 en JPEG 86Q y refinar a PNG al detenerse
             System.Collections.Generic.List<int> sendIndices = null;
             bool sendAsPng = false;
 
             if (dirtyIndices.Count > 0) {
                 sendIndices = dirtyIndices;
+                sendAsPng = dirtyIndices.Count <= 12;
                 for (int i = 0; i < dirtyIndices.Count; i++) {
                     int idx = dirtyIndices[i];
                     prevTileHashes[idx] = curHashes[idx];
-                    pendingCrispTiles[idx] = true;
+                    pendingCrispTiles[idx] = !sendAsPng;
                 }
             } else if (needCrispRefine) {
                 sendIndices = new System.Collections.Generic.List<int>();
@@ -2468,9 +2469,9 @@ namespace StivieDesktop {
             Thread t = new Thread(() => {
                 GdiImageCodecInfo jpgCodec = GetJpegEncoder();
                 GdiEncoderParameters encFast = new GdiEncoderParameters(1);
-                encFast.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 76L);
+                encFast.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 86L);
                 GdiEncoderParameters encTile = new GdiEncoderParameters(1);
-                encTile.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 84L);
+                encTile.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 86L);
 
                 long lastHash = 0;
                 long[] prevTileHashes = null;
@@ -2593,7 +2594,7 @@ namespace StivieDesktop {
 
                                         GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
                                         double idleMs = (DateTime.UtcNow - lastMotionAt).TotalMilliseconds;
-                                        bool needCrispRefine = !crispSentForCurrentIdle && idleMs >= 160;
+                                        bool needCrispRefine = !crispSentForCurrentIdle && idleMs >= 110;
                                         bool forceKeepalive = crispSentForCurrentIdle && (DateTime.UtcNow - lastFrameSentAt).TotalMilliseconds >= 1500;
                                         bool force = forceNextFrame;
 
