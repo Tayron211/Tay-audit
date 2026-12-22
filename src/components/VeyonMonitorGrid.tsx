@@ -785,7 +785,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         </div>
 
         {/* Controles de Supervisión */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap', marginLeft: 'auto' }}>
           {onChangeFilterMode && (
             <div style={{
               display: 'inline-flex',
@@ -822,7 +822,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             background: 'var(--bg-canvas-subtle)',
             padding: '3px',
             borderRadius: '9px',
-            border: '1px solid var(--border-acrylic)'
+            border: '1px solid var(--border-acrylic)',
+            marginLeft: 'auto'
           }}>
             <button
               type="button"
