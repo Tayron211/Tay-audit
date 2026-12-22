@@ -40,6 +40,23 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   const [thumbs, setThumbs] = useState<Record<string, { img: string; ts: number }>>({});
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [editingHost, setEditingHost] = useState<string | null>(null);
+  const [closingEditModal, setClosingEditModal] = useState<boolean>(false);
+  const [hoveredHost, setHoveredHost] = useState<string | null>(null);
+  const [mounted, setMounted] = useState<boolean>(false);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const closeEditModal = () => {
+    if (closingEditModal || !editingHost) return;
+    setClosingEditModal(true);
+    setTimeout(() => {
+      setClosingEditModal(false);
+      setEditingHost(null);
+    }, 190);
+  };
   const [editName, setEditName] = useState<string>('');
   const [editCategory, setEditCategory] = useState<string>('');
   const [batchCatInput, setBatchCatInput] = useState<string>('');
@@ -180,6 +197,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
       }));
       onNotify(`Nombre y categoría actualizados para ${editingHost}`);
       setEditingHost(null);
+      setClosingEditModal(false);
     } catch {
       onNotify('No se pudo guardar el nombre personalizado');
     }
@@ -216,7 +234,20 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   }, [tickets]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '14px',
+      opacity: mounted ? 1 : 0,
+      transform: mounted ? 'translateY(0)' : 'translateY(6px)',
+      transition: 'opacity 0.26s cubic-bezier(0.16, 1, 0.3, 1), transform 0.26s cubic-bezier(0.16, 1, 0.3, 1)'
+    }}>
+      <style>{`
+        @keyframes veyonBarIn {
+          from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+      `}</style>
       {/* Barra Superior: Categorías + Monitoreo en Vivo + Selección */}
       <div
         className="acrylic-panel"
@@ -298,7 +329,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '10px'
+            gap: '10px',
+            animation: 'veyonBarIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards'
           }}
         >
           <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>
@@ -382,7 +414,17 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           </div>
 
           {confirmPower && (
-            <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid var(--border-acrylic)', gap: '10px', flexWrap: 'wrap' }}>
+            <div style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingTop: '8px',
+              borderTop: '1px solid var(--border-acrylic)',
+              gap: '10px',
+              flexWrap: 'wrap',
+              animation: 'veyonBarIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+            }}>
               <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#ef4444' }}>
                 ¿Confirmas {confirmPower === 'restart' ? 'REINICIAR' : 'APAGAR'} {selectedCount} equipo(s) al mismo tiempo?
               </span>
@@ -403,7 +445,17 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           )}
 
           {showBatchCat && (
-            <form onSubmit={handleBatchCategory} style={{ width: '100%', display: 'flex', gap: '8px', paddingTop: '6px', borderTop: '1px solid var(--border-acrylic)' }}>
+            <form
+              onSubmit={handleBatchCategory}
+              style={{
+                width: '100%',
+                display: 'flex',
+                gap: '8px',
+                paddingTop: '6px',
+                borderTop: '1px solid var(--border-acrylic)',
+                animation: 'veyonBarIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+              }}
+            >
               <input
                 type="text"
                 value={batchCatInput}
@@ -439,10 +491,11 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           border: '1px solid var(--border-acrylic)'
         }}
       >
-        {visibleDevices.map(d => {
+        {visibleDevices.map((d, idx) => {
           const key = d.hostname.toUpperCase();
           const online = isDeviceOnline(d);
           const isSelected = selectedHosts.has(key);
+          const isHovered = hoveredHost === key;
           const hasAlert = openTicketsByHost.has(key);
           const thumb = thumbs[key]?.img;
           const displayName = getDeviceDisplayName(d);
@@ -452,6 +505,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             <div
               key={d.id}
               onDoubleClick={() => onConnectRemote(d)}
+              onMouseEnter={() => setHoveredHost(key)}
+              onMouseLeave={() => setHoveredHost(null)}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -459,10 +514,29 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 gap: '6px',
                 padding: '8px',
                 borderRadius: '12px',
-                backgroundColor: isSelected ? 'rgba(253, 186, 48, 0.12)' : 'transparent',
-                border: isSelected ? '1.5px solid var(--accent-primary)' : '1.5px solid transparent',
+                backgroundColor: isSelected
+                  ? 'rgba(253, 186, 48, 0.14)'
+                  : isHovered
+                    ? 'var(--bg-canvas-subtle)'
+                    : 'transparent',
+                border: isSelected
+                  ? '1.5px solid var(--accent-primary)'
+                  : isHovered
+                    ? '1.5px solid var(--border-acrylic)'
+                    : '1.5px solid transparent',
+                boxShadow: isSelected
+                  ? '0 8px 22px rgba(253, 186, 48, 0.18)'
+                  : isHovered
+                    ? '0 8px 20px rgba(0, 0, 0, 0.18)'
+                    : 'none',
+                transform: mounted
+                  ? isHovered
+                    ? 'translateY(-3px) scale(1.015)'
+                    : 'translateY(0) scale(1)'
+                  : 'translateY(8px) scale(0.97)',
+                opacity: mounted ? 1 : 0,
                 cursor: 'pointer',
-                transition: 'all 0.18s ease',
+                transition: `transform 0.24s cubic-bezier(0.16, 1, 0.3, 1) ${Math.min(idx, 12) * 20}ms, opacity 0.24s ease ${Math.min(idx, 12) * 20}ms, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease`,
                 position: 'relative'
               }}
               title="Clic para seleccionar • Doble clic para conectar en vivo"
@@ -589,40 +663,32 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         })}
       </div>
 
-      {/* Modal rápido para editar nombre personalizado y categoría */}
-      {editingHost && (
+      {/* Modal rápido para editar nombre personalizado y categoría con transición acrílica del sistema */}
+      {(editingHost || closingEditModal) && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 10050,
-            backgroundColor: 'rgba(0, 0, 0, 0.55)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px'
-          }}
+          className={`modal-backdrop-acrylic ${closingEditModal ? 'closing' : ''}`}
+          style={{ zIndex: 10050, padding: '16px' }}
+          onClick={closeEditModal}
         >
           <form
             onSubmit={handleSaveSinglePref}
-            className="acrylic-card"
+            onClick={e => e.stopPropagation()}
+            className={`modal-window-acrylic ${closingEditModal ? 'closing' : ''}`}
             style={{
               width: '100%',
-              maxWidth: '380px',
-              padding: '18px',
-              borderRadius: '16px',
-              border: '1.5px solid var(--accent-primary)',
+              maxWidth: '390px',
+              padding: '20px',
+              borderRadius: '18px',
               display: 'flex',
               flexDirection: 'column',
               gap: '12px'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+              <span style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
                 Personalizar {editingHost}
               </span>
-              <button type="button" onClick={() => setEditingHost(null)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+              <button type="button" onClick={closeEditModal} className="modal-close-btn" aria-label="Cerrar">
                 <X size={16} />
               </button>
             </div>
@@ -669,7 +735,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button type="button" onClick={() => setEditingHost(null)} className="btn-flat" style={{ fontSize: '0.76rem', padding: '6px 12px' }}>
+              <button type="button" onClick={closeEditModal} className="btn-flat" style={{ fontSize: '0.76rem', padding: '6px 12px' }}>
                 Cancelar
               </button>
               <button type="submit" className="btn-flat btn-primary" style={{ fontSize: '0.76rem', padding: '6px 14px', fontWeight: 800 }}>

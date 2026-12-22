@@ -304,6 +304,18 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
   });
   const [remoteSearch, setRemoteSearch] = useState('');
   const [remoteViewMode, setRemoteViewMode] = useState<'console' | 'veyon'>('veyon');
+  const [displayedRemoteView, setDisplayedRemoteView] = useState<'console' | 'veyon'>('veyon');
+  const [isRemoteViewFading, setIsRemoteViewFading] = useState(false);
+
+  const switchRemoteView = (next: 'console' | 'veyon') => {
+    if (next === remoteViewMode) return;
+    setRemoteViewMode(next);
+    setIsRemoteViewFading(true);
+    setTimeout(() => {
+      setDisplayedRemoteView(next);
+      setIsRemoteViewFading(false);
+    }, 160);
+  };
   const [remoteLoading, setRemoteLoading] = useState<string | null>(null);
   const [rankingMode, setRankingMode] = useState<'hostname' | 'user'>('hostname');
   const [reconnectNotice, setReconnectNotice] = useState<{ hostname: string; at: number } | null>(null);
@@ -1781,18 +1793,18 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                 }}>
                   <button
                     type="button"
-                    onClick={() => setRemoteViewMode('veyon')}
+                    onClick={() => switchRemoteView('veyon')}
                     className={`nav-tab-btn ${remoteViewMode === 'veyon' ? 'nav-tab-active' : ''}`}
-                    style={{ fontSize: '0.74rem', padding: '5px 10px', borderRadius: '6px' }}
+                    style={{ fontSize: '0.74rem', padding: '5px 10px', borderRadius: '6px', transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)' }}
                   >
                     <LayoutGrid size={13} />
                     <span>Mosaico Veyon</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => setRemoteViewMode('console')}
+                    onClick={() => switchRemoteView('console')}
                     className={`nav-tab-btn ${remoteViewMode === 'console' ? 'nav-tab-active' : ''}`}
-                    style={{ fontSize: '0.74rem', padding: '5px 10px', borderRadius: '6px' }}
+                    style={{ fontSize: '0.74rem', padding: '5px 10px', borderRadius: '6px', transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)' }}
                   >
                     <Monitor size={13} />
                     <span>Consola</span>
@@ -1815,7 +1827,12 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
               </div>
             </div>
 
-            {remoteViewMode === 'veyon' ? (
+            <div style={{
+              opacity: isRemoteViewFading ? 0 : 1,
+              transform: isRemoteViewFading ? 'translateY(4px)' : 'translateY(0)',
+              transition: 'opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
+            }}>
+            {displayedRemoteView === 'veyon' ? (
               <VeyonMonitorGrid
                 devices={devices}
                 tickets={tickets}
@@ -2566,6 +2583,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
             ) : null}
               </>
             )}
+            </div>
           </div>
         )}
       </div>
