@@ -787,7 +787,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
 
     const sendThrottledMove = () => {
       const t = Date.now();
-      if (t - lastMoveSentRef.current < 16) return;
+      const minGap = wsConnectedRef.current ? 8 : 35;
+      if (t - lastMoveSentRef.current < minGap) return;
       lastMoveSentRef.current = t;
       sendInputEvent({ t: 'mm', x: cursorRef.current.x, y: cursorRef.current.y });
     };

@@ -2283,13 +2283,13 @@ namespace StivieDesktop {
                 }
             }
 
-            // Determinar qué tiles enviar: <=12 bloques en PNG sin pérdida al instante; >12 en JPEG 86Q y refinar a PNG al detenerse
+            // Determinar qué tiles enviar: <=6 bloques en PNG sin pérdida al instante; >6 en JPEG 86Q y refinar a PNG al detenerse
             System.Collections.Generic.List<int> sendIndices = null;
             bool sendAsPng = false;
 
             if (dirtyIndices.Count > 0) {
                 sendIndices = dirtyIndices;
-                sendAsPng = dirtyIndices.Count <= 12;
+                sendAsPng = dirtyIndices.Count <= 6;
                 for (int i = 0; i < dirtyIndices.Count; i++) {
                     int idx = dirtyIndices[i];
                     prevTileHashes[idx] = curHashes[idx];
@@ -2560,15 +2560,15 @@ namespace StivieDesktop {
                                             pendingFrame = null;
                                         }
                                         if (toSend != null && toSend.Length > 0) {
-                                            // Espera el ACK del visor para mantener 1 cuadro en vuelo (latencia mínima)
+                                            // Ventana deslizante de 3 paquetes en vuelo para evitar frenar por latencia RTT de red
                                             int waited = 0;
                                             while (remoteStreamActive && activeRemoteSessionId == sessionId && ws.Connected
                                                 && Volatile.Read(ref ackMode) == 1
-                                                && Volatile.Read(ref framesInFlight) >= 1
-                                                && waited < 220) {
-                                                Thread.Sleep(3);
-                                                waited += 3;
-                                                if ((DateTime.UtcNow.Ticks - lastAckTicks) > TimeSpan.TicksPerSecond * 3) {
+                                                && Volatile.Read(ref framesInFlight) >= 3
+                                                && waited < 140) {
+                                                Thread.Sleep(2);
+                                                waited += 2;
+                                                if ((DateTime.UtcNow.Ticks - lastAckTicks) > TimeSpan.TicksPerSecond * 2) {
                                                     Interlocked.Exchange(ref framesInFlight, 0);
                                                     break;
                                                 }
@@ -2588,7 +2588,7 @@ namespace StivieDesktop {
                                         bool txBusy;
                                         lock (frameLock) { txBusy = pendingFrame != null; }
                                         if (txBusy) {
-                                            Thread.Sleep(2);
+                                            Thread.Sleep((DateTime.UtcNow - lastMotionAt).TotalMilliseconds < 150 ? 1 : 8);
                                             continue;
                                         }
 
@@ -2642,7 +2642,7 @@ namespace StivieDesktop {
                                             });
                                         }
                                     } catch { }
-                                    Thread.Sleep(2);
+                                    Thread.Sleep((DateTime.UtcNow - lastMotionAt).TotalMilliseconds < 150 ? 1 : 8);
                                 }
                                 frameSignal.Set();
                                 ws.Dispose();
