@@ -162,7 +162,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
   const feedbackFadeOutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackUnmountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const setActionFeedback = useCallback((msg: string | null, durationMs = 2400) => {
+  const setActionFeedback = useCallback((msg: string | null, durationMs = 3600) => {
     if (!msg) return;
     if (feedbackFadeOutTimerRef.current) clearTimeout(feedbackFadeOutTimerRef.current);
     if (feedbackUnmountTimerRef.current) clearTimeout(feedbackUnmountTimerRef.current);
@@ -798,36 +798,47 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
         </button>
       </div>
 
-      {/* Anuncio flotante compacto rojo portaleado al frente de toda la interfaz */}
+      {/* Notificación flotante acrílica acorde al sistema, legible y sin recorte de texto */}
       {actionFeedback && typeof document !== 'undefined' && createPortal(
-        <div
-          className="support-feedback-toast"
-          style={{
-            position: 'fixed',
-            background: '#ef4444',
-            color: '#ffffff',
-            padding: '7px 13px',
-            borderRadius: '8px',
-            fontWeight: 700,
-            fontSize: '0.75rem',
-            boxShadow: '0 6px 20px rgba(239, 68, 68, 0.42)',
-            border: '1px solid rgba(255, 255, 255, 0.28)',
-            zIndex: 10120,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '7px',
-            maxWidth: 'min(320px, calc(100vw - 24px))',
-            pointerEvents: 'none',
-            opacity: isFeedbackVisible ? 1 : 0,
-            transform: isFeedbackVisible ? 'translateY(0)' : 'translateY(-6px)',
-            transition: 'opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1), transform 0.24s cubic-bezier(0.16, 1, 0.3, 1)'
-          }}
-        >
-          <Sparkles size={13} color="#ffffff" style={{ flexShrink: 0 }} />
-          <span style={{ color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {actionFeedback}
-          </span>
-        </div>,
+        (() => {
+          const lower = actionFeedback.toLowerCase();
+          const isWarnOrErr = lower.includes('error') || lower.includes('ninguna') || lower.includes('no se pudo') || lower.includes('no está') || lower.includes('sin señal');
+          const accentColor = isWarnOrErr ? '#ef4444' : 'var(--accent-primary)';
+          return (
+            <div
+              className="support-feedback-toast"
+              style={{
+                position: 'fixed',
+                background: 'var(--bg-acrylic)',
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
+                color: 'var(--text-primary)',
+                padding: '11px 16px',
+                borderRadius: '12px',
+                fontWeight: 700,
+                fontSize: '0.84rem',
+                lineHeight: 1.4,
+                boxShadow: '0 12px 32px rgba(0, 0, 0, 0.35)',
+                border: `1.5px solid ${accentColor}`,
+                zIndex: 10120,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '10px',
+                maxWidth: 'min(520px, calc(100vw - 32px))',
+                width: 'max-content',
+                pointerEvents: 'none',
+                opacity: isFeedbackVisible ? 1 : 0,
+                transform: isFeedbackVisible ? 'translateY(0) scale(1)' : 'translateY(-6px) scale(0.98)',
+                transition: 'opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1), transform 0.24s cubic-bezier(0.16, 1, 0.3, 1)'
+              }}
+            >
+              <Sparkles size={16} color={accentColor} style={{ flexShrink: 0 }} />
+              <span style={{ color: 'var(--text-primary)', whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                {actionFeedback}
+              </span>
+            </div>
+          );
+        })(),
         document.body
       )}
 
