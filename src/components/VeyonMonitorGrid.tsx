@@ -63,6 +63,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
 }) => {
   const [prefs, setPrefs] = useState<Record<string, { customName: string; categoryGroup: string }>>({});
   const [activeCategory, setActiveCategory] = useState<string>('ALL');
+  const [multiSelectMode, setMultiSelectMode] = useState<boolean>(false);
   const [selectedHosts, setSelectedHosts] = useState<Set<string>>(new Set());
   const [liveMonitor, setLiveMonitor] = useState<boolean>(false);
   const [thumbs, setThumbs] = useState<Record<string, { img: string; ts: number }>>({});
@@ -429,13 +430,45 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
 
           <button
             type="button"
-            onClick={toggleSelectAllVisible}
+            onClick={() => {
+              setMultiSelectMode(prev => {
+                const next = !prev;
+                if (!next) setSelectedHosts(new Set());
+                return next;
+              });
+            }}
             className="btn-flat"
-            style={{ fontSize: '0.73rem', padding: '6px 10px', borderRadius: '8px' }}
+            style={{
+              fontSize: '0.73rem',
+              fontWeight: multiSelectMode ? 800 : 600,
+              padding: '6px 10px',
+              borderRadius: '8px',
+              backgroundColor: multiSelectMode ? 'rgba(253, 186, 48, 0.16)' : undefined,
+              borderColor: multiSelectMode ? 'var(--accent-primary)' : undefined,
+              color: multiSelectMode ? 'var(--accent-primary)' : undefined,
+              transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+            }}
           >
             <CheckSquare size={14} />
-            <span>{visibleDevices.length > 0 && visibleDevices.every(d => selectedHosts.has(d.hostname.toUpperCase())) ? 'Desmarcar' : 'Seleccionar Todos'}</span>
+            <span>{multiSelectMode ? 'Salir Selección' : 'Selección Múltiple'}</span>
           </button>
+
+          {multiSelectMode && (
+            <button
+              type="button"
+              onClick={toggleSelectAllVisible}
+              className="btn-flat"
+              style={{
+                fontSize: '0.73rem',
+                padding: '6px 10px',
+                borderRadius: '8px',
+                animation: 'veyonBarIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+              }}
+            >
+              <CheckSquare size={14} />
+              <span>{visibleDevices.length > 0 && visibleDevices.every(d => selectedHosts.has(d.hostname.toUpperCase())) ? 'Desmarcar' : 'Seleccionar Todos'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -568,7 +601,10 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
 
             <button
               type="button"
-              onClick={() => setSelectedHosts(new Set())}
+              onClick={() => {
+                setSelectedHosts(new Set());
+                setMultiSelectMode(false);
+              }}
               className="btn-flat"
               style={{ padding: '6px 9px', fontSize: '0.74rem', borderRadius: '8px' }}
               title="Limpiar selección"
@@ -760,7 +796,11 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                     setQuickConfirmAction(null);
                     return;
                   }
-                  selectSingle(d.hostname);
+                  if (multiSelectMode) {
+                    toggleSelect(d.hostname);
+                  } else {
+                    selectSingle(d.hostname);
+                  }
                 }}
                 style={{
                   width: '100%',
@@ -790,29 +830,32 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                   <Monitor size={26} color="#10b981" />
                 ) : null}
 
-                {/* Checkbox de selección múltiple */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleSelect(d.hostname);
-                  }}
-                  style={{
-                    position: 'absolute',
-                    top: '5px',
-                    left: '5px',
-                    background: 'rgba(9, 13, 24, 0.72)',
-                    border: 'none',
-                    borderRadius: '5px',
-                    padding: '2px',
-                    color: isSelected ? '#FDBA30' : '#cbd5e1',
-                    display: 'flex',
-                    cursor: 'pointer'
-                  }}
-                  aria-label={`Seleccionar ${displayName}`}
-                >
-                  {isSelected ? <CheckSquare size={15} /> : <Square size={15} />}
-                </button>
+                {/* Checkbox de selección múltiple (solo visible cuando el modo selección múltiple está activo) */}
+                {multiSelectMode && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSelect(d.hostname);
+                    }}
+                    style={{
+                      position: 'absolute',
+                      top: '5px',
+                      left: '5px',
+                      background: 'rgba(9, 13, 24, 0.72)',
+                      border: 'none',
+                      borderRadius: '5px',
+                      padding: '2px',
+                      color: isSelected ? '#FDBA30' : '#cbd5e1',
+                      display: 'flex',
+                      cursor: 'pointer',
+                      animation: 'veyonBarIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+                    }}
+                    aria-label={`Seleccionar ${displayName}`}
+                  >
+                    {isSelected ? <CheckSquare size={15} /> : <Square size={15} />}
+                  </button>
+                )}
 
                 {/* Botón editar nombre personalizado */}
                 <button
