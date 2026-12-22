@@ -149,6 +149,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   const closeQuickTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFiredRef = React.useRef<boolean>(false);
+  const lastLongPressAtRef = React.useRef<number>(0);
 
   const loadPrefs = useCallback(async () => {
     try {
@@ -369,9 +370,19 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
     longPressFiredRef.current = false;
     longPressTimerRef.current = setTimeout(() => {
       longPressFiredRef.current = true;
+      lastLongPressAtRef.current = Date.now();
       toggleQuickMenu(key);
       try { navigator.vibrate?.(12); } catch {}
     }, 420);
+  };
+
+  const handleContextMenu = (e: React.MouseEvent, key: string) => {
+    e.preventDefault();
+    // En móvil, mantener presionado dispara onContextMenu justo después del timer: evitar doble toggle
+    if (longPressFiredRef.current || Date.now() - lastLongPressAtRef.current < 900) {
+      return;
+    }
+    toggleQuickMenu(key);
   };
 
   const cancelLongPress = () => {
@@ -1181,10 +1192,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               <div
                 key={d.id}
                 onDoubleClick={() => onConnectRemote(d)}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  toggleQuickMenu(key);
-                }}
+                onContextMenu={(e) => handleContextMenu(e, key)}
                 onPointerDown={() => startLongPress(key)}
                 onPointerUp={cancelLongPress}
                 onPointerLeave={() => { cancelLongPress(); setHoveredHost(null); }}
@@ -1227,6 +1235,9 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                       ? '1.5px solid var(--border-acrylic-hover, var(--border-acrylic))'
                       : '1px solid var(--border-acrylic)',
                   cursor: 'pointer',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                  WebkitTouchCallout: 'none',
                   transition: 'background-color 0.18s ease, border-color 0.18s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
                   transform: isHovered ? 'translateX(2px)' : 'translateX(0)'
                 }}
@@ -1399,10 +1410,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
             <div
               key={d.id}
               onDoubleClick={() => onConnectRemote(d)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                toggleQuickMenu(key);
-              }}
+              onContextMenu={(e) => handleContextMenu(e, key)}
               onPointerDown={() => startLongPress(key)}
               onPointerUp={cancelLongPress}
               onPointerLeave={() => { cancelLongPress(); setHoveredHost(null); }}
@@ -1438,6 +1446,9 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                   : 'translateY(8px)',
                 opacity: mounted ? 1 : 0,
                 cursor: 'pointer',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
                 transition: `transform 0.24s cubic-bezier(0.16, 1, 0.3, 1) ${Math.min(idx, 12) * 20}ms, opacity 0.24s ease ${Math.min(idx, 12) * 20}ms, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease`,
                 position: 'relative'
               }}
