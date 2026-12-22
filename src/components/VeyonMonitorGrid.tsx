@@ -337,6 +337,9 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   };
 
   const selectedCount = selectedHosts.size;
+  const lastBatchCountRef = React.useRef<number>(2);
+  if (selectedCount >= 2) lastBatchCountRef.current = selectedCount;
+  const displayBatchCount = selectedCount >= 2 ? selectedCount : lastBatchCountRef.current;
   const openTicketsByHost = useMemo(() => {
     const map = new Set<string>();
     tickets.forEach(t => {
@@ -377,6 +380,21 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         }
         .veyon-quick-btn:active {
           transform: scale(0.94) !important;
+        }
+        .veyon-batch-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          cursor: pointer;
+          transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), filter 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+        }
+        .veyon-batch-btn:hover:not(:disabled) {
+          transform: translateY(-1px);
+          filter: brightness(1.08);
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+        }
+        .veyon-batch-btn:active:not(:disabled) {
+          transform: scale(0.97);
         }
       `}</style>
       {/* Barra Superior: Categorías + Monitoreo en Vivo + Selección */}
@@ -509,128 +527,159 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         </div>
       </div>
 
-      {/* Barra de Acciones Masivas (solo visible cuando hay selección múltiple: 2 o más equipos) */}
-      {selectedCount >= 2 && (
-        <div
-          className="acrylic-card"
-          style={{
-            padding: '10px 14px',
-            borderRadius: '12px',
-            border: '1.5px solid var(--accent-primary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '10px',
-            animation: 'veyonBarIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards'
-          }}
-        >
-          <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-            {selectedCount} {selectedCount === 1 ? 'equipo seleccionado' : 'equipos seleccionados'}
-          </span>
+      {/* Barra de Acciones Masivas (solo visible cuando hay selección múltiple: 2 o más equipos, con transición suave de entrada y salida) */}
+      <div
+        aria-hidden={selectedCount < 2}
+        style={{
+          display: 'grid',
+          gridTemplateRows: selectedCount >= 2 ? '1fr' : '0fr',
+          opacity: selectedCount >= 2 ? 1 : 0,
+          transform: selectedCount >= 2 ? 'translateY(0)' : 'translateY(-6px)',
+          marginBottom: selectedCount >= 2 ? '0px' : '-14px',
+          pointerEvents: selectedCount >= 2 ? 'auto' : 'none',
+          transition: 'grid-template-rows 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), margin-bottom 0.28s cubic-bezier(0.16, 1, 0.3, 1)'
+        }}
+      >
+        <div style={{ overflow: 'hidden', minHeight: 0 }}>
+          <div
+            className="acrylic-panel"
+            style={{
+              padding: '10px 14px',
+              borderRadius: '12px',
+              border: '1.5px solid var(--accent-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px'
+            }}
+          >
+            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              {displayBatchCount} equipos seleccionados
+            </span>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() => handleBatchCommand('display_clone')}
-              className="btn-flat"
-              style={{
-                padding: '6px 11px',
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                borderRadius: '8px',
-                borderColor: 'rgba(56, 189, 248, 0.45)',
-                color: '#38bdf8'
-              }}
-            >
-              <ScreenShare size={14} />
-              <span>Duplicar Pantalla</span>
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => handleBatchCommand('display_clone')}
+                className="veyon-batch-btn"
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(14, 165, 233, 0.14)',
+                  border: '1px solid rgba(14, 165, 233, 0.45)',
+                  color: '#0284c7'
+                }}
+              >
+                <ScreenShare size={14} color="#0ea5e9" fill="none" strokeWidth={2.2} />
+                <span style={{ color: '#0ea5e9' }}>Duplicar Pantalla</span>
+              </button>
 
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() => setConfirmPower('restart')}
-              className="btn-flat"
-              style={{
-                padding: '6px 11px',
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                borderRadius: '8px',
-                borderColor: 'rgba(245, 158, 11, 0.45)',
-                color: '#f59e0b'
-              }}
-            >
-              <RotateCw size={14} />
-              <span>Reiniciar</span>
-            </button>
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => setConfirmPower('restart')}
+                className="veyon-batch-btn"
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                  border: '1px solid rgba(245, 158, 11, 0.45)',
+                  color: '#d97706'
+                }}
+              >
+                <RotateCw size={14} color="#f59e0b" fill="none" strokeWidth={2.2} />
+                <span style={{ color: '#f59e0b' }}>Reiniciar</span>
+              </button>
 
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() => setConfirmPower('shutdown')}
-              className="btn-flat"
-              style={{
-                padding: '6px 11px',
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                borderRadius: '8px',
-                borderColor: 'rgba(239, 68, 68, 0.45)',
-                color: '#ef4444'
-              }}
-            >
-              <Power size={14} />
-              <span>Apagar</span>
-            </button>
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => setConfirmPower('shutdown')}
+                className="veyon-batch-btn"
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                  border: '1px solid rgba(239, 68, 68, 0.45)',
+                  color: '#ef4444'
+                }}
+              >
+                <Power size={14} color="#ef4444" fill="none" strokeWidth={2.2} />
+                <span style={{ color: '#ef4444' }}>Apagar</span>
+              </button>
 
-            <button
-              type="button"
-              disabled={busyAction !== null || selectedOnlineHosts.length === 0}
-              onClick={() => handleBatchCommand('update_stivie')}
-              className="btn-flat"
-              style={{
-                padding: '6px 11px',
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                borderRadius: '8px',
-                borderColor: selectedOnlineHosts.length > 0 ? 'rgba(253, 186, 48, 0.45)' : 'var(--border-acrylic)',
-                color: selectedOnlineHosts.length > 0 ? 'var(--accent-primary)' : 'var(--text-muted)',
-                opacity: selectedOnlineHosts.length > 0 ? 1 : 0.55
-              }}
-              title={
-                selectedOnlineHosts.length > 0
-                  ? `Actualizar STIVIE en ${selectedOnlineHosts.length} equipo(s) encendido(s)`
-                  : 'Ninguno de los equipos seleccionados está encendido'
-              }
-            >
-              <RefreshCw size={14} className={busyAction === 'update_stivie' ? 'spin-fast' : ''} />
-              <span>Actualizar STIVIE ({selectedOnlineHosts.length})</span>
-            </button>
+              <button
+                type="button"
+                disabled={busyAction !== null || selectedOnlineHosts.length === 0}
+                onClick={() => handleBatchCommand('update_stivie')}
+                className="veyon-batch-btn"
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  borderRadius: '8px',
+                  backgroundColor: selectedOnlineHosts.length > 0 ? 'rgba(253, 186, 48, 0.16)' : 'rgba(148, 163, 184, 0.10)',
+                  border: selectedOnlineHosts.length > 0 ? '1px solid rgba(253, 186, 48, 0.5)' : '1px solid var(--border-acrylic)',
+                  color: selectedOnlineHosts.length > 0 ? '#d97706' : 'var(--text-muted)',
+                  opacity: selectedOnlineHosts.length > 0 ? 1 : 0.6,
+                  cursor: selectedOnlineHosts.length > 0 ? 'pointer' : 'not-allowed'
+                }}
+                title={
+                  selectedOnlineHosts.length > 0
+                    ? `Actualizar STIVIE en ${selectedOnlineHosts.length} equipo(s) encendido(s)`
+                    : 'Ninguno de los equipos seleccionados está encendido'
+                }
+              >
+                <RefreshCw size={14} className={busyAction === 'update_stivie' ? 'spin-fast' : ''} color={selectedOnlineHosts.length > 0 ? '#f59e0b' : 'currentColor'} fill="none" strokeWidth={2.2} />
+                <span>Actualizar STIVIE ({selectedOnlineHosts.length})</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setShowBatchCat(prev => !prev)}
-              className="btn-flat"
-              style={{ padding: '6px 11px', fontSize: '0.74rem', fontWeight: 700, borderRadius: '8px' }}
-            >
-              <FolderPlus size={14} />
-              <span>Categoría</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowBatchCat(prev => !prev)}
+                className="veyon-batch-btn"
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(139, 92, 246, 0.14)',
+                  border: '1px solid rgba(139, 92, 246, 0.42)',
+                  color: '#8b5cf6'
+                }}
+              >
+                <FolderPlus size={14} color="#8b5cf6" fill="none" strokeWidth={2.2} />
+                <span style={{ color: '#8b5cf6' }}>Categoría</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedHosts(new Set());
-                setMultiSelectMode(false);
-              }}
-              className="btn-flat"
-              style={{ padding: '6px 9px', fontSize: '0.74rem', borderRadius: '8px' }}
-              title="Limpiar selección"
-            >
-              <X size={14} />
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedHosts(new Set());
+                  setMultiSelectMode(false);
+                }}
+                className="veyon-batch-btn"
+                style={{
+                  padding: '6px 9px',
+                  fontSize: '0.74rem',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(148, 163, 184, 0.14)',
+                  border: '1px solid rgba(148, 163, 184, 0.35)',
+                  color: 'var(--text-secondary)'
+                }}
+                title="Limpiar selección"
+              >
+                <X size={14} fill="none" strokeWidth={2.2} />
+              </button>
+            </div>
 
           {confirmPower && (
             <div style={{
@@ -645,7 +694,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               animation: 'veyonBarIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards'
             }}>
               <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#ef4444' }}>
-                ¿Confirmas {confirmPower === 'restart' ? 'REINICIAR' : 'APAGAR'} {selectedCount} equipo(s) al mismo tiempo?
+                ¿Confirmas {confirmPower === 'restart' ? 'REINICIAR' : 'APAGAR'} {displayBatchCount} equipo(s) al mismo tiempo?
               </span>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button type="button" onClick={() => setConfirmPower(null)} className="btn-flat" style={{ fontSize: '0.72rem', padding: '5px 10px' }}>
@@ -691,12 +740,13 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 }}
               />
               <button type="submit" className="btn-flat btn-primary" style={{ fontSize: '0.74rem', padding: '6px 12px', fontWeight: 800 }}>
-                Asignar a {selectedCount}
+                Asignar a {displayBatchCount}
               </button>
             </form>
           )}
+          </div>
         </div>
-      )}
+      </div>
 
       {/* Grilla de Monitores estilo Veyon o estado vacío limpio */}
       {visibleDevices.length === 0 ? (
