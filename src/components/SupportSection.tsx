@@ -796,27 +796,42 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
           </button>
         </div>
 
-        {/* Botón Registrar siempre a la derecha en Asistencia TI */}
-        <button
-          type="button"
-          onClick={() => setIsCreatingTicket(true)}
-          className="btn-flat btn-primary audit-register-btn"
+        {/* Botón Registrar visible con transición suave solo en la pestaña Tickets */}
+        <div
+          aria-hidden={supportSubTab !== 'tickets'}
           style={{
-            padding: '6px 13px',
-            fontSize: '0.76rem',
-            fontWeight: 800,
-            gap: '6px',
-            borderRadius: '8px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            boxShadow: '0 2px 8px var(--accent-glow)',
-            flexShrink: 0
+            maxWidth: supportSubTab === 'tickets' ? '140px' : '0px',
+            opacity: supportSubTab === 'tickets' ? 1 : 0,
+            transform: supportSubTab === 'tickets' ? 'translateX(0)' : 'translateX(6px)',
+            marginLeft: supportSubTab === 'tickets' ? '0px' : '-8px',
+            overflow: 'hidden',
+            pointerEvents: supportSubTab === 'tickets' ? 'auto' : 'none',
+            flexShrink: 0,
+            transition: 'max-width 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), margin-left 0.24s cubic-bezier(0.16, 1, 0.3, 1)'
           }}
-          title="Registrar un nuevo ticket de atención"
         >
-          <Plus size={14} />
-          <span>Registrar</span>
-        </button>
+          <button
+            type="button"
+            tabIndex={supportSubTab === 'tickets' ? 0 : -1}
+            onClick={() => setIsCreatingTicket(true)}
+            className="btn-flat btn-primary audit-register-btn"
+            style={{
+              padding: '6px 13px',
+              fontSize: '0.76rem',
+              fontWeight: 800,
+              gap: '6px',
+              borderRadius: '8px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              boxShadow: '0 2px 8px var(--accent-glow)',
+              whiteSpace: 'nowrap'
+            }}
+            title="Registrar un nuevo ticket de atención"
+          >
+            <Plus size={14} />
+            <span>Registrar</span>
+          </button>
+        </div>
       </div>
 
       {/* Notificación flotante acrílica acorde al sistema, legible y sin recorte de texto */}
