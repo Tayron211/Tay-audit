@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
   appName: 'TayAudit',
   webDir: 'dist',
   server: {
+    url: 'https://tay-audit.pages.dev',
     androidScheme: 'https',
     cleartext: true,
     allowNavigation: [
