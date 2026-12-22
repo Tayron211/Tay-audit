@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import {
-  Wrench,
+  ZoomIn,
   Keyboard,
-  Monitor,
-  Zap,
+  Maximize2,
+  Minimize2,
   X,
   Mouse,
   Hand,
   ArrowUpDown,
-  MoreHorizontal,
-  ChevronsRight,
-  Minimize2
+  MousePointer2,
+  MousePointerClick,
+  ChevronsRight
 } from 'lucide-react';
 
 export interface AnyDeskRadialMenuProps {
@@ -18,7 +18,7 @@ export interface AnyDeskRadialMenuProps {
   onToggleOpen: () => void;
   onClose: () => void;
   touchMode: 'touchpad' | 'direct';
-  onSetTouchMode: (mode: 'touchpad' | 'direct') => void;
+  onToggleTouchMode: () => void;
   scrollLock: boolean;
   onToggleScrollLock: () => void;
   controlEnabled: boolean;
@@ -29,7 +29,6 @@ export interface AnyDeskRadialMenuProps {
   onToggleFullscreen: () => void;
   onOpenKeyboard: () => void;
   onRightClick: () => void;
-  onQuickAction: () => void;
   onEndSession: () => void;
   latencyMs: number;
 }
@@ -77,7 +76,7 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
   onToggleOpen,
   onClose,
   touchMode,
-  onSetTouchMode,
+  onToggleTouchMode,
   scrollLock,
   onToggleScrollLock,
   controlEnabled,
@@ -88,50 +87,41 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
   onToggleFullscreen,
   onOpenKeyboard,
   onRightClick,
-  onQuickAction,
   onEndSession,
   latencyMs
 }) => {
   const [pressedId, setPressedId] = useState<string | null>(null);
   const [activeHint, setActiveHint] = useState<string | null>(null);
 
-  // Semicírculo izquierdo: de 90° (abajo, 6 en punto) a 270° (arriba, 12 en punto) en sentido horario
-  // 5 sectores de 36° cada uno: [234..270] arriba -> [90..126] abajo
-  const cx = 178;
-  const cy = 178;
-  const innerR1 = 44;
-  const innerR2 = 104;
-  const outerR1 = 106;
-  const outerR2 = 168;
+  // Semicírculo izquierdo: 4 sectores de 45° cada uno en cada anillo (8 funciones únicas sin redundancia)
+  const cx = 172;
+  const cy = 172;
+  const innerR1 = 42;
+  const innerR2 = 98;
+  const outerR1 = 100;
+  const outerR2 = 160;
 
   const innerWedges: WedgeDef[] = [
     {
       id: 'scale',
-      label: nativeScale ? 'Vista Ajustada' : 'Zoom Real 1:1',
+      label: nativeScale ? 'Vista Ajustada' : 'Zoom 1:1',
       color: nativeScale ? '#0ea5e9' : '#1b7fb2',
-      icon: Wrench,
+      icon: ZoomIn,
       onClick: onToggleNativeScale
     },
     {
       id: 'control',
       label: controlEnabled ? 'Control Activo' : 'Solo Ver',
       color: controlEnabled ? '#e59f0b' : '#475569',
-      icon: Keyboard,
+      icon: MousePointer2,
       onClick: onToggleControl
     },
     {
       id: 'fullscreen',
-      label: isFullscreen ? 'Salir Pantalla Completa' : 'Pantalla Completa',
+      label: isFullscreen ? 'Salir Completa' : 'Pantalla Completa',
       color: isFullscreen ? '#0284c7' : '#1b7fb2',
-      icon: isFullscreen ? Minimize2 : Monitor,
+      icon: isFullscreen ? Minimize2 : Maximize2,
       onClick: onToggleFullscreen
-    },
-    {
-      id: 'quick',
-      label: 'Acciones Rápidas (Alt+Tab / Win)',
-      color: '#1b7fb2',
-      icon: Zap,
-      onClick: onQuickAction
     },
     {
       id: 'end',
@@ -147,37 +137,37 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
       id: 'rclick',
       label: 'Clic Derecho',
       color: '#1b7fb2',
-      icon: MoreHorizontal,
+      icon: MousePointerClick,
       onClick: onRightClick
     },
     {
       id: 'keyboard',
-      label: 'Abrir Teclado',
+      label: 'Teclado',
       color: '#1b7fb2',
       icon: Keyboard,
       onClick: onOpenKeyboard
     },
     {
-      id: 'touchpad',
-      label: 'Modo Mouse / Trackpad',
-      color: touchMode === 'touchpad' ? '#5cad66' : '#1b7fb2',
-      icon: Mouse,
-      onClick: () => onSetTouchMode('touchpad')
+      id: 'touchmode',
+      label: touchMode === 'touchpad' ? 'Modo Trackpad' : 'Modo Directo',
+      color: touchMode === 'touchpad' ? '#5cad66' : '#64748b',
+      icon: touchMode === 'touchpad' ? Mouse : Hand,
+      onClick: onToggleTouchMode
     },
     {
       id: 'scroll',
-      label: scrollLock ? 'Desactivar Scroll' : 'Modo Scroll',
+      label: scrollLock ? 'Scroll Activo' : 'Modo Scroll',
       color: scrollLock ? '#0ea5e9' : '#1b7fb2',
       icon: ArrowUpDown,
       onClick: onToggleScrollLock
-    },
-    {
-      id: 'direct',
-      label: 'Modo Táctil Directo',
-      color: touchMode === 'direct' ? '#5cad66' : '#7b8084',
-      icon: Hand,
-      onClick: () => onSetTouchMode('direct')
     }
+  ];
+
+  const angleRanges: Array<[number, number]> = [
+    [225, 270],
+    [180, 225],
+    [135, 180],
+    [90, 135]
   ];
 
   const triggerWedge = (w: WedgeDef) => {
@@ -185,28 +175,13 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
     setActiveHint(w.label);
     setTimeout(() => setPressedId(null), 160);
     w.onClick();
-    if (w.id === 'keyboard' || w.id === 'end' || w.id === 'quick') {
+    if (w.id === 'keyboard' || w.id === 'end') {
       onClose();
     }
   };
 
-  // Ángulos desde arriba (270°) hacia abajo (90°) en el lado izquierdo:
-  // Wedge 0 (arriba): 234° -> 270°
-  // Wedge 1: 198° -> 234°
-  // Wedge 2 (centro): 162° -> 198°
-  // Wedge 3: 126° -> 162°
-  // Wedge 4 (abajo): 90° -> 126°
-  const angleRanges: Array<[number, number]> = [
-    [234, 270],
-    [198, 234],
-    [162, 198],
-    [126, 162],
-    [90, 126]
-  ];
-
   return (
     <>
-      {/* Backdrop transparente para cerrar la rueda al tocar fuera */}
       {open && (
         <div
           onClick={onClose}
@@ -214,14 +189,13 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
             position: 'fixed',
             inset: 0,
             zIndex: 70,
-            backgroundColor: 'rgba(0, 0, 0, 0.18)',
+            backgroundColor: 'rgba(0, 0, 0, 0.16)',
             backdropFilter: 'blur(1px)',
             WebkitBackdropFilter: 'blur(1px)'
           }}
         />
       )}
 
-      {/* Contenedor anclado al borde derecho */}
       <div
         style={{
           position: 'fixed',
@@ -229,22 +203,21 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
           top: '54%',
           transform: 'translateY(-50%)',
           zIndex: 74,
-          width: open ? '210px' : '58px',
-          height: open ? '356px' : '58px',
+          width: open ? '202px' : '56px',
+          height: open ? '344px' : '56px',
           pointerEvents: 'none',
-          transition: 'width 0.28s cubic-bezier(0.16, 1, 0.3, 1), height 0.28s cubic-bezier(0.16, 1, 0.3, 1)'
+          transition: 'width 0.26s cubic-bezier(0.16, 1, 0.3, 1), height 0.26s cubic-bezier(0.16, 1, 0.3, 1)'
         }}
       >
-        {/* Píldora de estado / hint encima de la rueda */}
         {open && (
           <div
             style={{
               position: 'absolute',
               right: '14px',
-              top: '-34px',
+              top: '-32px',
               padding: '4px 10px',
               borderRadius: '999px',
-              backgroundColor: 'rgba(9, 13, 24, 0.88)',
+              backgroundColor: 'rgba(9, 13, 24, 0.9)',
               border: '1px solid rgba(255, 255, 255, 0.16)',
               color: '#f8fafc',
               fontSize: '0.66rem',
@@ -259,32 +232,29 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
           </div>
         )}
 
-        {/* Rueda Radial SVG de 2 Anillos */}
         <div
           style={{
             position: 'absolute',
             right: '0px',
             top: '50%',
-            width: '210px',
-            height: '356px',
-            transformOrigin: '178px 178px',
+            width: '202px',
+            height: '344px',
+            transformOrigin: '172px 172px',
             transform: open
               ? 'translateY(-50%) scale(1) rotate(0deg)'
-              : 'translateY(-50%) scale(0.25) rotate(28deg)',
+              : 'translateY(-50%) scale(0.25) rotate(24deg)',
             opacity: open ? 1 : 0,
             pointerEvents: open ? 'auto' : 'none',
-            transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease',
+            transition: 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease',
             filter: 'drop-shadow(-6px 8px 20px rgba(0, 0, 0, 0.42))'
           }}
         >
           <svg
-            viewBox="0 0 210 356"
+            viewBox="0 0 202 344"
             style={{ width: '100%', height: '100%', overflow: 'visible', touchAction: 'manipulation' }}
           >
-            {/* Halo central gris suave estilo AnyDesk */}
             <circle cx={cx} cy={cy} r={innerR1} fill="rgba(235, 238, 242, 0.92)" />
 
-            {/* Anillo Exterior (5 sectores) */}
             {outerWedges.map((w, i) => {
               const [a1, a2] = angleRanges[i];
               const mid = (a1 + a2) / 2;
@@ -308,7 +278,7 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
                   <path
                     d={describeAnnularWedge(cx, cy, outerR1, outerR2, a1, a2)}
                     fill={w.color}
-                    stroke="rgba(255, 255, 255, 0.28)"
+                    stroke="rgba(255, 255, 255, 0.3)"
                     strokeWidth="1.2"
                   />
                   <g transform={`translate(${iconPos.x - 10}, ${iconPos.y - 10})`}>
@@ -318,7 +288,6 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
               );
             })}
 
-            {/* Anillo Interior (5 sectores) */}
             {innerWedges.map((w, i) => {
               const [a1, a2] = angleRanges[i];
               const mid = (a1 + a2) / 2;
@@ -354,7 +323,6 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
           </svg>
         </div>
 
-        {/* Botón Central Flotante estilo AnyDesk (anclado al borde derecho) */}
         <button
           type="button"
           onClick={(e) => {
@@ -368,8 +336,8 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
             right: '8px',
             top: '50%',
             transform: open ? 'translateY(-50%) scale(0.95)' : 'translateY(-50%) scale(1)',
-            width: '48px',
-            height: '48px',
+            width: '46px',
+            height: '46px',
             borderRadius: '12px',
             backgroundColor: open ? '#7c8184' : 'rgba(110, 115, 120, 0.85)',
             border: '1.5px solid rgba(255, 255, 255, 0.35)',
@@ -388,7 +356,7 @@ export const AnyDeskRadialMenu: React.FC<AnyDeskRadialMenuProps> = ({
           }}
         >
           <ChevronsRight
-            size={22}
+            size={21}
             style={{
               transform: open ? 'rotate(0deg)' : 'rotate(180deg)',
               transition: 'transform 0.26s cubic-bezier(0.16, 1, 0.3, 1)'

@@ -12,14 +12,9 @@ import {
   XCircle,
   RefreshCw,
   Hand,
-  Keyboard,
   X,
   CornerDownLeft,
-  Delete,
-  ArrowUp,
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight
+  Delete
 } from 'lucide-react';
 import { api } from '../services/api';
 import { UpnBrandLogo } from './Navbar';
@@ -156,11 +151,11 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
   const [touchMode, setTouchMode] = useState<TouchMode>('touchpad');
   const [scrollLock, setScrollLock] = useState<boolean>(false);
   const [showKeyboard, setShowKeyboard] = useState<boolean>(false);
+  const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
   const [showTouchHint, setShowTouchHint] = useState<boolean>(true);
   const [toolbarOpen, setToolbarOpen] = useState<boolean>(false);
   const [modifiers, setModifiers] = useState({ ctrl: false, alt: false, shift: false, win: false });
   const [kbNotice, setKbNotice] = useState<string | null>(null);
-  const [hasTextCapability, setHasTextCapability] = useState<boolean>(false);
 
   const lastSeqRef = useRef<number>(-1);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -546,7 +541,6 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
                 if (parsed.w > 0 && parsed.h > 0) setScreenSize({ w: parsed.w, h: parsed.h });
                 if (Array.isArray(parsed.caps)) {
                   hostCapsRef.current = new Set(parsed.caps);
-                  setHasTextCapability(parsed.caps.includes('kt'));
                 }
               } catch {}
             } else if (event.data.includes('"host_disconnected"')) {
@@ -1126,10 +1120,6 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
     }
   };
 
-  const toggleModifier = (key: keyof typeof modifiers) => {
-    setModifiers(prev => ({ ...prev, [key]: !prev[key] }));
-  };
-
   return (
     <div
       ref={containerRef}
@@ -1478,13 +1468,13 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
             position: 'fixed',
             left: 0,
             top: 0,
-            width: '22px',
-            height: '22px',
-            marginLeft: '-11px',
-            marginTop: '-11px',
+            width: '12px',
+            height: '12px',
+            marginLeft: '-6px',
+            marginTop: '-6px',
             borderRadius: '50%',
-            border: '2px solid rgba(253, 186, 48, 0.95)',
-            boxShadow: '0 0 10px rgba(253, 186, 48, 0.55)',
+            border: '1.5px solid rgba(253, 186, 48, 0.95)',
+            boxShadow: '0 0 6px rgba(253, 186, 48, 0.5)',
             backgroundColor: 'rgba(253, 186, 48, 0.08)',
             pointerEvents: 'none',
             zIndex: 60,
@@ -1542,7 +1532,10 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           onToggleOpen={() => { vibrate(8); setToolbarOpen(prev => !prev); }}
           onClose={() => setToolbarOpen(false)}
           touchMode={touchMode}
-          onSetTouchMode={(mode) => { vibrate(8); setTouchMode(mode); }}
+          onToggleTouchMode={() => {
+            vibrate(8);
+            setTouchMode(prev => (prev === 'touchpad' ? 'direct' : 'touchpad'));
+          }}
           scrollLock={scrollLock}
           onToggleScrollLock={() => { vibrate(8); setScrollLock(prev => !prev); }}
           controlEnabled={controlEnabled}
@@ -1551,141 +1544,127 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({ sessionId }) => {
           onToggleNativeScale={() => { vibrate(8); setNativeScale(prev => !prev); }}
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => { vibrate(8); toggleFullscreen(); }}
-          onOpenKeyboard={() => { vibrate(8); setShowKeyboard(true); }}
+          onOpenKeyboard={() => {
+            vibrate(8);
+            setShowShortcuts(false);
+            setShowKeyboard(true);
+            setTimeout(() => keyboardInputRef.current?.focus(), 60);
+          }}
           onRightClick={() => { vibrate(8); handleRightClick(); }}
-          onQuickAction={() => { vibrate(8); setShowKeyboard(true); }}
           onEndSession={handleEndSession}
           latencyMs={latencyMs}
         />
       )}
 
-      {/* Teclado en pantalla con atajos y texto Unicode */}
+      {/* Barra de teclado móvil clara y directa */}
       {status === 'authorized' && isTouchDevice && showKeyboard && (
         <div
           className="remote-keyboard-sheet"
           style={{
             position: 'fixed',
             left: '50%',
-            bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
+            top: 'calc(52px + env(safe-area-inset-top, 0px))',
             transform: 'translateX(-50%)',
             zIndex: 80,
-            width: 'min(560px, calc(100vw - 12px))',
-            maxHeight: 'calc(100dvh - 90px)',
-            overflowY: 'auto',
-            padding: '12px',
-            borderRadius: '18px',
-            backgroundColor: 'rgba(9, 13, 24, 0.96)',
+            width: 'min(540px, calc(100vw - 12px))',
+            padding: '10px',
+            borderRadius: '14px',
+            backgroundColor: 'rgba(9, 13, 24, 0.94)',
             border: '1px solid rgba(255, 255, 255, 0.16)',
-            boxShadow: '0 20px 55px rgba(0, 0, 0, 0.6)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
+            boxShadow: '0 14px 40px rgba(0, 0, 0, 0.55)',
+            backdropFilter: 'blur(18px)',
+            WebkitBackdropFilter: 'blur(18px)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '9px',
+            gap: '8px',
             color: '#e2e8f0'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 800 }}>
-              <Keyboard size={15} color="#FDBA30" />
-              Teclado del equipo remoto
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <input
+              ref={keyboardInputRef}
+              type="text"
+              autoFocus
+              inputMode="text"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="Toca aquí y escribe..."
+              onInput={handleKeyboardInput}
+              onKeyDown={handleKeyboardKeyDown}
+              onCompositionEnd={(e) => {
+                const value = e.currentTarget.value;
+                if (!value) return;
+                e.currentTarget.value = '';
+                setKbNotice(null);
+                resetModifiers();
+                sendTextToRemote(value);
+              }}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                height: '38px',
+                padding: '0 11px',
+                borderRadius: '9px',
+                border: '1px solid rgba(253, 186, 48, 0.45)',
+                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                color: '#ffffff',
+                fontSize: '0.84rem',
+                outline: 'none'
+              }}
+            />
+            <KeyboardKey label={<CornerDownLeft size={15} />} onPress={() => pressKey(VK.ENTER)} ariaLabel="Enter" />
+            <KeyboardKey label={<Delete size={15} />} onPress={() => pressKey(VK.BACK)} ariaLabel="Borrar" />
+            <KeyboardKey
+              label="Atajos"
+              wide
+              active={showShortcuts}
+              onPress={() => setShowShortcuts(prev => !prev)}
+            />
             <button
               type="button"
               onClick={() => setShowKeyboard(false)}
               aria-label="Cerrar teclado"
-              style={{ background: 'transparent', border: 'none', color: '#94a3b8', display: 'flex', padding: '4px', cursor: 'pointer' }}
+              style={{
+                width: '36px',
+                height: '38px',
+                borderRadius: '9px',
+                backgroundColor: 'rgba(239, 68, 68, 0.16)',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                color: '#f87171',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0
+              }}
             >
               <X size={16} />
             </button>
           </div>
 
-          <input
-            ref={keyboardInputRef}
-            type="text"
-            inputMode="text"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="Escribe aquí para el equipo remoto…"
-            onInput={handleKeyboardInput}
-            onKeyDown={handleKeyboardKeyDown}
-            onCompositionEnd={(e) => {
-              const value = e.currentTarget.value;
-              if (!value) return;
-              e.currentTarget.value = '';
-              setKbNotice(null);
-              resetModifiers();
-              sendTextToRemote(value);
-            }}
-            style={{
-              width: '100%',
-              height: '42px',
-              padding: '0 12px',
-              borderRadius: '10px',
-              border: '1px solid rgba(255, 255, 255, 0.16)',
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
-              color: '#ffffff',
-              fontSize: '0.86rem',
-              outline: 'none'
-            }}
-          />
+          {showShortcuts && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', paddingTop: '2px' }}>
+              {[
+                { label: 'Esc', vks: [VK.ESC] },
+                { label: 'Tab', vks: [VK.TAB] },
+                { label: 'Alt+Tab', vks: [VK.ALT, VK.TAB] },
+                { label: 'Win', vks: [VK.WIN] },
+                { label: 'Ctrl+C', vks: [VK.CTRL, VK.C] },
+                { label: 'Ctrl+V', vks: [VK.CTRL, VK.V] },
+                { label: 'Supr', vks: [VK.DEL] },
+                { label: 'F5', vks: [VK.F5] }
+              ].map(c => (
+                <KeyboardKey key={c.label} label={c.label} wide onPress={() => sendCombo(c.vks)} />
+              ))}
+            </div>
+          )}
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-            {([
-              { key: 'ctrl' as const, label: 'Ctrl' },
-              { key: 'alt' as const, label: 'Alt' },
-              { key: 'shift' as const, label: 'Shift' },
-              { key: 'win' as const, label: 'Win' }
-            ]).map(m => (
-              <KeyboardKey
-                key={m.key}
-                label={m.label}
-                active={modifiers[m.key]}
-                onPress={() => toggleModifier(m.key)}
-              />
-            ))}
-            <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '0.62rem', color: '#94a3b8', marginLeft: '2px' }}>
-              (se aplican a la siguiente tecla)
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-            {[
-              { label: 'Esc', vk: VK.ESC },
-              { label: 'Tab', vk: VK.TAB },
-              { label: <CornerDownLeft size={15} />, vk: VK.ENTER, aria: 'Enter' },
-              { label: <Delete size={15} />, vk: VK.BACK, aria: 'Retroceso' },
-              { label: 'Supr', vk: VK.DEL },
-              { label: <ArrowLeft size={15} />, vk: VK.LEFT, aria: 'Flecha izquierda' },
-              { label: <ArrowUp size={15} />, vk: VK.UP, aria: 'Flecha arriba' },
-              { label: <ArrowDown size={15} />, vk: VK.DOWN, aria: 'Flecha abajo' },
-              { label: <ArrowRight size={15} />, vk: VK.RIGHT, aria: 'Flecha derecha' }
-            ].map((k, i) => (
-              <KeyboardKey key={i} label={k.label} onPress={() => pressKey(k.vk)} ariaLabel={(k as any).aria || (typeof k.label === 'string' ? k.label : undefined)} />
-            ))}
-          </div>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-            {[
-              { label: 'Alt+Tab', vks: [VK.ALT, VK.TAB] },
-              { label: 'Ctrl+C', vks: [VK.CTRL, VK.C] },
-              { label: 'Ctrl+V', vks: [VK.CTRL, VK.V] },
-              { label: 'Ctrl+Z', vks: [VK.CTRL, VK.Z] },
-              { label: 'Ctrl+A', vks: [VK.CTRL, VK.A] },
-              { label: 'Win+D', vks: [VK.WIN, VK.D] },
-              { label: 'Alt+F4', vks: [VK.ALT, VK.F4] },
-              { label: 'F5', vks: [VK.F5] }
-            ].map(c => (
-              <KeyboardKey key={c.label} label={c.label} wide onPress={() => sendCombo(c.vks)} />
-            ))}
-          </div>
-
-          <div style={{ fontSize: '0.66rem', lineHeight: 1.35, color: kbNotice ? '#fbbf24' : (hasTextCapability ? '#34d399' : '#94a3b8') }}>
-            {kbNotice || (hasTextCapability
-              ? 'Teclado directo activo: acentos, ñ y símbolos se envían al equipo remoto.'
-              : 'Consejo: actualiza STIVIE en el equipo remoto para enviar acentos y ñ.')}
-          </div>
+          {kbNotice && (
+            <div style={{ fontSize: '0.65rem', color: '#fbbf24' }}>
+              {kbNotice}
+            </div>
+          )}
         </div>
       )}
     </div>
