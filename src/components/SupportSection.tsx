@@ -1755,7 +1755,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
               remoteLoading={remoteLoading}
             />
 
-            {showStivieInstallerModal && (
+            {showStivieInstallerModal && createPortal(
               <div
                 className="modal-backdrop-acrylic"
                 style={{ zIndex: 10050, padding: '16px' }}
@@ -1811,7 +1811,8 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                     </a>
                   </div>
                 </div>
-              </div>
+              </div>,
+              document.body
             )}
           </div>
         )}

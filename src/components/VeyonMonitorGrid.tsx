@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Monitor,
   ScreenShare,
@@ -957,7 +958,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
       )}
 
       {/* Modal rápido para editar nombre personalizado, categoría y gestión STIVIE */}
-      {(editingHost || closingEditModal) && (
+      {(editingHost || closingEditModal) && createPortal(
         <div
           className={`modal-backdrop-acrylic ${closingEditModal ? 'closing' : ''}`}
           style={{ zIndex: 10050, padding: '16px' }}
@@ -1121,7 +1122,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
