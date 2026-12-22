@@ -960,33 +960,6 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                   </button>
                 )}
 
-                {/* Botón editar nombre personalizado */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditingHost(key);
-                    setEditName(prefs[key]?.customName || '');
-                    setEditCategory(prefs[key]?.categoryGroup || catName);
-                    setIsNewCategoryMode(false);
-                  }}
-                  style={{
-                    position: 'absolute',
-                    top: '5px',
-                    right: '5px',
-                    background: 'rgba(9, 13, 24, 0.72)',
-                    border: 'none',
-                    borderRadius: '5px',
-                    padding: '3px',
-                    color: '#cbd5e1',
-                    display: 'flex',
-                    cursor: 'pointer'
-                  }}
-                  title="Asignar nombre personalizado y categoría"
-                >
-                  <Edit3 size={13} />
-                </button>
-
                 {/* Indicador Online/Offline */}
                 <span
                   style={{
@@ -1013,8 +986,8 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: '6px',
-                      padding: '6px',
+                      gap: '4px',
+                      padding: '4px',
                       animation: 'veyonQuickFade 0.18s ease forwards',
                       zIndex: 10
                     }}
@@ -1073,10 +1046,10 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                           className="veyon-quick-btn"
                           onClick={() => { setQuickMenuHost(null); onConnectRemote(d); }}
                           style={{
-                            width: '32px',
-                            height: '32px',
+                            width: '27px',
+                            height: '27px',
                             padding: 0,
-                            borderRadius: '8px',
+                            borderRadius: '7px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -1088,17 +1061,17 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                           }}
                           title="Conectar Remoto"
                         >
-                          <Monitor size={16} color="#34d399" fill="none" strokeWidth={2.2} />
+                          <Monitor size={14} color="#34d399" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           className="veyon-quick-btn"
                           onClick={() => handleSingleCommand(key, 'display_clone')}
                           style={{
-                            width: '32px',
-                            height: '32px',
+                            width: '27px',
+                            height: '27px',
                             padding: 0,
-                            borderRadius: '8px',
+                            borderRadius: '7px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -1106,21 +1079,21 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             backgroundColor: 'rgba(56, 189, 248, 0.22)',
                             border: '1.5px solid rgba(56, 189, 248, 0.65)',
                             color: '#38bdf8',
-                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 35ms backwards'
+                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 30ms backwards'
                           }}
                           title="Duplicar Pantalla"
                         >
-                          <ScreenShare size={16} color="#38bdf8" fill="none" strokeWidth={2.2} />
+                          <ScreenShare size={14} color="#38bdf8" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           className="veyon-quick-btn"
                           onClick={() => setQuickConfirmAction('restart')}
                           style={{
-                            width: '32px',
-                            height: '32px',
+                            width: '27px',
+                            height: '27px',
                             padding: 0,
-                            borderRadius: '8px',
+                            borderRadius: '7px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -1128,21 +1101,21 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             backgroundColor: 'rgba(245, 158, 11, 0.22)',
                             border: '1.5px solid rgba(251, 191, 36, 0.65)',
                             color: '#fbbf24',
-                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 70ms backwards'
+                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 60ms backwards'
                           }}
                           title="Reiniciar Equipo"
                         >
-                          <RotateCw size={16} color="#fbbf24" fill="none" strokeWidth={2.2} />
+                          <RotateCw size={14} color="#fbbf24" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           className="veyon-quick-btn"
                           onClick={() => setQuickConfirmAction('shutdown')}
                           style={{
-                            width: '32px',
-                            height: '32px',
+                            width: '27px',
+                            height: '27px',
                             padding: 0,
-                            borderRadius: '8px',
+                            borderRadius: '7px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -1150,21 +1123,50 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             backgroundColor: 'rgba(239, 68, 68, 0.22)',
                             border: '1.5px solid rgba(248, 113, 113, 0.65)',
                             color: '#f87171',
-                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 105ms backwards'
+                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 90ms backwards'
                           }}
                           title="Apagar Equipo"
                         >
-                          <Power size={16} color="#f87171" fill="none" strokeWidth={2.2} />
+                          <Power size={14} color="#f87171" fill="none" strokeWidth={2.2} />
+                        </button>
+                        <button
+                          type="button"
+                          className="veyon-quick-btn"
+                          onClick={() => {
+                            setQuickMenuHost(null);
+                            setQuickConfirmAction(null);
+                            setEditingHost(key);
+                            setEditName(prefs[key]?.customName || '');
+                            setEditCategory(prefs[key]?.categoryGroup || catName);
+                            setIsNewCategoryMode(false);
+                          }}
+                          style={{
+                            width: '27px',
+                            height: '27px',
+                            padding: 0,
+                            borderRadius: '7px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            backgroundColor: 'rgba(139, 92, 246, 0.22)',
+                            border: '1.5px solid rgba(167, 139, 250, 0.65)',
+                            color: '#a78bfa',
+                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 120ms backwards'
+                          }}
+                          title="Personalizar y Gestión STIVIE"
+                        >
+                          <Edit3 size={14} color="#a78bfa" fill="none" strokeWidth={2.2} />
                         </button>
                         <button
                           type="button"
                           className="veyon-quick-btn"
                           onClick={() => { setQuickMenuHost(null); setQuickConfirmAction(null); }}
                           style={{
-                            width: '28px',
-                            height: '28px',
+                            width: '24px',
+                            height: '24px',
                             padding: 0,
-                            borderRadius: '7px',
+                            borderRadius: '6px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -1172,11 +1174,11 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                             backgroundColor: 'rgba(148, 163, 184, 0.2)',
                             border: '1.5px solid rgba(203, 213, 225, 0.45)',
                             color: '#e2e8f0',
-                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 140ms backwards'
+                            animation: 'veyonQuickBtnIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) 150ms backwards'
                           }}
                           title="Cerrar"
                         >
-                          <X size={14} color="#e2e8f0" fill="none" strokeWidth={2.4} />
+                          <X size={13} color="#e2e8f0" fill="none" strokeWidth={2.4} />
                         </button>
                       </>
                     )}
