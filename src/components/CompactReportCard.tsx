@@ -1,4 +1,4 @@
-import React, { useState, useRef, useLayoutEffect, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   CheckCircle2, 
   Clock, 
@@ -54,45 +54,35 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
     setTimeout(() => setCopiedId(false), 2000);
   };
 
-  // Expansión fluida en el flujo del documento: la tarjeta empuja naturalmente a las de abajo
+  // Expansión fluida en el flujo del documento mediante CSS Grid (0fr -> 1fr)
   const cardRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  const [contentHeight, setContentHeight] = useState<number>(COLLAPSED_MIN_HEIGHT);
-
-  useLayoutEffect(() => {
-    const el = measureRef.current;
-    if (!el) return;
-    setContentHeight(el.offsetHeight);
-    const ro = new ResizeObserver(() => setContentHeight(el.offsetHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   // Auto-scrolea al desplegar para lectura cómoda
   useEffect(() => {
     if (isExpanded) {
       const measured = measureRef.current
         ? Math.max(measureRef.current.scrollHeight, measureRef.current.offsetHeight)
-        : contentHeight;
+        : COLLAPSED_MIN_HEIGHT;
       scrollElementIntoView(cardRef.current, {
-        targetHeight: Math.max(contentHeight, measured, COLLAPSED_MIN_HEIGHT),
-        delay: 50
+        targetHeight: Math.max(measured, COLLAPSED_MIN_HEIGHT),
+        delay: 140
       });
     }
-  }, [isExpanded, contentHeight]);
+  }, [isExpanded]);
 
   // Si se abre el formulario de resolución de caso, asegurarse de que sea visible
   useEffect(() => {
     if (showResolveForm && isExpanded) {
       const measured = measureRef.current
         ? Math.max(measureRef.current.scrollHeight, measureRef.current.offsetHeight)
-        : contentHeight;
+        : COLLAPSED_MIN_HEIGHT;
       scrollElementIntoView(cardRef.current, {
-        targetHeight: Math.max(contentHeight, measured, COLLAPSED_MIN_HEIGHT),
-        delay: 70
+        targetHeight: Math.max(measured, COLLAPSED_MIN_HEIGHT),
+        delay: 100
       });
     }
-  }, [showResolveForm, isExpanded, contentHeight]);
+  }, [showResolveForm, isExpanded]);
 
   const matchedDev = devices.find(d => d.hostname.toLowerCase() === ticket.hostname.toLowerCase());
 
@@ -208,14 +198,14 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
       style={{
         position: 'relative',
         minHeight: `${COLLAPSED_MIN_HEIGHT}px`,
-        height: isExpanded ? `${Math.max(contentHeight, COLLAPSED_MIN_HEIGHT)}px` : 'auto',
+        height: 'auto',
         overflow: 'hidden',
         minWidth: 0,
         display: 'flex',
         flexDirection: 'column',
         borderRadius: '12px',
         border: `1px solid ${isExpanded ? 'var(--accent-primary)' : 'var(--border-acrylic)'}`,
-        transition: 'height 0.38s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease, border-color 0.3s ease',
+        transition: 'box-shadow 0.3s ease, border-color 0.3s ease',
         boxShadow: isExpanded ? '0 16px 36px -6px rgba(15, 23, 42, 0.35)' : '0 4px 12px rgba(0,0,0,0.08)',
         backgroundColor: 'var(--bg-canvas)',
         backgroundImage: 'linear-gradient(var(--bg-canvas-subtle), var(--bg-canvas-subtle))',
@@ -407,19 +397,18 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
             </div>
           </div>
 
-          {/* Contenido extendido: solo ocupa espacio e interactividad al desplegar */}
+          {/* Contenido extendido: acordeón Grid 0fr -> 1fr para no cortar nunca al desplegar */}
           <div
             aria-hidden={!isExpanded}
             style={{
-              display: isExpanded ? 'flex' : 'none',
-              flexDirection: 'column',
-              gap: '10px',
+              display: 'grid',
+              gridTemplateRows: isExpanded ? '1fr' : '0fr',
               opacity: isExpanded ? 1 : 0,
-              transform: isExpanded ? 'translateY(0)' : 'translateY(-6px)',
-              transition: 'opacity 0.35s ease 0.08s, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+              transition: 'grid-template-rows 0.34s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease',
               pointerEvents: isExpanded ? 'auto' : 'none'
             }}
           >
+            <div style={{ overflow: 'hidden', minHeight: 0, display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: isExpanded ? '2px' : '0px' }}>
           {/* Categoría como trigger */}
           <div>
             <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
@@ -730,6 +719,7 @@ export const CompactReportCard: React.FC<CompactReportCardProps> = ({
               <span>Ocultar Detalles</span>
             </button>
           </div>
+            </div>
           </div>
         </div>
        </div>
