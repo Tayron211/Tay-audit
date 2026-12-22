@@ -633,6 +633,20 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       <button
         type="button"
+        onClick={onOpenScanner}
+        className="mobile-bottom-btn"
+      >
+        <div className="mobile-btn-icon-wrapper">
+          <QrCode size={20} />
+        </div>
+        <span>Escanear</span>
+      </button>
+
+      {/* Espacio reservado para el botón central flotante */}
+      <div className="mobile-center-spacer" style={{ width: '48px', height: '100%', flexShrink: 0, pointerEvents: 'none' }} />
+
+      <button
+        type="button"
         onClick={() => onChangeTab('support')}
         className={`mobile-bottom-btn ${currentTab === 'support' ? 'active' : ''}`}
       >
@@ -643,20 +657,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
         </div>
         <span>Asistencia TI</span>
-      </button>
-
-      {/* Espacio reservado para el botón central flotante */}
-      <div className="mobile-center-spacer" style={{ width: '48px', height: '100%', flexShrink: 0, pointerEvents: 'none' }} />
-
-      <button
-        type="button"
-        onClick={onOpenScanner}
-        className="mobile-bottom-btn"
-      >
-        <div className="mobile-btn-icon-wrapper">
-          <QrCode size={20} />
-        </div>
-        <span>Escanear</span>
       </button>
 
       <button
