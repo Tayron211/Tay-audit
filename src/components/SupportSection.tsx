@@ -246,6 +246,27 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
 
   // Compact card inline expansion state (avoiding modal windows!)
   const [expandedTicketIds, setExpandedTicketIds] = useState<Set<string>>(new Set());
+  const ticketGridRef = useRef<HTMLDivElement>(null);
+  const [ticketGridCols, setTicketGridCols] = useState<number>(() => {
+    if (typeof window === 'undefined') return 4;
+    if (window.innerWidth < 640) return 1;
+    if (window.innerWidth < 960) return 2;
+    if (window.innerWidth < 1260) return 3;
+    return 4;
+  });
+
+  useEffect(() => {
+    const el = ticketGridRef.current;
+    if (!el) return;
+    const updateCols = () => {
+      const w = el.clientWidth;
+      if (w > 0) setTicketGridCols(Math.max(1, Math.floor((w + 16) / 296)));
+    };
+    updateCols();
+    const ro = new ResizeObserver(updateCols);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [displayedSubTab, tickets.length]);
 
   const toggleExpandTicket = (id: string) => {
     setExpandedTicketIds(prev => {
@@ -1608,21 +1629,42 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
               </div>
             ) : (
               <>
-                <div className="report-recuadros-grid" style={{
-                  gap: '16px',
-                  paddingBottom: '40px'
-                }}>
-                  {paginatedTickets.map(ticket => (
-                    <CompactReportCard
-                      key={ticket.id}
-                      ticket={ticket}
-                      devices={devices}
-                      isExpanded={expandedTicketIds.has(ticket.id)}
-                      onToggleExpand={() => toggleExpandTicket(ticket.id)}
-                      onUpdateStatus={handleUpdateStatus}
-                      onDuplicateScreen={handleDuplicateScreen}
-                      onSelectDevice={onSelectDevice}
-                    />
+                <div
+                  ref={ticketGridRef}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '16px',
+                    width: '100%',
+                    paddingBottom: '40px'
+                  }}
+                >
+                  {Array.from({ length: ticketGridCols }, (_, colIdx) => (
+                    <div
+                      key={colIdx}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '16px'
+                      }}
+                    >
+                      {paginatedTickets
+                        .filter((_, idx) => idx % ticketGridCols === colIdx)
+                        .map(ticket => (
+                          <CompactReportCard
+                            key={ticket.id}
+                            ticket={ticket}
+                            devices={devices}
+                            isExpanded={expandedTicketIds.has(ticket.id)}
+                            onToggleExpand={() => toggleExpandTicket(ticket.id)}
+                            onUpdateStatus={handleUpdateStatus}
+                            onDuplicateScreen={handleDuplicateScreen}
+                            onSelectDevice={onSelectDevice}
+                          />
+                        ))}
+                    </div>
                   ))}
                 </div>
 
