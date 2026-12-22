@@ -411,7 +411,9 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
         style={{
           position: 'absolute',
           inset: 0,
-          backgroundColor: '#0f172a',
+          backgroundColor: 'rgba(15, 23, 42, 0.22)',
+          backdropFilter: 'blur(6px)',
+          WebkitBackdropFilter: 'blur(6px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -497,7 +499,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                backgroundColor: 'rgba(15, 23, 42, 0.55)',
                 border: '1px solid rgba(255, 255, 255, 0.35)',
                 color: '#ffffff',
                 animation: 'veyonQuickBtnIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) backwards'
@@ -1155,7 +1157,16 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 }}
                 title="Clic para seleccionar • Doble clic para conectar • Mantener presionado para acciones"
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 220px' }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  minWidth: 0,
+                  flex: '1 1 220px',
+                  filter: quickMenuHost === key ? 'blur(3px)' : 'none',
+                  opacity: quickMenuHost === key ? 0.35 : 1,
+                  transition: 'filter 0.18s ease, opacity 0.18s ease'
+                }}>
                   {multiSelectMode && (
                     <button
                       type="button"
@@ -1190,7 +1201,15 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                   />
 
                   <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  flexWrap: 'wrap',
+                  filter: quickMenuHost === key ? 'blur(3px)' : 'none',
+                  opacity: quickMenuHost === key ? 0.35 : 1,
+                  transition: 'filter 0.18s ease, opacity 0.18s ease'
+                }}>
                       <span style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                         {displayName}
                       </span>
@@ -1208,7 +1227,15 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  flexWrap: 'wrap',
+                  filter: quickMenuHost === key ? 'blur(3px)' : 'none',
+                  opacity: quickMenuHost === key ? 0.35 : 1,
+                  transition: 'filter 0.18s ease, opacity 0.18s ease'
+                }}>
                   <span style={{
                     display: 'inline-flex',
                     alignItems: 'center',
