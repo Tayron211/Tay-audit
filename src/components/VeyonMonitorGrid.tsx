@@ -1,0 +1,685 @@
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import {
+  Monitor,
+  ScreenShare,
+  Power,
+  RotateCw,
+  Edit3,
+  Check,
+  X,
+  Eye,
+  EyeOff,
+  AlertTriangle,
+  CheckSquare,
+  Square,
+  FolderPlus,
+  Layers
+} from 'lucide-react';
+import type { Device, SupportTicket } from '../types';
+import { api } from '../services/api';
+
+interface VeyonMonitorGridProps {
+  devices: Device[];
+  tickets: SupportTicket[];
+  isDeviceOnline: (d: Device) => boolean;
+  onConnectRemote: (device: Device) => void;
+  onNotify: (msg: string) => void;
+}
+
+export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
+  devices,
+  tickets,
+  isDeviceOnline,
+  onConnectRemote,
+  onNotify
+}) => {
+  const [prefs, setPrefs] = useState<Record<string, { customName: string; categoryGroup: string }>>({});
+  const [activeCategory, setActiveCategory] = useState<string>('ALL');
+  const [selectedHosts, setSelectedHosts] = useState<Set<string>>(new Set());
+  const [liveMonitor, setLiveMonitor] = useState<boolean>(false);
+  const [thumbs, setThumbs] = useState<Record<string, { img: string; ts: number }>>({});
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [editingHost, setEditingHost] = useState<string | null>(null);
+  const [editName, setEditName] = useState<string>('');
+  const [editCategory, setEditCategory] = useState<string>('');
+  const [batchCatInput, setBatchCatInput] = useState<string>('');
+  const [showBatchCat, setShowBatchCat] = useState<boolean>(false);
+  const [confirmPower, setConfirmPower] = useState<'restart' | 'shutdown' | null>(null);
+
+  const loadPrefs = useCallback(async () => {
+    try {
+      const p = await api.getMonitorPrefs();
+      setPrefs(p);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    loadPrefs();
+  }, [loadPrefs]);
+
+  // Solo equipos computacionales con agente o PC/Laptop/Server
+  const monitorDevices = useMemo(() => {
+    return devices.filter(d => {
+      const t = (d.deviceType || '').toLowerCase();
+      return t === 'pc' || t === 'laptop' || t === 'server' || d.stivieInstalled === 1;
+    });
+  }, [devices]);
+
+  const getDeviceCategory = useCallback((d: Device) => {
+    const key = d.hostname.toUpperCase();
+    const custom = prefs[key]?.categoryGroup?.trim();
+    if (custom) return custom;
+    if (d.department?.trim()) return d.department.trim();
+    if (d.location?.trim()) return d.location.trim();
+    return 'General';
+  }, [prefs]);
+
+  const getDeviceDisplayName = useCallback((d: Device) => {
+    const key = d.hostname.toUpperCase();
+    const custom = prefs[key]?.customName?.trim();
+    return custom || d.hostname;
+  }, [prefs]);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    monitorDevices.forEach(d => set.add(getDeviceCategory(d)));
+    return Array.from(set).sort();
+  }, [monitorDevices, getDeviceCategory]);
+
+  const visibleDevices = useMemo(() => {
+    if (activeCategory === 'ALL') return monitorDevices;
+    return monitorDevices.filter(d => getDeviceCategory(d) === activeCategory);
+  }, [monitorDevices, activeCategory, getDeviceCategory]);
+
+  // Monitoreo bajo demanda (auto-pausa tras 10 min para cuidar tu cuota de Cloudflare)
+  useEffect(() => {
+    if (!liveMonitor || visibleDevices.length === 0) return;
+    let active = true;
+    const startAt = Date.now();
+
+    const visibleOnlineHosts = visibleDevices
+      .filter(d => isDeviceOnline(d))
+      .map(d => d.hostname.toUpperCase());
+
+    const sendWatch = async () => {
+      if (!active) return;
+      if (Date.now() - startAt > 10 * 60 * 1000) {
+        setLiveMonitor(false);
+        onNotify('Monitoreo pausado automáticamente tras 10 min para ahorrar cuota.');
+        return;
+      }
+      if (visibleOnlineHosts.length > 0) {
+        api.watchMonitorRoom(visibleOnlineHosts).catch(() => {});
+      }
+    };
+
+    const fetchThumbs = async () => {
+      if (!active) return;
+      try {
+        const nextThumbs = await api.getMonitorThumbnails();
+        if (active) setThumbs(nextThumbs);
+      } catch {}
+    };
+
+    sendWatch();
+    fetchThumbs();
+    const watchTimer = setInterval(sendWatch, 18000);
+    const thumbTimer = setInterval(fetchThumbs, 4500);
+
+    return () => {
+      active = false;
+      clearInterval(watchTimer);
+      clearInterval(thumbTimer);
+    };
+  }, [liveMonitor, visibleDevices, isDeviceOnline, onNotify]);
+
+  const toggleSelect = (hostname: string) => {
+    const key = hostname.toUpperCase();
+    setSelectedHosts(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    const allVisibleKeys = visibleDevices.map(d => d.hostname.toUpperCase());
+    const allSelected = allVisibleKeys.length > 0 && allVisibleKeys.every(k => selectedHosts.has(k));
+    if (allSelected) {
+      setSelectedHosts(new Set());
+    } else {
+      setSelectedHosts(new Set(allVisibleKeys));
+    }
+  };
+
+  const handleBatchCommand = async (action: 'display_clone' | 'restart' | 'shutdown') => {
+    const targets = Array.from(selectedHosts);
+    if (targets.length === 0) return;
+    setBusyAction(action);
+    setConfirmPower(null);
+    try {
+      await api.triggerRemoteActionBatch(targets, action);
+      const label = action === 'display_clone' ? 'Duplicar pantalla' : action === 'restart' ? 'Reinicio' : 'Apagado';
+      onNotify(`Comando "${label}" enviado a ${targets.length} equipo(s) simultáneamente.`);
+    } catch (err: any) {
+      onNotify(err?.message || 'Error enviando comando masivo');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSaveSinglePref = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingHost) return;
+    try {
+      await api.saveMonitorPref(editingHost, editName, editCategory);
+      setPrefs(prev => ({
+        ...prev,
+        [editingHost]: { customName: editName.trim(), categoryGroup: editCategory.trim() }
+      }));
+      onNotify(`Nombre y categoría actualizados para ${editingHost}`);
+      setEditingHost(null);
+    } catch {
+      onNotify('No se pudo guardar el nombre personalizado');
+    }
+  };
+
+  const handleBatchCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targets = Array.from(selectedHosts);
+    if (targets.length === 0 || !batchCatInput.trim()) return;
+    try {
+      await api.saveMonitorCategoryBatch(targets, batchCatInput.trim());
+      setPrefs(prev => {
+        const next = { ...prev };
+        targets.forEach(h => {
+          next[h] = { customName: next[h]?.customName || '', categoryGroup: batchCatInput.trim() };
+        });
+        return next;
+      });
+      onNotify(`${targets.length} equipos movidos a "${batchCatInput.trim()}"`);
+      setBatchCatInput('');
+      setShowBatchCat(false);
+    } catch {
+      onNotify('No se pudo asignar la categoría');
+    }
+  };
+
+  const selectedCount = selectedHosts.size;
+  const openTicketsByHost = useMemo(() => {
+    const map = new Set<string>();
+    tickets.forEach(t => {
+      if (t.status !== 'resuelto' && t.hostname) map.add(t.hostname.toUpperCase());
+    });
+    return map;
+  }, [tickets]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* Barra Superior: Categorías + Monitoreo en Vivo + Selección */}
+      <div
+        className="acrylic-panel"
+        style={{
+          padding: '12px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px',
+          borderRadius: '14px'
+        }}
+      >
+        {/* Pestañas por Categoría / Lista */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          <Layers size={15} color="var(--accent-primary)" />
+          <button
+            type="button"
+            onClick={() => setActiveCategory('ALL')}
+            className={`nav-tab-btn ${activeCategory === 'ALL' ? 'nav-tab-active' : ''}`}
+            style={{ fontSize: '0.73rem', padding: '5px 10px', borderRadius: '8px' }}
+          >
+            Todos ({monitorDevices.length})
+          </button>
+          {categories.map(cat => (
+            <button
+              type="button"
+              key={cat}
+              onClick={() => setActiveCategory(cat)}
+              className={`nav-tab-btn ${activeCategory === cat ? 'nav-tab-active' : ''}`}
+              style={{ fontSize: '0.73rem', padding: '5px 10px', borderRadius: '8px' }}
+            >
+              {cat} ({monitorDevices.filter(d => getDeviceCategory(d) === cat).length})
+            </button>
+          ))}
+        </div>
+
+        {/* Controles de Supervisión */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={toggleSelectAllVisible}
+            className="btn-flat"
+            style={{ fontSize: '0.73rem', padding: '6px 10px', borderRadius: '8px' }}
+          >
+            <CheckSquare size={14} />
+            <span>{visibleDevices.length > 0 && visibleDevices.every(d => selectedHosts.has(d.hostname.toUpperCase())) ? 'Desmarcar' : 'Seleccionar Todos'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLiveMonitor(prev => !prev)}
+            className="btn-flat"
+            style={{
+              fontSize: '0.74rem',
+              fontWeight: 800,
+              padding: '6px 12px',
+              borderRadius: '8px',
+              backgroundColor: liveMonitor ? 'rgba(16, 185, 129, 0.18)' : 'var(--bg-canvas-subtle)',
+              borderColor: liveMonitor ? '#10b981' : 'var(--border-acrylic)',
+              color: liveMonitor ? '#10b981' : 'var(--text-primary)'
+            }}
+          >
+            {liveMonitor ? <Eye size={14} /> : <EyeOff size={14} />}
+            <span>{liveMonitor ? 'Vista en Vivo: ON' : 'Vista en Vivo: OFF'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Barra de Acciones Masivas (solo visible cuando hay equipos seleccionados) */}
+      {selectedCount > 0 && (
+        <div
+          className="acrylic-card"
+          style={{
+            padding: '10px 14px',
+            borderRadius: '12px',
+            border: '1.5px solid var(--accent-primary)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '10px'
+          }}
+        >
+          <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            {selectedCount} {selectedCount === 1 ? 'equipo seleccionado' : 'equipos seleccionados'}
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => handleBatchCommand('display_clone')}
+              className="btn-flat"
+              style={{
+                padding: '6px 11px',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                borderRadius: '8px',
+                borderColor: 'rgba(56, 189, 248, 0.45)',
+                color: '#38bdf8'
+              }}
+            >
+              <ScreenShare size={14} />
+              <span>Duplicar Pantalla</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => setConfirmPower('restart')}
+              className="btn-flat"
+              style={{
+                padding: '6px 11px',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                borderRadius: '8px',
+                borderColor: 'rgba(245, 158, 11, 0.45)',
+                color: '#f59e0b'
+              }}
+            >
+              <RotateCw size={14} />
+              <span>Reiniciar</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => setConfirmPower('shutdown')}
+              className="btn-flat"
+              style={{
+                padding: '6px 11px',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                borderRadius: '8px',
+                borderColor: 'rgba(239, 68, 68, 0.45)',
+                color: '#ef4444'
+              }}
+            >
+              <Power size={14} />
+              <span>Apagar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowBatchCat(prev => !prev)}
+              className="btn-flat"
+              style={{ padding: '6px 11px', fontSize: '0.74rem', fontWeight: 700, borderRadius: '8px' }}
+            >
+              <FolderPlus size={14} />
+              <span>Categoría</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedHosts(new Set())}
+              className="btn-flat"
+              style={{ padding: '6px 9px', fontSize: '0.74rem', borderRadius: '8px' }}
+              title="Limpiar selección"
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          {confirmPower && (
+            <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid var(--border-acrylic)', gap: '10px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#ef4444' }}>
+                ¿Confirmas {confirmPower === 'restart' ? 'REINICIAR' : 'APAGAR'} {selectedCount} equipo(s) al mismo tiempo?
+              </span>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button type="button" onClick={() => setConfirmPower(null)} className="btn-flat" style={{ fontSize: '0.72rem', padding: '5px 10px' }}>
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBatchCommand(confirmPower)}
+                  className="btn-flat btn-danger"
+                  style={{ fontSize: '0.72rem', padding: '5px 12px', fontWeight: 800 }}
+                >
+                  Sí, ejecutar en todos
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showBatchCat && (
+            <form onSubmit={handleBatchCategory} style={{ width: '100%', display: 'flex', gap: '8px', paddingTop: '6px', borderTop: '1px solid var(--border-acrylic)' }}>
+              <input
+                type="text"
+                value={batchCatInput}
+                onChange={e => setBatchCatInput(e.target.value)}
+                placeholder="Ej: Laboratorio 05, Dirección, Aulas..."
+                style={{
+                  flex: 1,
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border-acrylic)',
+                  backgroundColor: 'var(--bg-canvas-subtle)',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.76rem'
+                }}
+              />
+              <button type="submit" className="btn-flat btn-primary" style={{ fontSize: '0.74rem', padding: '6px 12px', fontWeight: 800 }}>
+                Asignar a {selectedCount}
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {/* Grilla de Monitores estilo Veyon */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))',
+          gap: '16px',
+          padding: '16px',
+          borderRadius: '16px',
+          backgroundColor: 'var(--bg-acrylic)',
+          border: '1px solid var(--border-acrylic)'
+        }}
+      >
+        {visibleDevices.map(d => {
+          const key = d.hostname.toUpperCase();
+          const online = isDeviceOnline(d);
+          const isSelected = selectedHosts.has(key);
+          const hasAlert = openTicketsByHost.has(key);
+          const thumb = thumbs[key]?.img;
+          const displayName = getDeviceDisplayName(d);
+          const catName = getDeviceCategory(d);
+
+          return (
+            <div
+              key={d.id}
+              onDoubleClick={() => onConnectRemote(d)}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px',
+                borderRadius: '12px',
+                backgroundColor: isSelected ? 'rgba(253, 186, 48, 0.12)' : 'transparent',
+                border: isSelected ? '1.5px solid var(--accent-primary)' : '1.5px solid transparent',
+                cursor: 'pointer',
+                transition: 'all 0.18s ease',
+                position: 'relative'
+              }}
+              title="Clic para seleccionar • Doble clic para conectar en vivo"
+            >
+              {/* Marco de Monitor estilo Veyon */}
+              <div
+                onClick={() => toggleSelect(d.hostname)}
+                style={{
+                  width: '100%',
+                  aspectRatio: '16 / 10',
+                  borderRadius: '6px',
+                  border: `3px solid ${online ? '#334155' : '#1e293b'}`,
+                  backgroundColor: online ? (thumb ? '#000000' : '#0f172a') : '#475569',
+                  overflow: 'hidden',
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 6px 16px rgba(0, 0, 0, 0.35)'
+                }}
+              >
+                {online && thumb ? (
+                  <img
+                    src={thumb}
+                    alt={displayName}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : hasAlert ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', color: '#ef4444' }}>
+                    <AlertTriangle size={26} />
+                  </div>
+                ) : online ? (
+                  <Monitor size={26} color="#10b981" />
+                ) : null}
+
+                {/* Checkbox de selección múltiple */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleSelect(d.hostname);
+                  }}
+                  style={{
+                    position: 'absolute',
+                    top: '5px',
+                    left: '5px',
+                    background: 'rgba(9, 13, 24, 0.72)',
+                    border: 'none',
+                    borderRadius: '5px',
+                    padding: '2px',
+                    color: isSelected ? '#FDBA30' : '#cbd5e1',
+                    display: 'flex',
+                    cursor: 'pointer'
+                  }}
+                  aria-label={`Seleccionar ${displayName}`}
+                >
+                  {isSelected ? <CheckSquare size={15} /> : <Square size={15} />}
+                </button>
+
+                {/* Botón editar nombre personalizado */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingHost(key);
+                    setEditName(prefs[key]?.customName || '');
+                    setEditCategory(prefs[key]?.categoryGroup || catName);
+                  }}
+                  style={{
+                    position: 'absolute',
+                    top: '5px',
+                    right: '5px',
+                    background: 'rgba(9, 13, 24, 0.72)',
+                    border: 'none',
+                    borderRadius: '5px',
+                    padding: '3px',
+                    color: '#cbd5e1',
+                    display: 'flex',
+                    cursor: 'pointer'
+                  }}
+                  title="Asignar nombre personalizado y categoría"
+                >
+                  <Edit3 size={13} />
+                </button>
+
+                {/* Indicador Online/Offline */}
+                <span
+                  style={{
+                    position: 'absolute',
+                    bottom: '5px',
+                    right: '5px',
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: '50%',
+                    backgroundColor: online ? '#10b981' : '#94a3b8',
+                    boxShadow: online ? '0 0 6px #10b981' : 'none'
+                  }}
+                />
+              </div>
+
+              {/* Base/Pie del monitor */}
+              <div style={{ width: '36px', height: '4px', borderRadius: '2px', backgroundColor: '#64748b', marginTop: '-4px' }} />
+
+              {/* Nombre personalizado + Hostname real */}
+              <div style={{ textAlign: 'center', width: '100%', minWidth: 0 }}>
+                <div style={{
+                  fontSize: '0.76rem',
+                  fontWeight: 800,
+                  color: 'var(--text-primary)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis'
+                }}>
+                  {displayName}
+                </div>
+                {displayName !== d.hostname && (
+                  <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                    {d.hostname}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Modal rápido para editar nombre personalizado y categoría */}
+      {editingHost && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10050,
+            backgroundColor: 'rgba(0, 0, 0, 0.55)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+        >
+          <form
+            onSubmit={handleSaveSinglePref}
+            className="acrylic-card"
+            style={{
+              width: '100%',
+              maxWidth: '380px',
+              padding: '18px',
+              borderRadius: '16px',
+              border: '1.5px solid var(--accent-primary)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                Personalizar {editingHost}
+              </span>
+              <button type="button" onClick={() => setEditingHost(null)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                Nombre personalizado
+              </label>
+              <input
+                type="text"
+                autoFocus
+                value={editName}
+                onChange={e => setEditName(e.target.value)}
+                placeholder={`Ej: Micro 05 - 01 (dejar vacío para ${editingHost})`}
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border-acrylic)',
+                  backgroundColor: 'var(--bg-canvas-subtle)',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.82rem'
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                Categoría / Lista
+              </label>
+              <input
+                type="text"
+                value={editCategory}
+                onChange={e => setEditCategory(e.target.value)}
+                placeholder="Ej: Laboratorio 05, Oficinas, Aulas..."
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border-acrylic)',
+                  backgroundColor: 'var(--bg-canvas-subtle)',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.82rem'
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button type="button" onClick={() => setEditingHost(null)} className="btn-flat" style={{ fontSize: '0.76rem', padding: '6px 12px' }}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn-flat btn-primary" style={{ fontSize: '0.76rem', padding: '6px 14px', fontWeight: 800 }}>
+                <Check size={14} />
+                <span>Guardar</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};

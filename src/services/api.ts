@@ -333,6 +333,61 @@ export const api = {
     return res.json();
   },
 
+  async getMonitorPrefs(): Promise<Record<string, { customName: string; categoryGroup: string }>> {
+    const res = await fetch(`${API_BASE}/api/monitor/prefs`, { cache: 'no-store' });
+    if (!res.ok) return {};
+    const data = await res.json();
+    return data.prefs || {};
+  },
+
+  async saveMonitorPref(hostname: string, customName: string, categoryGroup: string) {
+    const res = await fetch(`${API_BASE}/api/monitor/prefs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hostname, customName, categoryGroup })
+    });
+    if (!res.ok) throw new Error('Error al guardar nombre/categoría');
+    return res.json();
+  },
+
+  async saveMonitorCategoryBatch(hostnames: string[], categoryGroup: string) {
+    const res = await fetch(`${API_BASE}/api/monitor/prefs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hostnames, categoryGroup })
+    });
+    if (!res.ok) throw new Error('Error al asignar categoría');
+    return res.json();
+  },
+
+  async watchMonitorRoom(hostnames: string[]) {
+    if (!hostnames.length) return { ok: true };
+    const res = await fetch(`${API_BASE}/api/monitor/watch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hostnames })
+    });
+    return res.json();
+  },
+
+  async getMonitorThumbnails(): Promise<Record<string, { img: string; ts: number }>> {
+    const res = await fetch('https://tay-audit-relay.slipknot211.workers.dev/monitor/room?room=all', { cache: 'no-store' });
+    if (!res.ok) return {};
+    const data = await res.json();
+    return data.thumbs || {};
+  },
+
+  async triggerRemoteActionBatch(hostnames: string[], action: 'display_clone' | 'restart' | 'shutdown') {
+    const res = await fetch(`${API_BASE}/api/remote/action-batch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hostnames, action })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Error ejecutando acción masiva');
+    return data;
+  },
+
   // GET support tickets
   async getTickets(): Promise<import('../types').SupportTicket[]> {
     const res = await fetch(`${API_BASE}/api/tickets`);

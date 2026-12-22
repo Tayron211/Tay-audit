@@ -112,6 +112,9 @@ async function ensureSchema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS system_meta (
       key TEXT PRIMARY KEY, value TEXT NOT NULL
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS monitor_prefs (
+      hostname TEXT PRIMARY KEY, customName TEXT, categoryGroup TEXT, monitorUntil INTEGER DEFAULT 0, updatedAt TEXT
+    )`),
     db.prepare(`INSERT OR IGNORE INTO system_meta (key, value) VALUES ('last_change_ts', '1')`)
   ]);
 
@@ -2198,12 +2201,100 @@ exit /b 0
       }
 
       let commands = [];
+      let monitorUntil = 0;
       try {
-        if (db) commands = await getAndClearAgentCommands(db, cleanHostname);
+        if (db) {
+          commands = await getAndClearAgentCommands(db, cleanHostname);
+          const mPref = await db.prepare('SELECT monitorUntil FROM monitor_prefs WHERE hostname = ?').bind(cleanHostname).first();
+          if (mPref && mPref.monitorUntil) monitorUntil = Number(mPref.monitorUntil) || 0;
+        }
       } catch (err) {
         console.warn('[D1 Commands Fallback]:', err?.message);
       }
-      return jsonResponse({ ok: true, timestamp: now, commands, registered: Boolean(existing) });
+      return jsonResponse({ ok: true, timestamp: now, commands, monitorUntil, registered: Boolean(existing) });
+    }
+
+    // GET /api/monitor/prefs (Nombres personalizados y categorías tipo Veyon)
+    if (method === 'GET' && pathname === '/api/monitor/prefs') {
+      const prefs = {};
+      try {
+        if (db) {
+          const { results } = await db.prepare('SELECT hostname, customName, categoryGroup FROM monitor_prefs').all();
+          for (const r of (results || [])) {
+            prefs[r.hostname] = { customName: r.customName || '', categoryGroup: r.categoryGroup || '' };
+          }
+        }
+      } catch { }
+      return jsonResponse({ prefs });
+    }
+
+    // POST /api/monitor/prefs (Asignar nombre personalizado o categoría individual/múltiple)
+    if (method === 'POST' && pathname === '/api/monitor/prefs') {
+      const body = await request.json();
+      const now = new Date().toISOString();
+      if (Array.isArray(body?.hostnames) && body.hostnames.length > 0) {
+        const cat = String(body.categoryGroup || '').trim();
+        for (const h of body.hostnames) {
+          const cleanH = String(h || '').trim().toUpperCase();
+          if (!cleanH) continue;
+          await db.prepare(`
+            INSERT INTO monitor_prefs (hostname, customName, categoryGroup, monitorUntil, updatedAt)
+            VALUES (?, '', ?, 0, ?)
+            ON CONFLICT(hostname) DO UPDATE SET categoryGroup = excluded.categoryGroup, updatedAt = excluded.updatedAt
+          `).bind(cleanH, cat, now).run();
+        }
+        return jsonResponse({ ok: true, updated: body.hostnames.length });
+      }
+      const cleanH = String(body?.hostname || '').trim().toUpperCase();
+      if (!cleanH) return jsonResponse({ error: 'hostname requerido' }, 400);
+      const customName = String(body?.customName || '').trim();
+      const categoryGroup = String(body?.categoryGroup || '').trim();
+      await db.prepare(`
+        INSERT INTO monitor_prefs (hostname, customName, categoryGroup, monitorUntil, updatedAt)
+        VALUES (?, ?, ?, 0, ?)
+        ON CONFLICT(hostname) DO UPDATE SET
+          customName = excluded.customName,
+          categoryGroup = excluded.categoryGroup,
+          updatedAt = excluded.updatedAt
+      `).bind(cleanH, customName, categoryGroup, now).run();
+      return jsonResponse({ ok: true, hostname: cleanH, customName, categoryGroup });
+    }
+
+    // POST /api/monitor/watch (Activa miniaturas bajo demanda por 25s solo para los equipos visibles)
+    if (method === 'POST' && pathname === '/api/monitor/watch') {
+      const body = await request.json();
+      const hostnames = Array.isArray(body?.hostnames) ? body.hostnames : [];
+      const until = Date.now() + 25000;
+      const now = new Date().toISOString();
+      for (const h of hostnames.slice(0, 60)) {
+        const cleanH = String(h || '').trim().toUpperCase();
+        if (!cleanH) continue;
+        await db.prepare(`
+          INSERT INTO monitor_prefs (hostname, customName, categoryGroup, monitorUntil, updatedAt)
+          VALUES (?, '', '', ?, ?)
+          ON CONFLICT(hostname) DO UPDATE SET monitorUntil = excluded.monitorUntil
+        `).bind(cleanH, until, now).run();
+      }
+      return jsonResponse({ ok: true, until, count: hostnames.length });
+    }
+
+    // POST /api/remote/action-batch (Duplicar, Reiniciar o Apagar múltiples PCs al mismo tiempo)
+    if (method === 'POST' && pathname === '/api/remote/action-batch') {
+      const body = await request.json();
+      const hostnames = Array.isArray(body?.hostnames) ? body.hostnames : [];
+      const action = String(body?.action || '').trim();
+      const allowed = ['display_clone', 'restart', 'shutdown'];
+      if (!allowed.includes(action)) return jsonResponse({ error: 'Acción no permitida' }, 400);
+      if (hostnames.length === 0) return jsonResponse({ error: 'Selecciona al menos un equipo' }, 400);
+      const now = new Date().toISOString();
+      let queued = 0;
+      for (const h of hostnames) {
+        const cleanH = String(h || '').trim().toUpperCase();
+        if (!cleanH) continue;
+        await queueAgentCommand(db, cleanH, action, { forced: true, timestamp: now });
+        queued++;
+      }
+      return jsonResponse({ ok: true, action, queued });
     }
 
     // ------------------------------------------------------------------------

@@ -74,6 +74,8 @@ namespace StivieDesktop {
         private DispatcherTimer remoteEndHideTimer;
         private DateTime lastRemoteEndAnnounceAt = DateTime.MinValue;
         private readonly Random announcementRng = new Random();
+        private long monitorUntilTicks = 0;
+        private int monitorThreadRunning = 0;
 
         // Frases ingeniosas para avisar al usuario cuando el técnico se desconecta
         private static readonly string[] TechDisconnectPhrases = new string[] {
@@ -1741,6 +1743,15 @@ namespace StivieDesktop {
                         using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                         using (StreamReader reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) {
                             string text = reader.ReadToEnd();
+                            double monUntilMs = ExtractJsonDouble(text, "monitorUntil");
+                            if (monUntilMs > 0) {
+                                long nowMs = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+                                if (monUntilMs > nowMs) {
+                                    long targetTicks = DateTime.UtcNow.AddMilliseconds(Math.Min(30000, monUntilMs - nowMs)).Ticks;
+                                    Interlocked.Exchange(ref monitorUntilTicks, targetTicks);
+                                    EnsureMonitorThumbnailLoop(hostname);
+                                }
+                            }
                             if (text.Contains("remote_assist_request")) {
                                 string sessId = ExtractJsonStringField(text, "sessionId");
                                 string reqBy = ExtractJsonStringField(text, "requestedBy");
@@ -1929,6 +1940,56 @@ namespace StivieDesktop {
                 });
             }
             AnnounceRemoteSessionEnd(false);
+        }
+
+        private void EnsureMonitorThumbnailLoop(string host) {
+            if (Interlocked.CompareExchange(ref monitorThreadRunning, 1, 0) != 0) return;
+            Thread t = new Thread(() => {
+                try {
+                    GdiImageCodecInfo jpgCodec = GetJpegEncoder();
+                    GdiEncoderParameters encThumb = new GdiEncoderParameters(1);
+                    encThumb.Param[0] = new GdiEncoderParameter(GdiEncoder.Quality, 45L);
+                    while (DateTime.UtcNow.Ticks < Interlocked.Read(ref monitorUntilTicks)) {
+                        try {
+                            if (!remoteStreamActive) {
+                                GdiRectangle bounds = WinFormsScreen.PrimaryScreen.Bounds;
+                                int tw = 320;
+                                int th = Math.Max(180, (int)Math.Round(bounds.Height * (tw / (double)bounds.Width)));
+                                byte[] thumbBytes = null;
+                                using (GdiBitmap raw = new GdiBitmap(bounds.Width, bounds.Height, GdiPixelFormat.Format24bppRgb))
+                                using (GdiGraphics g = GdiGraphics.FromImage(raw))
+                                using (GdiBitmap scaled = new GdiBitmap(tw, th, GdiPixelFormat.Format24bppRgb))
+                                using (GdiGraphics sg = GdiGraphics.FromImage(scaled)) {
+                                    g.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bounds.Size, GdiCopyPixelOp.SourceCopy);
+                                    sg.InterpolationMode = GdiInterpolation.Bilinear;
+                                    sg.DrawImage(raw, 0, 0, tw, th);
+                                    using (MemoryStream ms = new MemoryStream()) {
+                                        if (jpgCodec != null) scaled.Save(ms, jpgCodec, encThumb);
+                                        else scaled.Save(ms, GdiImageFormat.Jpeg);
+                                        thumbBytes = ms.ToArray();
+                                    }
+                                }
+                                if (thumbBytes != null && thumbBytes.Length > 0) {
+                                    HttpWebRequest wreq = (HttpWebRequest)WebRequest.Create(
+                                        "https://tay-audit-relay.slipknot211.workers.dev/monitor/thumb?room=all&host=" + Uri.EscapeDataString(host.ToUpperInvariant())
+                                    );
+                                    wreq.Method = "POST";
+                                    wreq.ContentType = "application/octet-stream";
+                                    wreq.Timeout = 4000;
+                                    wreq.ContentLength = thumbBytes.Length;
+                                    using (Stream ws = wreq.GetRequestStream()) ws.Write(thumbBytes, 0, thumbBytes.Length);
+                                    using (HttpWebResponse wresp = (HttpWebResponse)wreq.GetResponse()) { }
+                                }
+                            }
+                        } catch { }
+                        Thread.Sleep(5000);
+                    }
+                } finally {
+                    Interlocked.Exchange(ref monitorThreadRunning, 0);
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
         }
 
         private static GdiImageCodecInfo GetJpegEncoder() {

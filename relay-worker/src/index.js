@@ -67,6 +67,70 @@ export class RemoteRelayDO {
   }
 }
 
+export class MonitorRoomDO {
+  constructor() {
+    this.thumbs = new Map();
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const cors = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    };
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: cors });
+    }
+
+    if (url.pathname === '/monitor/thumb' && request.method === 'POST') {
+      const host = (url.searchParams.get('host') || '').trim().toUpperCase();
+      if (!host) return new Response('Missing host', { status: 400, headers: cors });
+
+      const buf = await request.arrayBuffer();
+      if (!buf || buf.byteLength === 0 || buf.byteLength > 120000) {
+        return new Response('Invalid thumbnail', { status: 400, headers: cors });
+      }
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      const chunk = 8192;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+      }
+      const dataUrl = `data:image/jpeg;base64,${btoa(bin)}`;
+      this.thumbs.set(host, { img: dataUrl, ts: Date.now() });
+
+      // Limpieza de miniaturas antiguas (> 25s)
+      const now = Date.now();
+      for (const [k, v] of this.thumbs.entries()) {
+        if (now - v.ts > 25000) this.thumbs.delete(k);
+      }
+
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { ...cors, 'Content-Type': 'application/json' }
+      });
+    }
+
+    if (url.pathname === '/monitor/room' && request.method === 'GET') {
+      const now = Date.now();
+      const out = {};
+      for (const [k, v] of this.thumbs.entries()) {
+        if (now - v.ts <= 25000) {
+          out[k] = v;
+        } else {
+          this.thumbs.delete(k);
+        }
+      }
+      return new Response(JSON.stringify({ thumbs: out, ts: now }), {
+        headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+      });
+    }
+
+    return new Response('Not found', { status: 404, headers: cors });
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -74,6 +138,12 @@ export default {
       return new Response(JSON.stringify({ ok: true, service: 'tay-audit-relay' }), {
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
       });
+    }
+    if (url.pathname.startsWith('/monitor/')) {
+      const room = url.searchParams.get('room') || 'all';
+      const id = env.MONITOR.idFromName(room);
+      const stub = env.MONITOR.get(id);
+      return stub.fetch(request);
     }
     const session = url.searchParams.get('session');
     if (!session) {

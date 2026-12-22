@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import {
   LayoutDashboard,
+  LayoutGrid,
   Ticket,
   CheckCircle2,
   AlertTriangle,
@@ -31,6 +32,7 @@ import { CompactReportCard } from './CompactReportCard';
 import { scrollElementIntoView } from '../utils/autoScroll';
 import { CustomSelect, type SelectOption } from './CustomSelect';
 import { Pagination } from './Pagination';
+import { VeyonMonitorGrid } from './VeyonMonitorGrid';
 import {
   KpiMiniCard,
   InteractiveDonutCard,
@@ -301,6 +303,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
     try { return localStorage.getItem('tay_audit_remote_device_id') || ''; } catch { return ''; }
   });
   const [remoteSearch, setRemoteSearch] = useState('');
+  const [remoteViewMode, setRemoteViewMode] = useState<'console' | 'veyon'>('veyon');
   const [remoteLoading, setRemoteLoading] = useState<string | null>(null);
   const [rankingMode, setRankingMode] = useState<'hostname' | 'user'>('hostname');
   const [reconnectNotice, setReconnectNotice] = useState<{ hostname: string; at: number } | null>(null);
@@ -1766,20 +1769,62 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                 </div>
               </div>
 
-              <div className="remote-console-search-group">
-                <div className="remote-console-search-box">
-                  <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
-                  <input
-                    type="text"
-                    value={remoteSearch}
-                    onChange={(e) => setRemoteSearch(e.target.value)}
-                    placeholder="Buscar PC por nombre, usuario o IP..."
-                    className="form-input"
-                    style={{ paddingLeft: '34px', height: '38px', fontSize: '0.8rem', width: '100%', boxSizing: 'border-box' }}
-                  />
+              <div className="remote-console-search-group" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  background: 'var(--bg-canvas-subtle)',
+                  padding: '3px',
+                  borderRadius: '9px',
+                  border: '1px solid var(--border-acrylic)'
+                }}>
+                  <button
+                    type="button"
+                    onClick={() => setRemoteViewMode('veyon')}
+                    className={`nav-tab-btn ${remoteViewMode === 'veyon' ? 'nav-tab-active' : ''}`}
+                    style={{ fontSize: '0.74rem', padding: '5px 10px', borderRadius: '6px' }}
+                  >
+                    <LayoutGrid size={13} />
+                    <span>Mosaico Veyon</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRemoteViewMode('console')}
+                    className={`nav-tab-btn ${remoteViewMode === 'console' ? 'nav-tab-active' : ''}`}
+                    style={{ fontSize: '0.74rem', padding: '5px 10px', borderRadius: '6px' }}
+                  >
+                    <Monitor size={13} />
+                    <span>Consola</span>
+                  </button>
                 </div>
+
+                {remoteViewMode === 'console' && (
+                  <div className="remote-console-search-box">
+                    <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                    <input
+                      type="text"
+                      value={remoteSearch}
+                      onChange={(e) => setRemoteSearch(e.target.value)}
+                      placeholder="Buscar PC por nombre, usuario o IP..."
+                      className="form-input"
+                      style={{ paddingLeft: '34px', height: '38px', fontSize: '0.8rem', width: '100%', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                )}
               </div>
             </div>
+
+            {remoteViewMode === 'veyon' ? (
+              <VeyonMonitorGrid
+                devices={devices}
+                tickets={tickets}
+                isDeviceOnline={isDeviceOnline}
+                onConnectRemote={(dev) => handleExecuteRemoteAction(dev, 'remote_access')}
+                onNotify={(msg) => setActionFeedback(msg)}
+              />
+            ) : (
+              <>
 
             {/* Quick Station Selector Chips (Organized & Fully Responsive with Flex-Wrap) */}
             <div className="remote-stations-selector-wrapper">
@@ -2519,6 +2564,8 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                 </div>
               </div>
             ) : null}
+              </>
+            )}
           </div>
         )}
       </div>
