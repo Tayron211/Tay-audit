@@ -142,7 +142,9 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   const [showBatchCat, setShowBatchCat] = useState<boolean>(false);
   const [confirmPower, setConfirmPower] = useState<'restart' | 'shutdown' | null>(null);
   const [quickMenuHost, setQuickMenuHost] = useState<string | null>(null);
+  const [closingQuickHost, setClosingQuickHost] = useState<string | null>(null);
   const [quickConfirmAction, setQuickConfirmAction] = useState<'restart' | 'shutdown' | null>(null);
+  const closeQuickTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFiredRef = React.useRef<boolean>(false);
 
@@ -330,13 +332,45 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
     }
   };
 
+  const closeQuickMenu = useCallback(() => {
+    setQuickMenuHost(prev => {
+      if (!prev) return null;
+      if (closeQuickTimerRef.current) clearTimeout(closeQuickTimerRef.current);
+      setClosingQuickHost(prev);
+      closeQuickTimerRef.current = setTimeout(() => {
+        setClosingQuickHost(null);
+        setQuickConfirmAction(null);
+      }, 200);
+      return null;
+    });
+  }, []);
+
+  const toggleQuickMenu = useCallback((key: string) => {
+    if (closeQuickTimerRef.current) {
+      clearTimeout(closeQuickTimerRef.current);
+      closeQuickTimerRef.current = null;
+    }
+    setClosingQuickHost(null);
+    setQuickMenuHost(prev => {
+      if (prev === key) {
+        setClosingQuickHost(key);
+        closeQuickTimerRef.current = setTimeout(() => {
+          setClosingQuickHost(null);
+          setQuickConfirmAction(null);
+        }, 200);
+        return null;
+      }
+      setQuickConfirmAction(null);
+      return key;
+    });
+  }, []);
+
   const startLongPress = (key: string) => {
     if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
     longPressFiredRef.current = false;
     longPressTimerRef.current = setTimeout(() => {
       longPressFiredRef.current = true;
-      setQuickConfirmAction(null);
-      setQuickMenuHost(prev => (prev === key ? null : key));
+      toggleQuickMenu(key);
       try { navigator.vibrate?.(12); } catch {}
     }, 420);
   };
@@ -405,7 +439,9 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
   }, [tickets]);
 
   const renderQuickOverlay = (d: Device, key: string, catName: string) => {
-    if (quickMenuHost !== key) return null;
+    const isOpen = quickMenuHost === key;
+    const isClosing = closingQuickHost === key && !isOpen;
+    if (!isOpen && !isClosing) return null;
     return (
       <div
         className="veyon-quick-overlay"
@@ -417,7 +453,11 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
           justifyContent: 'center',
           gap: '8px',
           padding: '6px',
-          animation: 'veyonQuickFade 0.18s ease forwards',
+          opacity: isClosing ? 0 : 1,
+          transform: isClosing ? 'translateY(5px)' : 'translateY(0)',
+          pointerEvents: isClosing ? 'none' : 'auto',
+          transition: 'opacity 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+          animation: isOpen ? 'veyonQuickFade 0.18s ease forwards' : undefined,
           zIndex: 10
         }}
       >
@@ -1142,8 +1182,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                 onDoubleClick={() => onConnectRemote(d)}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  setQuickConfirmAction(null);
-                  setQuickMenuHost(prev => (prev === key ? null : key));
+                  toggleQuickMenu(key);
                 }}
                 onPointerDown={() => startLongPress(key)}
                 onPointerUp={cancelLongPress}
@@ -1157,8 +1196,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                     return;
                   }
                   if (quickMenuHost === key) {
-                    setQuickMenuHost(null);
-                    setQuickConfirmAction(null);
+                    closeQuickMenu();
                     return;
                   }
                   if (multiSelectMode) {
@@ -1362,8 +1400,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
               onDoubleClick={() => onConnectRemote(d)}
               onContextMenu={(e) => {
                 e.preventDefault();
-                setQuickConfirmAction(null);
-                setQuickMenuHost(prev => (prev === key ? null : key));
+                toggleQuickMenu(key);
               }}
               onPointerDown={() => startLongPress(key)}
               onPointerUp={cancelLongPress}
@@ -1414,8 +1451,7 @@ export const VeyonMonitorGrid: React.FC<VeyonMonitorGridProps> = ({
                     return;
                   }
                   if (quickMenuHost === key) {
-                    setQuickMenuHost(null);
-                    setQuickConfirmAction(null);
+                    closeQuickMenu();
                     return;
                   }
                   if (multiSelectMode) {
