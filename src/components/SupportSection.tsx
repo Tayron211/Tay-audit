@@ -1798,7 +1798,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({
                     style={{ fontSize: '0.74rem', padding: '5px 10px', borderRadius: '6px', transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)' }}
                   >
                     <LayoutGrid size={13} />
-                    <span>Mosaico Veyon</span>
+                    <span>Mosaico</span>
                   </button>
                   <button
                     type="button"
