@@ -66,17 +66,7 @@ const KNOWN_USERS: Array<{
 ];
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
-  const [usernameInput, setUsernameInput] = useState(() => {
-    try {
-      const saved = localStorage.getItem('tay_audit_last_username');
-      if (saved && saved.trim()) {
-        const lower = saved.trim().toLowerCase();
-        if (lower === 'tayron salinas' || lower === 'tayron' || lower === 'admin') return 'tsalinas';
-        return saved.trim();
-      }
-    } catch {}
-    return 'tsalinas';
-  });
+  const [usernameInput, setUsernameInput] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -144,9 +134,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
     }
 
     if (authenticatedUser) {
-      try {
-        localStorage.setItem('tay_audit_last_username', authenticatedUser.username);
-      } catch {}
       setTimeout(() => {
         setIsSubmitting(false);
         onLogin(authenticatedUser!);
@@ -253,11 +240,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                   type="text"
                   value={usernameInput}
                   onChange={(e) => setUsernameInput(e.target.value)}
-                  placeholder="Ingresa tu usuario (ej: tsalinas)"
+                  placeholder="Ingresa tu usuario"
                   required
                   className="login-input"
                   style={{ paddingLeft: '52px', paddingRight: '16px' }}
-                  autoComplete="username"
+                  autoComplete="off"
                   autoFocus
                 />
               </div>
