@@ -165,7 +165,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
           <div className="login-visual-content">
             {/* Tag superior de branding */}
             <div className="login-badge-tag">
-              <UpnBrandLogo size={16} color="#FDBA30" />
               <span>UNIVERSIDAD PRIVADA DEL NORTE</span>
             </div>
 
