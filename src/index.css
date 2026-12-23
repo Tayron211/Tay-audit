@@ -6039,6 +6039,13 @@ html:not(.dark) .login-visual-panel {
   margin: 0 auto;
 }
 
+[data-mode="light"] .login-badge-tag,
+html:not(.dark) .login-badge-tag {
+  background: rgba(253, 186, 48, 0.22) !important;
+  border-color: rgba(217, 119, 6, 0.48) !important;
+  color: #92400e !important;
+}
+
 .login-brand-monogram-box {
   position: relative;
   display: flex;
@@ -6110,6 +6117,13 @@ html:not(.dark) .login-title-white {
   -webkit-text-fill-color: transparent !important;
   display: block;
   text-align: center;
+}
+
+[data-mode="light"] .login-visual-panel .text-gradient-upn,
+html:not(.dark) .login-visual-panel .text-gradient-upn {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
 }
 
 .login-visual-subtitle {
