@@ -35,7 +35,9 @@ El acceso remoto de STIVIE funciona desde cualquier red (LAN o Internet 24/7) si
 
 ### Flujo de una sesión remota (1-clic / doble clic)
 1. **Solicitud**: Desde **Mosaico** (`VeyonMonitorGrid.tsx`) o desde un ticket (`CompactReportCard.tsx`), el técnico hace doble clic (o usa el menú rápido por pulsación larga) para conectar.
-2. **Creación de sesión**: El frontend llama a `POST /api/remote/session` en Cloudflare Pages (`functions/[[route]].js`), generando un `sessionId` seguro (`rem_<timestamp>_<shortUuid>` con `crypto.randomUUID()`) en D1 (`remote_sessions`) y encolando el comando `remote_assist_request` para el hostname destino. Se abre automáticamente una nueva pestaña hacia `/?view=remote&session=<sessionId>`.
+2. **Creación de sesión**: El frontend llama a `POST /api/remote/session` en Cloudflare Pages (`functions/[[route]].js`), generando un `sessionId` seguro (`rem_<timestamp>_<shortUuid>` con `crypto.randomUUID()`) en D1 (`remote_sessions`) y encolando el comando `remote_assist_request` para el hostname destino.
+   - **En navegador web**: se abre automáticamente una nueva pestaña hacia `/?view=remote&session=<sessionId>`.
+   - **En app nativa Android (Capacitor)**: no saca al usuario al navegador externo; dispara `tay:open-remote-session` y abre `RemoteViewer` **dentro de la misma app** en un overlay a pantalla completa (`App.tsx`) con transición suave de apertura/cierre y botón de regreso.
 3. **Autorización explícita del usuario**: STIVIE recibe `remote_assist_request` y muestra una ventana emergente al usuario de la PC cliente informando que Soporte TI solicita conectarse, con botones **Aceptar** y **Rechazar** (ninguna conexión remota entra sin autorización del usuario).
 4. **Canal WebSocket de baja latencia**: Al aceptar, tanto STIVIE (`role=host`) como `RemoteViewer.tsx` (`role=viewer`) se conectan al Durable Object `RemoteRelayDO` en `tay-audit-relay`.
 5. **Control remoto nativo en Windows**: Los eventos enviados desde el navegador/móvil se inyectan directamente en el sistema operativo mediante `user32.dll` (`SendInput`, `mouse_event`, `keybd_event`):
@@ -62,12 +64,13 @@ Para lograr respuesta inmediata y nitidez sin saturar la red ni la cuota de Clou
 
 La pestaña **Soporte → Mosaico** centraliza la supervisión y control de toda la flota conectada:
 
-### Supervisión en vivo bajo demanda
-- **Vista en Vivo: ON / OFF**: cuando está activa, `VeyonMonitorGrid` notifica a `MonitorRoomDO` (`watchMonitorRoom`) y STIVIE ejecuta `EnsureMonitorThumbnailLoop`, enviando miniaturas ligeras (`320x180` JPEG) por `POST /monitor/thumb` únicamente mientras un operador está observando.
+### Supervisión en vivo bajo demanda (cada 2 segundos)
+- **Inicio automático en Mosaico**: `VeyonMonitorGrid.tsx` inicia con `liveMonitor = true` por defecto para mostrar las miniaturas en vivo desde que se abre la vista.
+- **Cadencia optimizada**: el panel renueva la ventana activa en D1 mediante `POST /api/monitor/watch` cada **18 s** (tabla `monitor_prefs` garantizada por `ensureMonitorPrefsTable` en `functions/[[route]].js`), consulta `GET /monitor/room` cada **2 s**, y `STIVIE.cs` (`EnsureMonitorThumbnailLoop`) sube miniaturas JPEG (`320 px` de ancho, calidad `45`) cada **2 s** hacia `MonitorRoomDO` (almacenadas solo en memoria RAM del Durable Object con expiración a los 25 s).
 - **Auto-pausa inteligente**: el monitoreo en vivo se pausa automáticamente tras **10 minutos** continuos para ahorrar recursos y cuota de Cloudflare.
 
 ### Organización y acciones
-- **Categorías y nombres personalizados**: permite agrupar estaciones por área/laboratorio y asignar alias personalizados (persistidos en D1 vía `/api/monitor/prefs`), además de filtrar entre `STIVIE` y `Todos` o buscar por nombre, usuario o IP.
+- **Categorías, nombres personalizados y diseño móvil**: permite agrupar estaciones por área/laboratorio y asignar alias personalizados (persistidos en D1 vía `/api/monitor/prefs`), filtrar entre `STIVIE` y `Todos` o buscar por nombre, usuario o IP. En móviles (`<= 760 px`), `.veyon-supervision-controls` mantiene `STIVIE | Todos` a la izquierda y `Múltiple | En vivo` siempre alineado al extremo derecho.
 - **Acción individual (mantener presionado ~420 ms o clic derecho)**: despliega un menú animado de **solo iconos** sobre la tarjeta del equipo:
   - Conectar Remoto
   - Duplicar Pantalla (`display_clone`)
@@ -90,7 +93,8 @@ Cuando el visor remoto se abre desde un teléfono o tablet (navegador o APK Andr
 - **Control On / Off**: alterna entre modo solo visualización y control activo.
 - **Clic derecho rápido**: envío directo de clic secundario desde pantalla táctil.
 - **Teclado móvil dedicado**: abre el teclado virtual del dispositivo (`keyboardInputRef`) y transmite pulsaciones hacia Windows.
-- **Zoom / Escala nativa y Pantalla completa**.
+- **Zoom / Escala nativa y Pantalla completa horizontal forzada**: en la app nativa Android, pulsar Pantalla Completa en la ruleta invoca `AppInstaller.setScreenOrientation({ mode: 'landscape' })` (`AppInstallerPlugin.java` con `ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE`), forzando el modo horizontal aunque la rotación automática del teléfono esté desactivada, y restaurando `'auto'` al salir o cerrar el visor.
+- **Cabecera móvil encuadrada (`RemoteViewer.tsx`)**: la barra superior respeta `env(safe-area-inset-top / left / right)`, trunca el nombre del equipo sin desplazar controles, incluye botón de regreso (`ArrowLeft`) en modo in-app y mantiene `Control/Ver` y `Finalizar` alineados en una sola fila de `36 px`.
 - **Finalizar sesión**.
 
 ---
@@ -116,6 +120,8 @@ Cuando el visor remoto se abre desde un teléfono o tablet (navegador o APK Andr
 | `functions/_stivieCsSource.js` | Fuente embebida (`STIVIE_CS_BASE64`) para despliegue PowerShell y auto-update |
 | `relay-worker/src/index.js` | Worker con `RemoteRelayDO` (WebSocket remoto) y `MonitorRoomDO` (miniaturas Mosaico) |
 | `functions/[[route]].js` | Endpoints `/api/remote/*`, `/api/monitor/*` y cola de comandos en D1 |
-| `src/components/RemoteViewer.tsx` | Visor remoto HTML5 Canvas de baja latencia |
+| `src/components/RemoteViewer.tsx` | Visor remoto HTML5 Canvas de baja latencia e integración in-app |
 | `src/components/AnyDeskRadialMenu.tsx` | Menú radial táctil para control remoto en móviles |
-| `src/components/VeyonMonitorGrid.tsx` | Mosaico de monitoreo en vivo y acciones individuales/lote |
+| `src/components/VeyonMonitorGrid.tsx` | Mosaico de monitoreo en vivo (2 s) y acciones individuales/lote |
+| `android/app/src/main/java/com/tayaudit/app/AppInstallerPlugin.java` | Plugin nativo Android para actualización OTA de APK y rotación horizontal forzada (`setScreenOrientation`) |
+| `capacitor.config.ts` / `public/version.json` | Configuración OTA en vivo (`https://tay-audit.pages.dev`) y manifiesto de versión para `TayAudit.apk` |
