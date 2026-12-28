@@ -1,14 +1,14 @@
 {
-  "version": "1.0.68",
-  "versionCode": 69,
+  "version": "1.0.69",
+  "versionCode": 70,
   "releaseDate": "2026-12-28",
-  "notes": "Trazado completo de la flecha UPN en 0.65s antes del relleno en oro.",
+  "notes": "Splash Screen Split Diagonal 45° con pliegue de entrada, alto contraste en TAY y despliegue diagonal al abrir la app.",
   "features": [
     {
-      "title": "Splash Screen Blueprint CAD",
-      "desc": "El contorno completo de la flecha UPN se cierra al 100% antes de rellenarse."
+      "title": "Splash Split Diagonal 45°",
+      "desc": "Cierre diagonal en oro UPN y obsidiana con TAY-AUDIT de alto contraste y apertura diagonal hacia el panel."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.68",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.69",
   "forceUpdate": true
 }
