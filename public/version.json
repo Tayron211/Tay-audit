@@ -1,14 +1,14 @@
 {
-  "version": "1.0.71",
-  "versionCode": 72,
+  "version": "1.0.72",
+  "versionCode": 73,
   "releaseDate": "2026-12-28",
-  "notes": "Splash Split Diagonal 45° en máxima nitidez, sin cápsula STIVIE y con animación simétrica de apertura al entrar a la app.",
+  "notes": "Velocidad de apertura del Split Diagonal 45° equilibrada exactamente con la velocidad de cierre.",
   "features": [
     {
-      "title": "Splash Split 45° nítido y simétrico",
-      "desc": "Renderizado de alta nitidez sin cápsula inferior y apertura diagonal exacta al entrar a la aplicación."
+      "title": "Apertura fluida equilibrada",
+      "desc": "Duración de apertura ajustada a 1.05s para mantener el mismo ritmo visual que el cierre de entrada."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.71",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.72",
   "forceUpdate": true
 }

@@ -1,8 +1,8 @@
 import { registerPlugin } from '@capacitor/core';
 import { isNativeCapacitor } from '../services/api';
 
-export const APP_CURRENT_VERSION = '1.0.71';
-export const APP_CURRENT_BUILD = 72;
+export const APP_CURRENT_VERSION = '1.0.72';
+export const APP_CURRENT_BUILD = 73;
 
 export interface AppInstallerPluginInterface {
   getAppVersion(): Promise<{ version: string; build: number }>;
