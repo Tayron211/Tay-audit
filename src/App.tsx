@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense, lazy } from 'react';
 import {
   Terminal,
   Download,
@@ -14,7 +14,9 @@ import type { Device, SystemStats, AuditLog, SupportTicket, StivieKnowledge, App
 import { api, API_BASE, CLOUD_DEFAULT_URL, isNativeCapacitor } from './services/api';
 import { Navbar, type NavTab } from './components/Navbar';
 import { DeviceModal } from './components/DeviceModal';
-import { QRScannerModal } from './components/QRScannerModal';
+const QRScannerModal = lazy(() =>
+  import('./components/QRScannerModal').then(m => ({ default: m.QRScannerModal }))
+);
 import { AuditFormModal, type FieldScanResult } from './components/AuditFormModal';
 import { AuditSection, getInitialAuditView, VALID_AUDIT_VIEWS, type AuditView } from './components/AuditSection';
 import { SupportSection, getInitialSupportSubTab, VALID_SUBTABS, type SupportSubTab } from './components/SupportSection';
@@ -1873,19 +1875,23 @@ exit
         />
 
         {/* Escáner de Códigos/QR (Antepuesto sobre formularios y modales con z-index superior) */}
-        <QRScannerModal
-          isOpen={isScannerOpen}
-          onClose={handleCloseScannerModal}
-          devices={devices}
-          onDeviceFound={(d) => {
-            handleOpenDeviceModal(d);
-          }}
-          onNewCodeScanned={(code) => {
-            handleOpenAuditModal(code);
-          }}
-          customTitle={scannerCustomTitle}
-          onCustomScan={scannerCustomCallback}
-        />
+        {isScannerOpen && (
+          <Suspense fallback={null}>
+            <QRScannerModal
+              isOpen={isScannerOpen}
+              onClose={handleCloseScannerModal}
+              devices={devices}
+              onDeviceFound={(d) => {
+                handleOpenDeviceModal(d);
+              }}
+              onNewCodeScanned={(code) => {
+                handleOpenAuditModal(code);
+              }}
+              customTitle={scannerCustomTitle}
+              onCustomScan={scannerCustomCallback}
+            />
+          </Suspense>
+        )}
 
         {/* Alerta Notificación Flotante en Tiempo Real con Sonido y Barra de Progreso */}
         <LiveNotificationToast

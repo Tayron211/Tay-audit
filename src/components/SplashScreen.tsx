@@ -50,10 +50,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     let prepTimer: ReturnType<typeof setTimeout> | null = null;
     let removeTimer: ReturnType<typeof setTimeout> | null = null;
 
+    // Como main.tsx difiere el montaje ~760ms tras el cierre, ajustamos la espera restante
+    const remainingHold = Math.max(950, duration - 760);
+
     // Pre-pintar la interfaz en segundo plano durante la pausa quieta del splash (evita tirones al abrir)
     prepTimer = setTimeout(() => {
       makeInterfaceVisible();
-    }, Math.max(850, duration - 450));
+    }, Math.max(450, remainingHold - 450));
 
     const timer = setTimeout(() => {
       makeInterfaceVisible();
@@ -82,7 +85,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         } catch (_) {}
         if (finishCallback) finishCallback();
       }, 580);
-    }, duration);
+    }, remainingHold);
 
     return () => {
       clearTimeout(timer);

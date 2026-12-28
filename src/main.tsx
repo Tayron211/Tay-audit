@@ -24,8 +24,17 @@ if (typeof window !== 'undefined') {
   });
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const mountApp = () => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+};
+
+// Esperar a que termine el cierre del splash (720ms) antes de montar React para evitar cuelgues en APK
+if (typeof document !== 'undefined' && document.getElementById('upn-boot-splash')) {
+  setTimeout(mountApp, 760);
+} else {
+  mountApp();
+}

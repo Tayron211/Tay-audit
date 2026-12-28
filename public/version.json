@@ -1,14 +1,14 @@
 {
-  "version": "1.0.74",
-  "versionCode": 75,
+  "version": "1.0.75",
+  "versionCode": 76,
   "releaseDate": "2026-12-28",
-  "notes": "Corrección de cuelgue y caída de FPS en la APK Android mediante capas GPU aisladas y pre-renderizado durante la pausa del splash.",
+  "notes": "Montaje diferido de React tras el cierre del splash y carga perezosa del escáner QR para eliminar congelamientos en la APK.",
   "features": [
     {
-      "title": "Fluidez total sin congelamientos",
-      "desc": "Las mitades diagonales quedan en caché GPU (will-change: transform) y la app se pre-pinta antes de abrirse."
+      "title": "Splash 100% libre de bloqueos",
+      "desc": "React espera a que termine el cierre diagonal (760ms) para montar la app y se divide html5-qrcode del bundle inicial."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.74",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.75",
   "forceUpdate": true
 }
