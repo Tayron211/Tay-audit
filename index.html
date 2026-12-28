@@ -168,6 +168,9 @@
     <script>
       (function() {
         try {
+          if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SplashScreen) {
+            window.Capacitor.Plugins.SplashScreen.hide({ fadeOutDuration: 0 }).catch(function() {});
+          }
           if ('scrollRestoration' in history) {
             history.scrollRestoration = 'manual';
           }

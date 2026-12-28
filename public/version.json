@@ -1,14 +1,14 @@
 {
-  "version": "1.0.75",
-  "versionCode": 76,
+  "version": "1.0.76",
+  "versionCode": 77,
   "releaseDate": "2026-12-28",
-  "notes": "Montaje diferido de React tras el cierre del splash y carga perezosa del escáner QR para eliminar congelamientos en la APK.",
+  "notes": "Eliminada la espera en negro previa al Splash Screen ocultando la capa nativa al instante desde el arranque HTML.",
   "features": [
     {
-      "title": "Splash 100% libre de bloqueos",
-      "desc": "React espera a que termine el cierre diagonal (760ms) para montar la app y se divide html5-qrcode del bundle inicial."
+      "title": "Arranque inmediato sin pantalla negra",
+      "desc": "Ocultamiento instantáneo del splash nativo al cargar el HTML y fondo obsidiana con emblema UPN durante el inicio frío."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.75",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.76",
   "forceUpdate": true
 }
