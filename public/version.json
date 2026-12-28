@@ -1,14 +1,14 @@
 {
-  "version": "1.0.73",
-  "versionCode": 74,
+  "version": "1.0.74",
+  "versionCode": 75,
   "releaseDate": "2026-12-28",
-  "notes": "Optimización GPU 120 FPS para el Splash Screen Split 45° en la APK Android sin caídas de cuadros.",
+  "notes": "Corrección de cuelgue y caída de FPS en la APK Android mediante capas GPU aisladas y pre-renderizado durante la pausa del splash.",
   "features": [
     {
-      "title": "Splash Screen fluido a 120 FPS",
-      "desc": "Aceleración por hardware translate3d sin sobrecarga de capas blur durante la animación de cierre y apertura."
+      "title": "Fluidez total sin congelamientos",
+      "desc": "Las mitades diagonales quedan en caché GPU (will-change: transform) y la app se pre-pinta antes de abrirse."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.73",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.74",
   "forceUpdate": true
 }

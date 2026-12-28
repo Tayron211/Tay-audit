@@ -47,13 +47,21 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       return;
     }
 
+    let prepTimer: ReturnType<typeof setTimeout> | null = null;
     let removeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    // Pre-pintar la interfaz en segundo plano durante la pausa quieta del splash (evita tirones al abrir)
+    prepTimer = setTimeout(() => {
+      makeInterfaceVisible();
+    }, Math.max(850, duration - 450));
 
     const timer = setTimeout(() => {
       makeInterfaceVisible();
       const w = window as any;
       if (typeof w.__dismissUpnSplash === 'function') {
-        w.__dismissUpnSplash();
+        requestAnimationFrame(() => {
+          w.__dismissUpnSplash();
+        });
         if (finishCallback) {
           removeTimer = setTimeout(() => finishCallback(), 1100);
         }
@@ -78,6 +86,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
     return () => {
       clearTimeout(timer);
+      if (prepTimer) clearTimeout(prepTimer);
       if (removeTimer) clearTimeout(removeTimer);
     };
   }, [duration, finishCallback]);
