@@ -1,22 +1,14 @@
 {
-  "version": "1.0.63",
-  "versionCode": 64,
-  "releaseDate": "2026-12-22",
-  "notes": "Modo horizontal forzado en pantalla completa de la ruleta remota, miniaturas en vivo activas al abrir la app y barra móvil reordenada.",
+  "version": "1.0.64",
+  "versionCode": 65,
+  "releaseDate": "2026-12-28",
+  "notes": "Nuevo Splash Screen Blueprint CAD institucional UPN con trazado láser dorado, tipografía animada y transición de salida fluida.",
   "features": [
     {
-      "title": "Pantalla completa horizontal forzada",
-      "desc": "Al pulsar Pantalla Completa en la ruleta de asistencia remota, la app rota automáticamente a modo horizontal incluso si la rotación automática del teléfono está desactivada."
-    },
-    {
-      "title": "Miniaturas en vivo desde el inicio",
-      "desc": "Al abrir la app en Mosaico, la transmisión de miniaturas en vivo inicia activada automáticamente cada 2 segundos."
-    },
-    {
-      "title": "Barra móvil optimizada",
-      "desc": "Escanear al lado izquierdo y Asistencia TI al lado derecho del botón central."
+      "title": "Splash Screen Blueprint CAD",
+      "desc": "Trazado láser del emblema UPN que se rellena en oro institucional, letras animadas TAY-AUDIT sobre retícula técnica y salida cinematográfica a 120 FPS."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.63",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.64",
   "forceUpdate": true
 }

@@ -69,7 +69,7 @@
       #root {
         opacity: 1 !important;
       }
-      /* Splash Screen adaptativo Institucional UPN (Geometría fija sin saltos en APK) */
+      /* Splash Screen Blueprint CAD Institucional UPN (120fps, sin saltos en APK) */
       #upn-boot-splash {
         position: fixed;
         top: 0;
@@ -84,30 +84,119 @@
         overflow: hidden !important;
         box-sizing: border-box;
         font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-        transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.55s ease;
         contain: layout paint size;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
       html.dark #upn-boot-splash, [data-mode="dark"] #upn-boot-splash {
-        background-color: #000000 !important;
+        background: radial-gradient(circle at 50% 42%, #121826 0%, #06080d 82%) !important;
         color-scheme: dark;
       }
       html:not(.dark) #upn-boot-splash, [data-mode="light"] #upn-boot-splash {
-        background-color: #edf0f5 !important;
+        background: radial-gradient(circle at 50% 42%, #ffffff 0%, #edf0f5 84%) !important;
         color-scheme: light;
       }
-      html.dark .splash-text-title, [data-mode="dark"] .splash-text-title { color: #ffffff !important; }
-      html:not(.dark) .splash-text-title, [data-mode="light"] .splash-text-title { color: #0f172a !important; }
-      html.dark .splash-text-muted, [data-mode="dark"] .splash-text-muted { color: #a1a1aa !important; }
-      html:not(.dark) .splash-text-muted, [data-mode="light"] .splash-text-muted { color: #64748b !important; }
-      html.dark .splash-loader-track, [data-mode="dark"] .splash-loader-track { background-color: rgba(63, 63, 70, 0.7) !important; }
-      html:not(.dark) .splash-loader-track, [data-mode="light"] .splash-loader-track { background-color: rgba(226, 232, 240, 0.95) !important; }
-      html.dark .splash-glow, [data-mode="dark"] .splash-glow { background: radial-gradient(circle, rgba(253,186,48,0.22) 0%, rgba(0,0,0,0) 70%) !important; }
-      html:not(.dark) .splash-glow, [data-mode="light"] .splash-glow { background: radial-gradient(circle, rgba(253,186,48,0.20) 0%, rgba(255,255,255,0) 70%) !important; }
-      .splash-logo-card {
-        background-color: #FDBA30;
-        box-shadow: 0 8px 30px rgba(253, 186, 48, 0.35);
-        border: 1px solid rgba(0, 0, 0, 0.08);
+      .bp-grid {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        -webkit-mask-image: radial-gradient(circle at center, #000 32%, transparent 82%);
+        mask-image: radial-gradient(circle at center, #000 32%, transparent 82%);
+        opacity: 0;
+        animation: bpFadeIn 0.6s ease forwards;
       }
+      html.dark .bp-grid, [data-mode="dark"] .bp-grid {
+        background-image:
+          linear-gradient(rgba(253, 186, 48, 0.065) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(253, 186, 48, 0.065) 1px, transparent 1px);
+        background-size: 30px 30px;
+      }
+      html:not(.dark) .bp-grid, [data-mode="light"] .bp-grid {
+        background-image:
+          linear-gradient(rgba(217, 119, 6, 0.085) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(217, 119, 6, 0.085) 1px, transparent 1px);
+        background-size: 30px 30px;
+      }
+      .bp-core {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 0 20px;
+      }
+      .bp-svg path.bp-stroke {
+        fill: transparent;
+        stroke: #FDBA30;
+        stroke-width: 7;
+        stroke-linejoin: round;
+        stroke-dasharray: 850;
+        stroke-dashoffset: 850;
+        animation: bpDrawPath 1.05s 0.12s cubic-bezier(0.22, 1, 0.36, 1) forwards, bpFillGold 0.45s 1.0s ease forwards;
+      }
+      html:not(.dark) .bp-svg path.bp-stroke, [data-mode="light"] .bp-svg path.bp-stroke {
+        stroke: #d97706;
+        animation: bpDrawPath 1.05s 0.12s cubic-bezier(0.22, 1, 0.36, 1) forwards, bpFillAmberLight 0.45s 1.0s ease forwards;
+      }
+      .bp-letters {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        margin-top: 16px;
+        font-family: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        overflow: hidden;
+      }
+      .bp-ch { display: inline-block; opacity: 0; will-change: transform, opacity; }
+      .bp-ch.up { transform: translateY(-22px); animation: bpDropIn 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+      .bp-ch.dn { transform: translateY(22px); animation: bpDropIn 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+      .bp-ch-gold { color: #FDBA30; }
+      html:not(.dark) .bp-ch-gold, [data-mode="light"] .bp-ch-gold { color: #d97706; }
+      html.dark .bp-ch-base, [data-mode="dark"] .bp-ch-base { color: #ffffff; }
+      html:not(.dark) .bp-ch-base, [data-mode="light"] .bp-ch-base { color: #0f172a; }
+      .bp-horizon {
+        width: 0;
+        height: 1.5px;
+        margin-top: 8px;
+        background: linear-gradient(90deg, transparent, #FDBA30, transparent);
+        animation: bpExpandLine 0.7s 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .bp-stamp {
+        margin-top: 10px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        opacity: 0;
+        transform: scale(1.16) rotate(-3deg);
+        animation: bpStampIn 0.45s 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      html.dark .bp-stamp, [data-mode="dark"] .bp-stamp { color: #94a3b8; }
+      html:not(.dark) .bp-stamp, [data-mode="light"] .bp-stamp { color: #475569; }
+      .bp-sub {
+        margin-top: 6px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #FDBA30;
+        opacity: 0;
+        animation: bpFadeIn 0.45s 1.38s ease forwards;
+      }
+      html:not(.dark) .bp-sub, [data-mode="light"] .bp-sub { color: #b45309; }
+      @keyframes bpFadeIn { to { opacity: 1; } }
+      @keyframes bpDrawPath { to { stroke-dashoffset: 0; } }
+      @keyframes bpFillGold { to { fill: #FDBA30; } }
+      @keyframes bpFillAmberLight { to { fill: #f59e0b; } }
+      @keyframes bpDropIn { to { transform: translateY(0); opacity: 1; } }
+      @keyframes bpExpandLine { to { width: 230px; } }
+      @keyframes bpStampIn { to { opacity: 1; transform: scale(1) rotate(0deg); } }
     </style>
     <script>
       (function() {
@@ -155,43 +244,30 @@
     </script>
   </head>
   <body class="overscroll-none touch-manipulation">
-    <!-- Sovereign Splash Screen: anclado con coordenadas absolutas inmutables para cero saltos en APK -->
+    <!-- Blueprint CAD Splash Screen Institucional UPN -->
     <div id="upn-boot-splash">
-      <!-- Ambient Glow Adaptable -->
-      <div class="splash-glow" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:350px;height:350px;border-radius:9999px;pointer-events:none;filter:blur(40px);"></div>
-      
-      <!-- Top Institutional Label (Ligeramente más bajo para equilibrio visual) -->
-      <div class="splash-text-muted" style="position:absolute;top:72px;left:0;right:0;font-size:11px;line-height:14px;text-transform:uppercase;font-family:'JetBrains Mono',monospace;letter-spacing:0.25em;font-weight:700;z-index:2;text-align:center;">
-        Universidad Privada del Norte
-      </div>
-      
-      <!-- Center Identity Core (Bloqueado al 50% exacto con SVG inline sincrónico para cero saltos en APK) -->
-      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;text-align:center;width:280px;z-index:2;">
-        <div class="splash-logo-card" style="width:80px;height:80px;border-radius:19px;display:flex;align-items:center;justify-content:center;padding:12px;margin-bottom:20px;box-sizing:border-box;">
-          <svg width="56" height="56" viewBox="0 0 320 320" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:56px;height:56px;display:block;flex-shrink:0;">
-            <g transform="translate(-124.05, -26.6)">
-              <path d="M277.3 62.4001V310.8H241V128.8L240 129.7C224 144.8 206.2 158.1 187.2 169.3V128.2C197.2 121.2 206.7 113.5 215.6 105.2C229.4 92.3 241.9 77.9 252.7 62.3H277.3V62.4001Z" fill="black" />
-              <path d="M380.9 128.3V169.4C361.8 158.2 344.1 144.8 328.1 129.8L327.1 128.9V310.9H290.8V62.3999H315.5C326.3 77.9999 338.7 92.3999 352.6 105.3C361.4 113.6 370.9 121.3 380.9 128.3Z" fill="black" />
-            </g>
-          </svg>
+      <div class="bp-grid"></div>
+      <div class="bp-core">
+        <svg class="bp-svg" width="82" height="82" viewBox="0 0 320 320" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;flex-shrink:0;">
+          <g transform="translate(-124.05, -26.6)">
+            <path class="bp-stroke" d="M277.3 62.4001V310.8H241V128.8L240 129.7C224 144.8 206.2 158.1 187.2 169.3V128.2C197.2 121.2 206.7 113.5 215.6 105.2C229.4 92.3 241.9 77.9 252.7 62.3H277.3V62.4001Z" />
+            <path class="bp-stroke" d="M380.9 128.3V169.4C361.8 158.2 344.1 144.8 328.1 129.8L327.1 128.9V310.9H290.8V62.3999H315.5C326.3 77.9999 338.7 92.3999 352.6 105.3C361.4 113.6 370.9 121.3 380.9 128.3Z" />
+          </g>
+        </svg>
+        <div class="bp-letters" aria-label="TAY-AUDIT">
+          <span class="bp-ch up bp-ch-gold" style="animation-delay:0.55s">T</span>
+          <span class="bp-ch dn bp-ch-gold" style="animation-delay:0.60s">A</span>
+          <span class="bp-ch up bp-ch-gold" style="animation-delay:0.65s">Y</span>
+          <span class="bp-ch dn bp-ch-base" style="animation-delay:0.70s">-</span>
+          <span class="bp-ch up bp-ch-base" style="animation-delay:0.75s">A</span>
+          <span class="bp-ch dn bp-ch-base" style="animation-delay:0.80s">U</span>
+          <span class="bp-ch up bp-ch-base" style="animation-delay:0.85s">D</span>
+          <span class="bp-ch dn bp-ch-base" style="animation-delay:0.90s">I</span>
+          <span class="bp-ch up bp-ch-base" style="animation-delay:0.95s">T</span>
         </div>
-        <h1 class="splash-text-title" style="font-size:22px;height:27px;line-height:27px;font-weight:800;letter-spacing:0.20em;text-transform:uppercase;font-family:'Space Grotesk','Plus Jakarta Sans',system-ui,sans-serif;margin:0;white-space:nowrap;">
-          TAY<span style="color:#FDBA30;">-AUDIT</span>
-        </h1>
-        <div class="splash-text-muted" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;height:16px;line-height:16px;font-size:11px;font-family:'JetBrains Mono',monospace;letter-spacing:0.15em;text-transform:uppercase;font-weight:600;white-space:nowrap;">
-          <span>Campus Comas</span>
-          <span style="display:inline-block;width:4px;height:4px;border-radius:9999px;background-color:#52525b;"></span>
-          <span style="color:#FDBA30;font-weight:700;">Operaciones TI</span>
-        </div>
-        <!-- Hairline Loader -->
-        <div class="splash-loader-track" style="width:144px;height:2.5px;border-radius:9999px;margin-top:28px;overflow:hidden;position:relative;">
-          <div style="position:absolute;top:0;bottom:0;left:0;background-color:#FDBA30;border-radius:9999px;box-shadow:0 0 10px rgba(253,186,48,0.7);animation:splashProgress 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;"></div>
-        </div>
-      </div>
-      
-      <!-- Footer -->
-      <div class="splash-text-muted" style="position:absolute;bottom:36px;left:0;right:0;font-size:10px;line-height:14px;font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:0.15em;z-index:2;text-align:center;">
-        <span>Tay-Audit & STIVIE Cloud 24/7</span>
+        <div class="bp-horizon"></div>
+        <div class="bp-stamp">Universidad Privada del Norte</div>
+        <div class="bp-sub">Campus Comas • STIVIE TI</div>
       </div>
     </div>
 
@@ -250,7 +326,9 @@
           if (document.body) document.body.classList.remove('splash-active');
           if (splash && !splash.getAttribute('data-dismissing')) {
             splash.setAttribute('data-dismissing', 'true');
-            splash.style.transition = 'opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1)';
+            splash.style.transition = 'opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1), transform 0.58s cubic-bezier(0.22, 1, 0.36, 1), filter 0.52s ease';
+            splash.style.transform = 'scale(1.14)';
+            splash.style.filter = 'blur(8px)';
             splash.style.opacity = '0';
             splash.style.pointerEvents = 'none';
             setTimeout(function() {
