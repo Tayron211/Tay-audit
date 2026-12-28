@@ -1,14 +1,14 @@
 {
-  "version": "1.0.72",
-  "versionCode": 73,
+  "version": "1.0.73",
+  "versionCode": 74,
   "releaseDate": "2026-12-28",
-  "notes": "Velocidad de apertura del Split Diagonal 45° equilibrada exactamente con la velocidad de cierre.",
+  "notes": "Optimización GPU 120 FPS para el Splash Screen Split 45° en la APK Android sin caídas de cuadros.",
   "features": [
     {
-      "title": "Apertura fluida equilibrada",
-      "desc": "Duración de apertura ajustada a 1.05s para mantener el mismo ritmo visual que el cierre de entrada."
+      "title": "Splash Screen fluido a 120 FPS",
+      "desc": "Aceleración por hardware translate3d sin sobrecarga de capas blur durante la animación de cierre y apertura."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.72",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.73",
   "forceUpdate": true
 }

@@ -23,10 +23,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   const finishCallback = onFinished || onFinish;
 
   useEffect(() => {
-    // Si estamos en entorno nativo Capacitor (Android APK), desvanecer el splash nativo suavemente
+    // Si estamos en entorno nativo Capacitor (Android APK), ocultar splash nativo al instante para evitar doble fade
     try {
       if (typeof window !== 'undefined' && (window as any).Capacitor?.Plugins?.SplashScreen) {
-        (window as any).Capacitor.Plugins.SplashScreen.hide({ fadeOutDuration: 250 }).catch(() => {});
+        (window as any).Capacitor.Plugins.SplashScreen.hide({ fadeOutDuration: 0 }).catch(() => {});
       }
     } catch (_) {}
 
@@ -41,10 +41,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       document.body.classList.remove('splash-active');
     };
 
-    // Liberar visibilidad de la interfaz de inmediato debajo del splash
-    makeInterfaceVisible();
-
     if (!splash) {
+      makeInterfaceVisible();
       if (finishCallback) finishCallback();
       return;
     }
@@ -52,11 +50,12 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     let removeTimer: ReturnType<typeof setTimeout> | null = null;
 
     const timer = setTimeout(() => {
+      makeInterfaceVisible();
       const w = window as any;
       if (typeof w.__dismissUpnSplash === 'function') {
         w.__dismissUpnSplash();
         if (finishCallback) {
-          removeTimer = setTimeout(() => finishCallback(), 580);
+          removeTimer = setTimeout(() => finishCallback(), 1100);
         }
         return;
       }

@@ -88,14 +88,17 @@
       .sp45-half {
         position: absolute;
         inset: 0;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        transform: translate3d(0, 0, 0);
       }
       .sp45-gold {
-        background: linear-gradient(135deg, #fef08a 0%, #FDBA30 52%, #d97706 100%);
+        background: linear-gradient(135deg, #fde047 0%, #FDBA30 55%, #d97706 100%);
         clip-path: polygon(0 0, 62% 0, 38% 100%, 0 100%);
         animation: sp45InL 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
       .sp45-dark {
-        background: radial-gradient(circle at 75% 65%, #141B2D 0%, #07090F 84%);
+        background: #07090F;
         clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%);
         animation: sp45InR 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
@@ -141,24 +144,24 @@
         animation: sp45OutR 1.05s cubic-bezier(0.32, 0, 0.2, 1) forwards;
       }
       @keyframes sp45InL {
-        from { transform: translate(-55%, -55%); }
-        to { transform: translate(0, 0); }
+        from { transform: translate3d(-55%, -55%, 0); }
+        to { transform: translate3d(0, 0, 0); }
       }
       @keyframes sp45InR {
-        from { transform: translate(55%, 55%); }
-        to { transform: translate(0, 0); }
+        from { transform: translate3d(55%, 55%, 0); }
+        to { transform: translate3d(0, 0, 0); }
       }
       @keyframes sp45OutL {
-        from { transform: translate(0, 0); }
-        to { transform: translate(-105%, -105%); }
+        from { transform: translate3d(0, 0, 0); }
+        to { transform: translate3d(-105%, -105%, 0); }
       }
       @keyframes sp45OutR {
-        from { transform: translate(0, 0); }
-        to { transform: translate(105%, 105%); }
+        from { transform: translate3d(0, 0, 0); }
+        to { transform: translate3d(105%, 105%, 0); }
       }
       @keyframes sp45TextIn {
-        from { opacity: 0; transform: translate(24px, 18px); }
-        to { opacity: 1; transform: translate(0, 0); }
+        from { opacity: 0; transform: translate3d(24px, 18px, 0); }
+        to { opacity: 1; transform: translate3d(0, 0, 0); }
       }
     </style>
     <script>
