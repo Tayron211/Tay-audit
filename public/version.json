@@ -1,14 +1,14 @@
 {
-  "version": "1.0.64",
-  "versionCode": 65,
+  "version": "1.0.65",
+  "versionCode": 66,
   "releaseDate": "2026-12-28",
-  "notes": "Nuevo Splash Screen Blueprint CAD institucional UPN con trazado láser dorado, tipografía animada y transición de salida fluida.",
+  "notes": "Ajuste fino en el trazado láser del Splash Screen Blueprint CAD con líneas nítidas y fieles al diseño original.",
   "features": [
     {
-      "title": "Splash Screen Blueprint CAD",
-      "desc": "Trazado láser del emblema UPN que se rellena en oro institucional, letras animadas TAY-AUDIT sobre retícula técnica y salida cinematográfica a 120 FPS."
+      "title": "Splash Screen Blueprint CAD refinado",
+      "desc": "Trazado fino de alta precisión en la flecha UPN sin bordes gruesos al rellenarse."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.64",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.65",
   "forceUpdate": true
 }
