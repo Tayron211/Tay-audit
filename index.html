@@ -131,16 +131,15 @@
       .bp-svg path.bp-stroke {
         fill: transparent;
         stroke: #FDBA30;
-        stroke-width: 0.5;
-        stroke-linecap: round;
+        stroke-width: 0.65;
         stroke-linejoin: round;
-        stroke-dasharray: 102;
-        stroke-dashoffset: 102;
-        animation: bpDrawPath 1.05s 0.10s cubic-bezier(0.22, 1, 0.36, 1) forwards, bpFillGold 0.45s 1.15s ease forwards;
+        stroke-dasharray: 65;
+        stroke-dashoffset: 65;
+        animation: bpDrawPath 0.95s 0.12s cubic-bezier(0.22, 1, 0.36, 1) forwards, bpFillGold 0.45s 0.92s ease forwards;
       }
       html:not(.dark) .bp-svg path.bp-stroke, [data-mode="light"] .bp-svg path.bp-stroke {
         stroke: #d97706;
-        animation: bpDrawPath 1.05s 0.10s cubic-bezier(0.22, 1, 0.36, 1) forwards, bpFillAmberLight 0.45s 1.15s ease forwards;
+        animation: bpDrawPath 0.95s 0.12s cubic-bezier(0.22, 1, 0.36, 1) forwards, bpFillAmberLight 0.45s 0.92s ease forwards;
       }
       .bp-letters {
         display: flex;
@@ -249,9 +248,9 @@
     <div id="upn-boot-splash">
       <div class="bp-grid"></div>
       <div class="bp-core">
-        <svg class="bp-svg" width="70" height="70" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;flex-shrink:0;">
-          <path class="bp-stroke" pathLength="100" d="M11.4 2.5H9.4L4 7.9V11.1L8.55 7.9V22H11.4V2.5Z" />
-          <path class="bp-stroke" pathLength="100" d="M12.6 2.5H14.6L20 7.9V11.1L15.45 7.9V22H12.6V2.5Z" />
+        <svg class="bp-svg" width="66" height="66" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;flex-shrink:0;">
+          <path class="bp-stroke" d="M11.4 2.5H9.4L4 7.9V11.1L8.55 7.9V22H11.4V2.5Z" />
+          <path class="bp-stroke" d="M12.6 2.5H14.6L20 7.9V11.1L15.45 7.9V22H12.6V2.5Z" />
         </svg>
         <div class="bp-letters" aria-label="TAY-AUDIT">
           <span class="bp-ch up bp-ch-gold" style="animation-delay:0.55s">T</span>

@@ -1,14 +1,14 @@
 {
-  "version": "1.0.66",
-  "versionCode": 67,
+  "version": "1.0.67",
+  "versionCode": 68,
   "releaseDate": "2026-12-28",
-  "notes": "Trazado completo al 100% de la flecha UPN en el Splash Screen Blueprint CAD antes del relleno dorado.",
+  "notes": "Splash Screen Blueprint CAD ajustado con la misma velocidad y trazado exacto de la vista previa.",
   "features": [
     {
-      "title": "Dibujo completo de la flecha UPN",
-      "desc": "Normalización con pathLength=100 y sincronización exacta entre el trazado láser y el relleno en oro."
+      "title": "Splash Screen Blueprint CAD exacto",
+      "desc": "Trazado sincronizado (stroke-dasharray 65, 0.95s) idéntico a la propuesta A."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.66",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.67",
   "forceUpdate": true
 }
