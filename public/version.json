@@ -1,14 +1,14 @@
 {
-  "version": "1.0.69",
-  "versionCode": 70,
+  "version": "1.0.70",
+  "versionCode": 71,
   "releaseDate": "2026-12-28",
-  "notes": "Splash Screen Split Diagonal 45° con pliegue de entrada, alto contraste en TAY y despliegue diagonal al abrir la app.",
+  "notes": "Splash Split Diagonal 45° centrado exactamente como el modelo aprobado, con TAY-AUDIT 100% legible sobre el lado oscuro.",
   "features": [
     {
-      "title": "Splash Split Diagonal 45°",
-      "desc": "Cierre diagonal en oro UPN y obsidiana con TAY-AUDIT de alto contraste y apertura diagonal hacia el panel."
+      "title": "Split Diagonal 45° centrado",
+      "desc": "Logo UPN en la mitad oro y TAY-AUDIT completo sobre la mitad negra sin pisar la diagonal, con cierre al entrar y apertura al abrir la app."
     }
   ],
-  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.69",
+  "apkUrl": "https://tay-audit.pages.dev/TayAudit.apk?v=1.0.70",
   "forceUpdate": true
 }
